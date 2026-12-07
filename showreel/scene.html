@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// ============================================================
+//  CLAUDE — MOTION SHOWREEL 2026
+//  100% procedural. Every frame = f(t). 120 BPM, beat = 0.5s
+// ============================================================
+const C = document.getElementById('c');
+const X = C.getContext('2d');
+const W = 1920, H = 1080, CX = W/2, CY = H/2;
+const BEAT = 0.5;
+
+const COL = {
+  ink:'#0A0A0F', paper:'#F3EFE6', coral:'#FF4B2B', blue:'#2B4BFF', lime:'#D2FF3A', violet:'#8A5CFF'
+};
+const DISPLAY = "'Inter Display', 'Inter', sans-serif";
+const MONO = "'JetBrains Mono', 'DejaVu Sans Mono', monospace";
+
+// ---------- math / easing ----------
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const P=(t,a,b)=>clamp((t-a)/(b-a));
+const eOutExpo=t=>t>=1?1:1-Math.pow(2,-10*t);
+const eInExpo=t=>t<=0?0:Math.pow(2,10*t-10);
+const eInOutExpo=t=>t<=0?0:t>=1?1:t<.5?Math.pow(2,20*t-10)/2:(2-Math.pow(2,-20*t+10))/2;
+const eOutBack=t=>{const c1=1.9,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
+const eInOutCubic=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const eOutCubic=t=>1-Math.pow(1-t,3);
+const eInCubic=t=>t*t*t;
+const eOutElastic=t=>t===0?0:t===1?1:Math.pow(2,-10*t)*Math.sin((t*10-.75)*(2*Math.PI)/3)+1;
+const TAU=Math.PI*2;
+function hash(n){const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)}
+
+function bg(c){X.fillStyle=c;X.fillRect(0,0,W,H)}
+function circle(x,y,r,fill){X.beginPath();X.arc(x,y,Math.max(0,r),0,TAU);X.fillStyle=fill;X.fill()}
+function ring(x,y,r,lw,stroke){if(r<=0||lw<=0)return;X.beginPath();X.arc(x,y,r,0,TAU);X.lineWidth=lw;X.strokeStyle=stroke;X.stroke()}
+function text(s,x,y,size,color,weight=900,family=DISPLAY,align='center',base='middle',spacing=0){
+  X.font=`${weight} ${size}px ${family}`;X.fillStyle=color;X.textAlign=align;X.textBaseline=base;
+  if('letterSpacing' in X) X.letterSpacing=spacing+'px';
+  X.fillText(s,x,y);
+  if('letterSpacing' in X) X.letterSpacing='0px';
+}
+
+// ---------- grain (precomputed) ----------
+const grains=[];
+for(let g=0;g<6;g++){
+  const gc=document.createElement('canvas');gc.width=480;gc.height=270;
+  const gx=gc.getContext('2d');const id=gx.createImageData(480,270);
+  for(let i=0;i<id.data.length;i+=4){const v=hash(i*0.37+g*999.1)*255;id.data[i]=id.data[i+1]=id.data[i+2]=v;id.data[i+3]=255}
+  gx.putImageData(id,0,0);grains.push(gc);
+}
+
+// ============================================================
+// SCENE 1 · 0.0–2.0 · "HELLO" — the dot
+// ============================================================
+function scene1(t){
+  bg(COL.ink);
+  // subtle background grid fading in
+  const ga=P(t,0.2,1.2)*0.08;
+  X.strokeStyle=`rgba(243,239,230,${ga})`;X.lineWidth=1;
+  for(let x=0;x<=W;x+=80){X.beginPath();X.moveTo(x,0);X.lineTo(x,H);X.stroke()}
+  for(let y=0;y<=H;y+=80){X.beginPath();X.moveTo(0,y);X.lineTo(W,y);X.stroke()}
+
+  // dot birth
+  const born=eOutBack(P(t,0.15,0.6));
+  const pulse=1+0.25*Math.exp(-(((t-1.0)*12)**2));
+  let r=14*born*pulse;
+  // dot travels down as text arrives
+  const drop=eInOutExpo(P(t,1.0,1.4));
+  const dy=lerp(0,150,drop);
+  // shockwave rings on beat 1.0
+  for(let k=0;k<3;k++){
+    const p=P(t,1.0+k*0.07,1.8+k*0.07);
+    if(p>0&&p<1) ring(CX,CY,eOutExpo(p)*(500+k*260),lerp(6,0.5,p),`rgba(243,239,230,${1-p})`);
+  }
+  // radial burst lines
+  const lp=P(t,1.0,1.55);
+  if(lp>0&&lp<1){
+    X.lineCap='round';
+    for(let i=0;i<24;i++){
+      const a=i/24*TAU+0.13;
+      const r1=lerp(30,520,eOutExpo(lp)), r2=lerp(30,640,eOutExpo(P(t,0.98,1.35)));
+      X.beginPath();X.moveTo(CX+Math.cos(a)*r1,CY+Math.sin(a)*r1);X.lineTo(CX+Math.cos(a)*r2,CY+Math.sin(a)*r2);
+      X.lineWidth=i%2?3:6;X.strokeStyle=i%3===0?COL.coral:COL.paper;X.stroke();
+    }
+  }
+  // HELLO letters rising through mask
+  const word='HELLO.';
+  X.save();
+  X.beginPath();X.rect(0,CY-190,W,300);X.clip();
+  X.font=`900 260px ${DISPLAY}`;
+  let widths=[...word].map(ch=>X.measureText(ch).width);
+  let total=widths.reduce((a,b)=>a+b,0)-8*(word.length-1);
+  let x=CX-total/2;
+  for(let i=0;i<word.length;i++){
+    const p=eOutExpo(P(t,1.0+i*0.05,1.45+i*0.05));
+    const out=eInExpo(P(t,1.72,1.95));
+    const y=CY-20+lerp(300,0,p)-out*300;
+    text(word[i],x+widths[i]/2,y,260,i===5?COL.coral:COL.paper,900,DISPLAY,'center','middle');
+    x+=widths[i]-8;
+  }
+  X.restore();
+  // dot moves under the text and becomes period-ish accent
+  if(t<1.0) circle(CX,CY+dy,r,COL.paper);
+
+  // orbiting satellites before the beat (anticipation)
+  const ap=P(t,0.5,1.0);
+  if(ap>0&&ap<1){
+    for(let i=0;i<3;i++){
+      const a=t*9+i*TAU/3;const rr=lerp(90,10,eInCubic(ap));
+      circle(CX+Math.cos(a)*rr,CY+Math.sin(a)*rr,4,COL.coral);
+    }
+  }
+  // transition: coral circle wipe
+  const wp=eInOutExpo(P(t,1.7,2.0));
+  if(wp>0) circle(CX,CY,wp*1150,COL.coral);
+}
+
+// ============================================================
+// SCENE 2 · 2.0–4.0 · kinetic type  I / MAKE / THINGS / MOVE.
+// ============================================================
+function scene2(t){
+  const words=['I','MAKE','THINGS','MOVE.'];
+  const bgs=[COL.coral,COL.ink,COL.blue,COL.lime];
+  const fgs=[COL.ink,COL.paper,COL.paper,COL.ink];
+  const idx=Math.min(3,Math.floor((t-2.0)/BEAT));
+  const lt=t-2.0-idx*BEAT;              // local time within beat
+  bg(bgs[idx]);
+
+  // diagonal speed stripes behind
+  X.save();X.translate(CX,CY);X.rotate(-0.35);
+  const sp=(t*2400)%240;
+  X.fillStyle=fgs[idx];X.globalAlpha=0.07;
+  for(let i=-12;i<12;i++){X.fillRect(i*240+sp-120,-1400,70,2800)}
+  X.globalAlpha=1;X.restore();
+
+  const w=words[idx];
+  const sizes=[760,520,430,470];
+  const p=eOutExpo(clamp(lt/0.32));
+  const sc=lerp(1.55,1,p);
+  const sk=lerp(-0.35,0,p);
+  X.save();X.translate(CX,CY+30);X.scale(sc,sc);X.transform(1,0,sk,1,0,0);
+  if(idx===3){
+    // MOVE. letters ripple
+    X.font=`900 ${sizes[3]}px ${DISPLAY}`;
+    const ws=[...w].map(ch=>X.measureText(ch).width);const tot=ws.reduce((a,b)=>a+b,0)-14*4;
+    let x=-tot/2;
+    for(let i=0;i<w.length;i++){
+      const wave=Math.sin(t*14-i*0.9)*28*P(t,3.6,3.7);
+      const rot=Math.sin(t*10-i)*0.06*P(t,3.6,3.7);
+      X.save();X.translate(x+ws[i]/2,wave);X.rotate(rot);
+      text(w[i],0,0,sizes[3],i===4?COL.coral:fgs[idx]);X.restore();
+      x+=ws[i]-14;
+    }
+  } else {
+    // ghost echoes
+    for(let e=3;e>=1;e--){
+      X.globalAlpha=0.12*(1-p)*e;
+      text(w,0,e*40*(1-p),sizes[idx],fgs[idx]);
+    }
+    X.globalAlpha=1;
+    text(w,0,0,sizes[idx],fgs[idx],900,DISPLAY,'center','middle',-10);
+  }
+  X.restore();
+
+  // beat flash frame
+  const fl=Math.exp(-lt*30);
+  X.fillStyle=`rgba(255,255,255,${fl*0.35})`;X.fillRect(0,0,W,H);
+
+  // small kinetic caption
+  const caps=['01','02','03','04'];
+  text(caps[idx]+' / 04',140,H-140,26,fgs[idx],600,MONO,'left');
+
+  // exit: venetian blinds
+  const bp=P(t,3.78,4.0);
+  if(bp>0){
+    const n=10;
+    for(let i=0;i<n;i++){
+      const pp=eInOutExpo(clamp(bp*1.6-i*0.06));
+      const hh=H/n;
+      X.fillStyle=COL.ink;
+      if(i%2) X.fillRect(W-pp*W,i*hh,pp*W+2,hh+1); else X.fillRect(0,i*hh,pp*W,hh+1);
+    }
+  }
+}
+
+// ============================================================
+// SCENE 3 · 4.0–6.5 · shape morph + dot field
+// ============================================================
+const NPTS=240;
+function shapeR(kind,a){
+  // polar radius of unit shapes
+  if(kind===0) return 1;                                   // circle
+  if(kind===1){const k=Math.PI/4;const m=((a+k)%(Math.PI/2)+Math.PI/2)%(Math.PI/2)-k;return 0.86/Math.cos(m)}   // square
+  if(kind===2){const n=3,k=Math.PI/n;const aa=a-Math.PI/2;const m=((aa+k)%(2*k)+2*k)%(2*k)-k;return 0.6/Math.cos(m)} // triangle
+  if(kind===3){return 0.62+0.42*Math.pow(Math.abs(Math.cos(a*2.5)),3)}     // 5-point flower/star
+  if(kind===4){return 0.8+0.18*Math.sin(a*12)}                             // gear
+  return 1;
+}
+function morphShape(t,cx,cy,R,rot,fill,stroke,lw){
+  const keys=[4.0,4.5,5.0,5.5,6.0];
+  const seq=[0,1,2,3,4,0];
+  let i=0;for(let k=0;k<keys.length;k++) if(t>=keys[k]) i=k;
+  const m=eInOutExpo(P(t,keys[i],keys[i]+0.34));
+  const A=seq[i],B=seq[i+1];
+  X.beginPath();
+  for(let j=0;j<=NPTS;j++){
+    const a=j/NPTS*TAU;
+    const r=lerp(shapeR(A,a),shapeR(B,a),m)*R;
+    const x=cx+Math.cos(a+rot)*r, y=cy+Math.sin(a+rot)*r;
+    j?X.lineTo(x,y):X.moveTo(x,y);
+  }
+  X.closePath();
+  if(fill){X.fillStyle=fill;X.fill()}
+  if(stroke){X.lineWidth=lw;X.strokeStyle=stroke;X.stroke()}
+}
+function scene3(t){
+  bg(COL.ink);
+  const lt=t-4.0;
+  // dot field with radial wave + beat kicks
+  const cols=40,rows=23,gx=W/cols,gy=H/rows;
+  const kick=Math.exp(-((t%BEAT))*10);
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+    const x=(i+.5)*gx,y=(j+.5)*gy;
+    const d=Math.hypot(x-CX,y-CY);
+    const w=Math.sin(d*0.018-lt*9);
+    const reveal=eOutExpo(clamp(lt*2.2-d/1300));
+    const r=(2+2.6*(w*0.5+0.5)+kick*3*Math.exp(-d/500))*reveal;
+    const push=w*10*reveal;
+    const ang=Math.atan2(y-CY,x-CX);
+    X.fillStyle=w>0.85?COL.coral:'rgba(243,239,230,0.55)';
+    X.beginPath();X.arc(x+Math.cos(ang)*push,y+Math.sin(ang)*push,r,0,TAU);X.fill();
+  }
+  // the morphing shape with echo trails
+  const intro=eOutBack(P(t,4.0,4.4));
+  const zoom=eInExpo(P(t,6.15,6.5));
+  const R=(260+30*kick)*intro*(1+zoom*14);
+  const rot=lt*1.4+eInOutExpo(P(t,4.5,4.85))*Math.PI/2+eInOutExpo(P(t,5.5,5.85))*Math.PI/2;
+  const trail=[[0.12,COL.violet],[0.08,COL.blue],[0.04,COL.lime]];
+  for(const [dt,c] of trail){
+    const tt=t-dt;
+    const rr=(260)*eOutBack(P(tt,4.0,4.4))*(1+eInExpo(P(tt,6.15,6.5))*14);
+    morphShape(tt,CX,CY,rr*1.0,(tt-4.0)*1.4+eInOutExpo(P(tt,4.5,4.85))*Math.PI/2+eInOutExpo(P(tt,5.5,5.85))*Math.PI/2,null,c,4);
+  }
+  morphShape(t,CX,CY,R,rot,COL.coral,null,0);
+  // inner counter-rotating outline
+  morphShape(t-0.02,CX,CY,R*0.55,-rot*1.3,null,COL.ink,6);
+
+  // labels
+  const labels=['SHAPE','FORM','RHYTHM','TIMING','FLOW'];
+  const li=clamp(Math.floor(lt/BEAT),0,4);
+  const lp=eOutExpo(clamp((lt-li*BEAT)/0.25));
+  X.save();X.beginPath();X.rect(0,H-210,W,90);X.clip();
+  text(labels[li],CX,H-165+lerp(70,0,lp),54,COL.paper,800,DISPLAY,'center','middle',18);
+  X.restore();
+  // zoom-through fill
+  if(zoom>0.9){X.fillStyle=COL.coral;X.globalAlpha=(zoom-0.9)*10;X.fillRect(0,0,W,H);X.globalAlpha=1}
+}
+
+// ============================================================
+// SCENE 4 · 6.5–9.0 · DROP — hyper tunnel
+// ============================================================
+function scene4(t){
+  const lt=t-6.5;
+  bg(COL.ink);
+  const kick=Math.exp(-((t%BEAT))*9);
+  const speed=lt*7.5+eOutExpo(clamp(lt*3))*2;
+  const camX=Math.sin(lt*1.7)*120, camY=Math.cos(lt*1.3)*70;
+  const N=28;
+  const palette=[COL.coral,COL.paper,COL.blue,COL.lime,COL.violet];
+  // streak particles
+  for(let i=0;i<220;i++){
+    const a=hash(i)*TAU, rr=0.3+hash(i+9)*1.4;
+    let z=((hash(i+3)*8-speed*1.4)%8+8)%8+0.05;
+    const z2=z+0.22;
+    const f=700/z, f2=700/z2;
+    const x1=CX+camX/z+Math.cos(a)*rr*f, y1=CY+camY/z+Math.sin(a)*rr*f;
+    const x2=CX+camX/z2+Math.cos(a)*rr*f2, y2=CY+camY/z2+Math.sin(a)*rr*f2;
+    X.strokeStyle=`rgba(243,239,230,${clamp(1.2-z/8)*0.8})`;X.lineWidth=clamp(3/z,0.5,4);
+    X.beginPath();X.moveTo(x1,y1);X.lineTo(x2,y2);X.stroke();
+  }
+  // polygon rings
+  const sides=t<7.75?6:(t<8.5?4:3);
+  for(let k=N-1;k>=0;k--){
+    const zi=k-(speed%1);const z=zi*0.55+0.25;
+    if(z<=0.05) continue;
+    const id=k+Math.floor(speed);
+    const f=600/z;
+    const R=1.0*f;
+    const rot=id*0.18+lt*0.8;
+    const alpha=clamp(1.4-z/14)*clamp(z*3);
+    X.beginPath();
+    for(let s=0;s<=sides;s++){
+      const a=s/sides*TAU+rot;
+      const x=CX+camX/z+Math.cos(a)*R, y=CY+camY/z+Math.sin(a)*R;
+      s?X.lineTo(x,y):X.moveTo(x,y);
+    }
+    X.closePath();
+    X.lineWidth=clamp(22/z,1,60)*(1+kick*0.8*(k<10?1:0));
+    X.strokeStyle=palette[((id%5)+5)%5];X.globalAlpha=alpha;X.stroke();X.globalAlpha=1;
+  }
+  // center text flashes on beats
+  const words=['DEPTH','SPEED','ENERGY','IMPACT','FOCUS'];
+  const wi=clamp(Math.floor(lt/BEAT),0,4);
+  const wp=clamp((lt-wi*BEAT)/BEAT);
+  const s=lerp(0.7,1.25,eOutCubic(wp));
+  X.save();X.translate(CX+camX/3,CY+camY/3);X.scale(s,s);
+  X.globalAlpha=clamp((1-wp)*2.2)*P(t,6.5,6.55);
+  text(words[wi],6,8,230,COL.coral,900,DISPLAY,'center','middle',6);
+  text(words[wi],0,0,230,COL.paper,900,DISPLAY,'center','middle',6);
+  X.restore();X.globalAlpha=1;X.globalCompositeOperation='source-over';
+  // drop flash
+  const fl=Math.exp(-(lt)*7);
+  X.fillStyle=`rgba(255,255,255,${fl})`;X.fillRect(0,0,W,H);
+  // exit white
+  const ex=eInExpo(P(t,8.7,9.0));
+  X.fillStyle=`rgba(243,239,230,${ex})`;X.fillRect(0,0,W,H);
+}
+
+// ============================================================
+// SCENE 5 · 9.0–11.0 · tile wave + marquee + inversion
+// ============================================================
+function tiles(t,fg,bgc){
+  bg(bgc);
+  const lt=t-9.0;
+  const cols=16,rows=9,s=W/cols;
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+    const x=(i+.5)*s,y=(j+.5)*s;
+    const phase=(i+j)*0.045;
+    const p1=eInOutCubic(clamp((lt-phase)/0.55));
+    const p2=eInOutCubic(clamp((lt-0.75-phase)/0.55));
+    const p3=eInOutExpo(clamp((lt-1.5-(cols-i+j)*0.02)/0.4));
+    const rot=p1*Math.PI/2+p2*Math.PI/2;
+    const scale=lerp(0.18,0.78,Math.sin(p1*Math.PI)*0.6+p2*0.4)*(1-p3*0.0);
+    const rad=lerp(0,0.5,p2*(1-p3))*s*scale;
+    const sz=s*scale*(1+p3*0.3);
+    X.save();X.translate(x,y);X.rotate(rot+p3*Math.PI);
+    X.fillStyle=((i*7+j*3)%11===0)?COL.coral:fg;
+    X.beginPath();
+    if(X.roundRect) X.roundRect(-sz/2,-sz/2,sz,sz,Math.min(rad,sz/2)); else X.rect(-sz/2,-sz/2,sz,sz);
+    X.fill();X.restore();
+  }
+}
+function marquee(t,col){
+  const lt=t-9.0;
+  const str='PRECISION ✦ TIMING ✦ CRAFT ✦ PRECISION ✦ TIMING ✦ CRAFT ✦ ';
+  X.font=`900 200px ${DISPLAY}`;
+  const w=X.measureText(str).width/2;
+  const off=(lt*900)%w;
+  X.save();
+  X.globalCompositeOperation='difference';
+  text(str,-off,CY-110,200,'#ffffff',900,DISPLAY,'left','middle');
+  text(str,-w+off+W*0.2,CY+120,200,'#ffffff',900,DISPLAY,'left','middle');
+  X.restore();
+}
+function scene5(t){
+  tiles(t,COL.ink,COL.paper);
+  // inversion reveal from center at 10.0
+  const r=eInOutExpo(P(t,9.92,10.35))*1200;
+  if(r>0){
+    X.save();X.beginPath();X.arc(CX,CY,r,0,TAU);X.clip();
+    tiles(t,COL.paper,COL.blue);
+    X.restore();
+  }
+  marquee(t);
+  // entry flash from white
+  const en=1-eOutExpo(P(t,9.0,9.35));
+  X.fillStyle=`rgba(243,239,230,${en})`;X.fillRect(0,0,W,H);
+  // exit: diagonal split wipe into lime/ink
+  const ex=eInOutExpo(P(t,10.7,11.0));
+  if(ex>0){
+    X.fillStyle=COL.lime;X.beginPath();X.moveTo(0,0);X.lineTo(W*ex*1.6,0);X.lineTo(0,H*ex*1.6);X.fill();
+    X.fillStyle=COL.ink;X.beginPath();X.moveTo(W,H);X.lineTo(W-W*ex*1.6,H);X.lineTo(W,H-H*ex*1.6);X.fill();
+  }
+}
+
+// ============================================================
+// SCENE 6 · 11.0–13.0 · MOTION / DESIGN split + stats
+// ============================================================
+function scene6(t){
+  const lt=t-11.0;
+  // split angle animates
+  const tilt=lerp(-0.6,0,eOutExpo(P(t,11.0,11.4)))+Math.sin(lt*2)*0.015;
+  const open=eInOutExpo(P(t,12.0,12.3));      // halves slide apart vertically
+  const gap=open*260;
+  bg(COL.blue);
+  // middle band stats
+  if(open>0){
+    const stats=[['60','FPS'],['0','KEYFRAMES'],['100','% CODE'],['∞','IDEAS']];
+    for(let i=0;i<4;i++){
+      const x=W*(0.17+i*0.22);
+      const p=eOutExpo(P(t,12.1+i*0.05,12.5+i*0.05));
+      let num=stats[i][0];
+      if(num!=='∞'&&num!=='0') num=String(Math.round(parseInt(num)*p));
+      X.save();X.beginPath();X.rect(0,CY-gap/2,W,gap);X.clip();
+      text(num,x,CY-18+lerp(120,0,p),110,COL.paper,900,DISPLAY,'center','middle',-2);
+      text(stats[i][1],x,CY+62+lerp(120,0,p),22,COL.lime,600,MONO,'center','middle',4);
+      X.restore();
+    }
+  }
+  const collapse=eInExpo(P(t,12.7,13.0));
+  X.save();
+  X.translate(CX,CY);X.rotate(tilt);X.scale(1-collapse*0.999,1-collapse*0.999);X.translate(-CX,-CY);
+  // top half
+  X.save();X.translate(0,-gap/2);
+  X.beginPath();X.rect(-400,-400,W+800,CY+400);X.clip();
+  X.fillStyle=COL.lime;X.fillRect(-400,-400,W+800,CY+400);
+  const pa=eOutExpo(P(t,11.0,11.45));
+  text('MOTION',CX+lerp(-1600,0,pa)+lt*30,CY-8,330,COL.ink,900,DISPLAY,'center','alphabetic',-8);
+  X.restore();
+  // bottom half
+  X.save();X.translate(0,gap/2);
+  X.beginPath();X.rect(-400,CY,W+800,CY+400);X.clip();
+  X.fillStyle=COL.ink;X.fillRect(-400,CY,W+800,CY+400);
+  const pb=eOutExpo(P(t,11.5,11.95));
+  text('DESIGN',CX+lerp(1600,0,pb)-lt*30,CY+8,330,COL.lime,900,DISPLAY,'center','top',-8);
+  X.restore();
+  // ticking line on the seam
+  const lp=eOutExpo(P(t,11.2,11.8));
+  X.fillStyle=COL.coral;X.fillRect(CX-W*0.6*lp,CY-gap/2-3,W*1.2*lp,6);
+  X.restore();
+  if(collapse>0){
+    // as it collapses the stage turns ink and the dot appears
+    X.fillStyle=`rgba(10,10,15,${collapse})`;X.fillRect(0,0,W,H);
+    circle(CX,CY,lerp(0,14,collapse),COL.paper);
+  }
+}
+
+// ============================================================
+// SCENE 7 · 13.0–15.0 · logo resolve / end card
+// ============================================================
+function scene7(t){
+  const lt=t-13.0;
+  bg(COL.ink);
+  // impact rings
+  for(let k=0;k<4;k++){
+    const p=P(t,13.0+k*0.06,14.0+k*0.06);
+    if(p>0&&p<1) ring(CX,CY,eOutExpo(p)*(900+k*200),lerp(10,0.5,p),k%2?COL.coral:`rgba(243,239,230,${1-p})`);
+  }
+  // particles burst then converge into mark
+  const burst=eOutExpo(P(t,13.0,13.45));
+  const conv=eInOutExpo(P(t,13.35,13.95));
+  const markX=CX-470, markY=CY;
+  for(let i=0;i<90;i++){
+    const a=hash(i)*TAU, d=200+hash(i+1)*700;
+    const bx=CX+Math.cos(a)*d*burst, by=CY+Math.sin(a)*d*burst;
+    // target: on the mark's arc
+    const ta=i/90*TAU+lt*1.2;
+    const tx=markX+Math.cos(ta)*95, ty=markY+Math.sin(ta)*95;
+    const x=lerp(bx,tx,conv), y=lerp(by,ty,conv);
+    const r=lerp(3+hash(i+5)*5,0,P(t,13.9,14.05));
+    circle(x,y,r,i%4===0?COL.coral:COL.paper);
+  }
+  // the mark: three rotating arcs + core
+  const mk=eOutBack(P(t,13.85,14.25));
+  if(mk>0){
+    X.save();X.translate(markX,markY);X.scale(mk,mk);
+    X.lineCap='round';
+    const cols=[COL.coral,COL.paper,COL.lime];
+    for(let k=0;k<3;k++){
+      const a0=lt*(1.2+k*0.4)*(k%2?-1:1)+k*TAU/3;
+      X.beginPath();X.arc(0,0,95-k*24,a0,a0+TAU*0.62);X.lineWidth=14;X.strokeStyle=cols[k];X.stroke();
+    }
+    circle(0,0,18,COL.coral);
+    X.restore();
+  }
+  // name letters
+  const name='CLAUDE';
+  X.font=`900 210px ${DISPLAY}`;
+  const ws=[...name].map(ch=>X.measureText(ch).width);
+  let x=CX-330;
+  X.save();X.beginPath();X.rect(CX-360,CY-200,1200,230);X.clip();
+  for(let i=0;i<name.length;i++){
+    const p=eOutExpo(P(t,13.95+i*0.045,14.45+i*0.045));
+    text(name[i],x,CY-75+lerp(240,0,p),210,COL.paper,900,DISPLAY,'left','middle',0);
+    x+=ws[i]-6;
+  }
+  X.restore();
+  // underline
+  const ul=eOutExpo(P(t,14.2,14.7));
+  X.fillStyle=COL.coral;X.fillRect(CX-328,CY+48,ul*860,8);
+  // subtitle typewriter
+  const sub='MOTION DESIGNER — AVAILABLE FOR HIRE';
+  const n=Math.floor(P(t,14.3,14.85)*sub.length);
+  const cursor=(Math.floor(t*4)%2===0)?'▌':' ';
+  text(sub.slice(0,n)+(n<sub.length||t<14.95?cursor:''),CX-328,CY+110,34,COL.paper,500,MONO,'left','middle',2);
+  // tiny credit line
+  const cr=P(t,14.55,14.9);
+  X.globalAlpha=cr;
+  text('100% PROCEDURAL · NO KEYFRAMES · NO TEMPLATES',CX-328,CY+170,20,COL.lime,500,MONO,'left','middle',3);
+  X.globalAlpha=1;
+  // final fade
+  const fo=P(t,14.82,15.0);
+  X.fillStyle=`rgba(10,10,15,${fo*0.0})`;X.fillRect(0,0,W,H);
+}
+
+// ============================================================
+// HUD overlay — designer chrome, always on top
+// ============================================================
+const SCENES=[[0,'INTRO'],[2,'TYPE'],[4,'SHAPE'],[6.5,'DEPTH'],[9,'GRID'],[11,'SPLIT'],[13,'RESOLVE']];
+function hud(t,frame,fps){
+  const a=P(t,0.25,0.7);
+  X.save();X.globalAlpha=a;X.globalCompositeOperation='difference';
+  X.strokeStyle='#ffffff';X.lineWidth=2;
+  const m=56,l=34;
+  const corners=[[m,m,1,1],[W-m,m,-1,1],[m,H-m,1,-1],[W-m,H-m,-1,-1]];
+  for(const [x,y,sx,sy] of corners){X.beginPath();X.moveTo(x+sx*l,y);X.lineTo(x,y);X.lineTo(x,y+sy*l);X.stroke()}
+  let si=0;for(let i=0;i<SCENES.length;i++) if(t>=SCENES[i][0]) si=i;
+  const ff=String(frame%fps).padStart(2,'0'), ss=String(Math.floor(t)).padStart(2,'0');
+  text('CLAUDE / SHOWREEL ’26',m+50,m+18,20,'#ffffff',600,MONO,'left','middle',3);
+  text(`0${si+1}/07 — ${SCENES[si][1]}`,W-m-50,m+18,20,'#ffffff',600,MONO,'right','middle',3);
+  text(`TC 00:00:${ss}:${ff}`,W-m-50,H-m-18,20,'#ffffff',600,MONO,'right','middle',3);
+  text(`120 BPM · ${fps} FPS`,m+50,H-m-18,20,'#ffffff',600,MONO,'left','middle',3);
+  // progress bar
+  X.fillStyle='#ffffff';X.fillRect(m+50+260,H-m-19,(W-2*m-100-540)*(t/15),2);
+  X.restore();
+}
+
+function render(t,frame=0,fps=60){
+  X.setTransform(1,0,0,1,0,0);X.globalAlpha=1;X.globalCompositeOperation='source-over';
+  // tiny camera shake on big hits
+  const hits=[1.0,6.5,13.0];let sh=0;for(const h of hits){if(t>=h) sh+=Math.exp(-(t-h)*10)*18}
+  const sx=(hash(frame*1.3)-.5)*sh, sy=(hash(frame*2.7)-.5)*sh;
+  X.fillStyle=COL.ink;X.fillRect(0,0,W,H);
+  X.translate(sx,sy);
+  if(t<2.0) scene1(t);
+  else if(t<4.0) scene2(t);
+  else if(t<6.5) scene3(t);
+  else if(t<9.0) scene4(t);
+  else if(t<11.0) scene5(t);
+  else if(t<13.0) scene6(t);
+  else scene7(t);
+  X.setTransform(1,0,0,1,0,0);
+  hud(t,frame,fps);
+  // vignette
+  const g=X.createRadialGradient(CX,CY,H*0.45,CX,CY,H*1.05);
+  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,0.35)');
+  X.fillStyle=g;X.fillRect(0,0,W,H);
+  // grain
+  X.globalAlpha=0.055;X.globalCompositeOperation='overlay';
+  X.drawImage(grains[frame%grains.length],0,0,W,H);
+  X.globalAlpha=1;X.globalCompositeOperation='source-over';
+}
+window.render=render;
+window.ready=document.fonts.load(`900 100px 'Inter Display'`).then(()=>document.fonts.load(`600 20px 'JetBrains Mono'`)).then(()=>true);
+// live preview when opened directly
+if(!window.__RENDER__){let s=performance.now();(function loop(){const t=((performance.now()-s)/1000)%15;render(t,Math.floor(t*60));requestAnimationFrame(loop)})()}
+</script>
+</body></html>
