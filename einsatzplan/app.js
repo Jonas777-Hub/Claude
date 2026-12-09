@@ -2,8 +2,8 @@
 import { parsePlanPdf } from './parser.js';
 const LS_KEY = 'einsatzplan_v2';
 let DAYS = [], CAL = {}, KWS = [];
-const BEREICHE = ['Pult','Klemmkasten','Aufbau','Verdrahtung','Eigenes Personal'];
-const BCOL = {'Pult':'#6366f1','Klemmkasten':'#06b6d4','Aufbau':'#f59e0b','Verdrahtung':'#ec4899','Eigenes Personal':'#3b6cff'};
+const BEREICHE = ['Pult','Klemmkasten','Aufbau','Verdrahtung','Beschriftung','Büro','Eigenes Personal'];
+const BCOL = {'Pult':'#6366f1','Klemmkasten':'#06b6d4','Aufbau':'#f59e0b','Verdrahtung':'#ec4899','Beschriftung':'#a855f7','Büro':'#84cc16','Eigenes Personal':'#3b6cff'};
 let FIRMEN = [];
 const FPAL = ['#14b8a6','#3b6cff','#f59e0b','#8b5cf6','#ec4899','#0ea5e9','#84cc16','#ef4444','#a16207','#d946ef','#64748b','#f97316'];
 const firmColor = f => { const i=FIRMEN.indexOf(f); return i>=0 ? FPAL[i%FPAL.length] : FPAL[Math.abs([...String(f)].reduce((h,c)=>h*31+c.charCodeAt(0)|0,7))%FPAL.length]; };
@@ -167,23 +167,25 @@ function renderBoard(anim){
   board.innerHTML='';
   const vis=visible(); const days=selDays(); const wdays=days.filter(isWorkday);
   const bs = F.bereich.size ? BEREICHE.filter(b=>F.bereich.has(b)) : BEREICHE;
-  board.style.gridTemplateColumns=`repeat(${bs.length},minmax(230px,1fr))`;
+  board.style.gridTemplateColumns=`repeat(${bs.length},minmax(180px,1fr))`; board.style.setProperty('--cols',bs.length);
   bs.forEach((b,ci)=>{
-    const ppl=sortPeople(vis.filter(p=>p.bereich===b));
+    const ppl=sortPeople(vis.filter(p=>p.bereich===b)).sort((x,y)=>(y.tl?1:0)-(x.tl?1:0));
+    const tls=ppl.filter(p=>p.tl);
     const col=document.createElement('div'); col.className='col'; col.dataset.b=b; col.style.setProperty('--bc',BCOL[b]);
     const byF={}; ppl.forEach(p=>byF[p.firma]=(byF[p.firma]||0)+1);
     const avg = wdays.length ? (wdays.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0)/wdays.length) : 0;
     const pct = ppl.length? Math.round(avg/ppl.length*100):0;
     col.innerHTML=`<div class="colhead"><h3>${esc(b)}<span class="cnt">${ppl.length}</span></h3>
       <div class="firms">${Object.entries(byF).map(([f,n])=>`<span class="fpill" ${OPEN('firm',f)} data-tip="${esc(f)}: ${n} in ${esc(b)} – antippen für Details"><span class="dot" style="background:${FCOL[f]||'#999'}"></span>${esc(f)} <b>${n}</b></span>`).join('')||'<span class="note">niemand</span>'}</div>
+      ${tls.length?`<div class="tlh">${tls.map(p=>`<span class="tlchip" ${OPEN('person',p.id)}><svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>${esc(fullName(p))}</span>`).join('')}</div>`:''}
       <div class="avail"><div class="bar"><i style="width:0"></i></div><div class="t"><span>Ø ${fmtN(avg)} anwesend / Tag</span><span>${pct} %</span></div></div></div><div class="cards"></div>`;
     col.querySelector('.colhead').dataset.open='bereich:'+encodeURIComponent(b); col.querySelector('.colhead').tabIndex=0;
     const cards=col.querySelector('.cards');
     if(!ppl.length) cards.innerHTML='<div class="empty">Hierher ziehen</div>';
     for(const p of ppl){
-      const c=document.createElement('div'); c.className='card'; c.draggable=true; c.dataset.key=p.id; c.dataset.open='person:'+encodeURIComponent(p.id); c.tabIndex=0; c.style.setProperty('--fc',FCOL[p.firma]||'#999');
+      const c=document.createElement('div'); c.className='card'+(p.tl?' tl':''); c.draggable=true; c.dataset.key=p.id; c.dataset.open='person:'+encodeURIComponent(p.id); c.tabIndex=0; c.style.setProperty('--fc',FCOL[p.firma]||'#999');
       const u=absDays(p,days,['U','AB','ZA']), k=absDays(p,days,['K']);
-      c.innerHTML=`<div class="top">${avatarHTML(p)}<span class="nm">${esc(fullName(p))}</span>${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div>
+      c.innerHTML=`<div class="top">${avatarHTML(p)}<span class="nm">${esc(fullName(p))}</span>${p.tl?'<span class="badge tlb">Teamleiter</span>':''}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div>
         <div class="fm">${esc(p.firma)} · ${esc(p.pnr)}</div>
         <div class="strip">${days.map(d=>`<i class="${cellClass(p,d)}" data-open="person:${encodeURIComponent(p.id+'|'+d)}" data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${esc(dayOf(p,d)?.t||(isHol(d)?'Feiertag':isWE(d)?'Wochenende':'nicht geplant'))}"></i>`).join('')}</div>`;
       c.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',p.id);e.dataTransfer.effectAllowed='move';requestAnimationFrame(()=>c.classList.add('dragging'));});
@@ -319,7 +321,8 @@ function renderPersonBody(p,b,focus){
   if(info.zk!=null) tl.push({k:'Stand Zeitkonto',v:fmtN(info.zk),h:'Stunden'});
   let h=tiles(tl);
   h+=section('Zuordnung',`<div class="selrow"><label>Bereich <select id="mBer">${BEREICHE.map(x=>`<option ${x===p.bereich?'selected':''}>${x}</option>`).join('')}</select></label>
-    <label>Firma <select id="mFirma">${FIRMEN.map(x=>`<option ${x===p.firma?'selected':''}>${x}</option>`).join('')}</select></label></div>`);
+    <label>Firma <select id="mFirma">${FIRMEN.map(x=>`<option ${x===p.firma?'selected':''}>${x}</option>`).join('')}</select></label>
+    <label class="tlcheck"><input type="checkbox" id="mTL" ${p.tl?'checked':''}> Teamleiter (steht oben im Bereich)</label></div>`);
   h+=section('Abwesenheiten im Plan',rg.length?`<div class="rlist">${rg.map(r=>`<div class="rg s-${r.lbl.includes('Urlaub')?'U':r.lbl.includes('Krank')?'K':r.lbl.includes('Zeitaus')?'ZA':'AB'}"><b>${WD[wdIdx(r.from)]} ${fmt(r.from)}${r.to!==r.from?` – ${WD[wdIdx(r.to)]} ${fmt(r.to)}`:''}</b><span>${esc(r.lbl)}</span><em>${fmtN(r.n)} T</em></div>`).join('')}</div>`:'<div class="empty">Keine Abwesenheiten eingetragen</div>');
   h+=`<section class="sec2"><div class="sec2-h"><h3>Kalender</h3><span class="note">Tage antippen zum Auswählen, dann unten Status wählen</span></div><div class="cal"><div></div>${WD.map(w=>`<div class="h">${w}</div>`).join('')}`;
   for(const kw of KWS){
@@ -343,6 +346,7 @@ function renderPersonBody(p,b,focus){
   upd(); b.querySelector('#rFrom').addEventListener('change',upd);
   b.querySelector('#mBer').onchange=e=>{p.bereich=e.target.value;save('Bereich geändert');};
   b.querySelector('#mFirma').onchange=e=>{p.firma=e.target.value;save('Firma geändert');};
+  b.querySelector('#mTL').onchange=e=>{p.tl=e.target.checked;save(p.tl?`${fullName(p)} ist Teamleiter`:'Teamleiter entfernt');};
   b.querySelectorAll('.day').forEach(el=>el.onclick=()=>{toggle(selDaysSet,el.dataset.d);el.classList.toggle('sel');upd();});
   const rng=()=>{ const f=b.querySelector('#rFrom').value,t=b.querySelector('#rTo').value; if(!f||!t) return; const we=b.querySelector('#rWE').checked; selDaysSet=new Set(DAYS.filter(d=>d>=f&&d<=t&&(we||isWorkday(d)))); b.querySelectorAll('.day').forEach(el=>el.classList.toggle('sel',selDaysSet.has(el.dataset.d))); upd(); };
   ['#rFrom','#rTo','#rWE'].forEach(s=>b.querySelector(s).onchange=rng);
@@ -433,7 +437,7 @@ function doPrint({mode,people,types,days}){
 /* ---------- export / import / reset ---------- */
 document.getElementById('btnExport').onclick=()=>{
   if(!state) return;
-  const blob=new Blob([JSON.stringify({version:2,exported:new Date().toISOString(),data:state.data,people:state.people,orig:state.orig,rules:state.rules,edits:state.edits,changed:state.changed})],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({version:2,exported:new Date().toISOString(),data:state.data,people:state.people,orig:state.orig,rules:state.rules,roster:getRoster(),edits:state.edits,changed:state.changed})],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='einsatzplan_'+new Date().toISOString().slice(0,10)+'.json'; a.click();
   toast('Export erstellt');
 };
@@ -442,11 +446,12 @@ document.getElementById('fileImport').onchange=e=>{ const f=e.target.files[0]; e
 async function importJson(f){
   try{ const d=JSON.parse(await f.text()); if(!Array.isArray(d.people)||!d.data) throw 0;
     state={data:d.data, people:d.people, orig:d.orig||structuredClone(d.people), rules:d.rules||{}, edits:d.edits||0, changed:d.changed||null};
+    if(typeof d.roster==='string') setRoster(d.roster);
     persist(); hideWelcome(); applyData(); renderAll({anim:'view'}); toast('Import erfolgreich'); }
   catch(err){ alert('Datei konnte nicht gelesen werden. Bitte eine Export-Datei dieser Seite verwenden.'); }
 }
-document.getElementById('btnReset').onclick=()=>{ if(state && confirm('Alle manuellen Änderungen verwerfen und den Stand der zuletzt geladenen PDF wiederherstellen? (Bereichs-Zuteilungen bleiben erhalten)')){ const ber={}; state.people.forEach(p=>ber[p.id]=p.bereich); state.people=structuredClone(state.orig).map(p=>({...p,bereich:ber[p.id]||p.bereich})); state.edits=0; state.changed=null; persist(); renderAll({anim:true}); toast('Zurückgesetzt'); } };
-document.getElementById('btnWipe').onclick=()=>{ if(confirm('Alle Daten (Mitarbeiter, Zuteilungen, Änderungen) aus diesem Browser löschen?')){ localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_KEY+'_ui'); F.kw.clear(); state=null; closeModal(true); closeSheet(); showWelcome(); toast('Daten gelöscht'); } };
+document.getElementById('btnReset').onclick=()=>{ if(state && confirm('Alle manuellen Änderungen verwerfen und den Stand der zuletzt geladenen PDF wiederherstellen? (Bereichs-Zuteilungen bleiben erhalten)')){ const ber={},tl={}; state.people.forEach(p=>{ber[p.id]=p.bereich;tl[p.id]=p.tl;}); state.people=structuredClone(state.orig).map(p=>({...p,bereich:ber[p.id]||p.bereich,tl:tl[p.id]})); state.edits=0; state.changed=null; persist(); renderAll({anim:true}); toast('Zurückgesetzt'); } };
+document.getElementById('btnWipe').onclick=()=>{ if(confirm('Alle Daten (Mitarbeiter, Zuteilungen, Änderungen) aus diesem Browser löschen?')){ localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_KEY+'_ui'); localStorage.removeItem(ROSTER_KEY); F.kw.clear(); state=null; closeModal(true); closeSheet(); showWelcome(); toast('Daten gelöscht'); } };
 
 /* ---------- PDF laden ---------- */
 const pdfInput=document.getElementById('filePdf');
@@ -472,16 +477,17 @@ async function loadPdfFile(file){
       const old=new Map(state.people.map(p=>[p.id,p]));
       const hasEdits=state.people.some(p=>Object.entries(p.days).some(([d,x])=>x.m && data.days.includes(d)));
       keepEdits = hasEdits && confirm('Du hast manuelle Änderungen im Plan. Sollen sie in den neuen Plan übernommen werden?\n\nOK = übernehmen · Abbrechen = alles aus der neuen PDF nehmen');
-      for(const p of people){ const o=old.get(p.id); if(!o) continue; p.bereich=o.bereich;
+      for(const p of people){ const o=old.get(p.id); if(!o) continue; p.bereich=o.bereich; if(o.tl) p.tl=true;
         if(keepEdits) for(const [d,x] of Object.entries(o.days)) if(x.m && data.days.includes(d)) p.days[d]=x; }
       for(const o of state.people) if(String(o.id).startsWith('neu-') && !people.some(p=>p.id===o.id)) people.push(o);
     }
     const rules = state?.rules || {};
     assignBereiche(people, rules);
+    const rr=applyRoster(people);
     const orig=structuredClone(people);
     state={data, people, orig, rules, edits:0, changed:null};
     persist(); hideWelcome(); applyData(); renderAll({anim:'view'});
-    toast(`${people.length} Mitarbeiter aus „${file.name}“ geladen`);
+    toast(`${people.length} Mitarbeiter aus „${file.name}“ geladen`+(rr?` · Abteilungsliste: ${rr.hit.length} zugeordnet${rr.miss.length?`, ${rr.miss.length} nicht gefunden`:''}`:''));
   }catch(err){ console.error(err); alert('Die PDF konnte nicht gelesen werden.\n\n'+(err.message||err)); }
   finally{ ov.classList.add('hidden'); }
 }
@@ -726,6 +732,99 @@ document.addEventListener('pointerover',e=>{
 addEventListener('scroll',()=>{ if(tipEl) tipEl.style.opacity=0; },true);
 
 
+
+/* ---------- Abteilungsliste (nur im Browser gespeichert) ---------- */
+const ROSTER_KEY='einsatzplan_v2_roster';
+const getRoster=()=>localStorage.getItem(ROSTER_KEY)||'';
+const setRoster=t=>{ if(t&&t.trim()) localStorage.setItem(ROSTER_KEY,t); else localStorage.removeItem(ROSTER_KEY); };
+const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+const BER_ALIAS=[['Klemmkasten',/^klemm/],['Verdrahtung',/^verdraht/],['Pult',/^pult/],['Beschriftung',/^beschrift/],['Aufbau',/^aufbau/],['Büro',/^(buro|bueuro|buero|office)/],['Eigenes Personal',/^eigen/]];
+function berOf(tok){ const n=norm(tok); for(const [b,re] of BER_ALIAS) if(re.test(n)) return b; return null; }
+const TL_RE=/^(teamleiter(in)?|tl|teamleitung|leiter(in)?|vorarbeiter(in)?)$/;
+// Zeilen: „Name; Bereich; Teamleiter“ – oder Überschriftenzeile „Pult:“ und darunter die Namen
+function parseRoster(text){
+  const out=[]; let cur=null; let li=-1;
+  for(let line of String(text||'').split(/\r?\n/)){ li++;
+    line=line.replace(/^\s*[-•*\d.)]+\s+/,'').trim(); if(!line) continue;
+    const head=line.replace(/[:：]\s*$/,'');
+    if(berOf(head) && norm(head).split(' ').length<=2 && !/[;\t]/.test(line)){ cur=berOf(head); continue; }
+    let toks=line.split(/\t|;|\s[|–—-]\s|:\s|\s\(|\)/).map(t=>t.trim()).filter(Boolean);
+    let ber=null, tl=false; const nameParts=[];
+    for(const t of toks){ const n=norm(t);
+      if(TL_RE.test(n)){ tl=true; continue; }
+      if(/\b(teamleiter(in)?|tl)\b/.test(n) && n.split(' ').length>1){ tl=true; const rest=n.replace(/\b(teamleiter(in)?|tl)\b/g,'').trim(); const b2=berOf(rest); if(b2&&rest.split(' ').length<=2){ ber=b2; continue; } nameParts.push(t.replace(/\b(Teamleiter(in)?|TL)\b/gi,'').trim()); continue; }
+      const b=berOf(t); if(b && n.split(' ').length<=2 && nameParts.length){ ber=b; continue; }
+      nameParts.push(t);
+    }
+    const name=nameParts.join(' ').trim(); if(!name) continue;
+    out.push({name, ber:ber||cur, tl, li, inl:!!ber});
+  }
+  return out;
+}
+function matchPerson(people,name){
+  const n=norm(name); if(!n) return null;
+  if(/^\d{3,}$/.test(n)) return people.find(p=>String(p.pnr)===n)||null;
+  const w=n.split(' ');
+  const words=p=>new Set((norm(p.nach)+' '+norm(p.vor)).split(' ').filter(Boolean));
+  let c=people.filter(p=>{ const s=words(p); return w.length===s.size && w.every(x=>s.has(x)); });
+  if(c.length===1) return c[0];
+  c=people.filter(p=>{ const s=words(p); return w.every(x=>s.has(x)); });
+  if(c.length===1) return c[0];
+  c=people.filter(p=>w.includes(norm(p.nach)) && (w.length===1 || w.some(x=>norm(p.vor).startsWith(x)||x.startsWith(norm(p.vor).split(' ')[0]))));
+  if(c.length===1) return c[0];
+  return fuzzyPerson(people,w);
+}
+// Tippfehler: ähnlichsten Namen aus der PDF nehmen (die PDF-Schreibweise gilt)
+function lev(a,b){ if(a===b) return 0; const m=a.length,n=b.length; if(!m||!n) return m||n; let p=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){ const q=[i]; for(let j=1;j<=n;j++) q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); p=q; } return p[n]; }
+const ratio=(a,b)=>1-lev(a,b)/Math.max(a.length,b.length,1);
+function fuzzyPerson(people,w){
+  const sc=people.map(p=>{ const t=(norm(p.nach)+' '+norm(p.vor)).split(' ').filter(Boolean);
+    const per=w.map(x=>Math.max(...t.map(y=>ratio(x,y))));
+    let s=per.reduce((a,b)=>a+b,0)/per.length;
+    const whole=ratio([...w].sort().join(' '),[...t].sort().join(' ')); s=Math.max(s,whole);
+    if(w.length===1) s=Math.min(s,ratio(w[0],norm(p.nach))+0.0001);
+    return [s,p]; }).sort((a,b)=>b[0]-a[0]);
+  const [best,second]=sc; if(!best) return null;
+  const need=w.join('').length<=5?0.8:0.72;
+  if(best[0]>=need && (!second || best[0]-second[0]>=0.06)) return best[1];
+  return null;
+}
+const canon=p=>`${p.nach}, ${p.vor}`;
+function applyRoster(people,text=getRoster()){
+  const list=parseRoster(text); if(!list.length) return null;
+  const hit=[],miss=[];
+  for(const e of list){ const p=matchPerson(people,e.name);
+    if(!p){ miss.push(e); continue; }
+    const fix=norm(e.name).split(' ').sort().join(' ')!==(norm(p.nach)+' '+norm(p.vor)).split(' ').filter(Boolean).sort().join(' ');
+    if(e.ber) p.bereich=e.ber; p.tl=!!e.tl; p.ros=1; hit.push({...e,p,fix}); }
+  return {list,hit,miss};
+}
+function correctedRoster(text,people){
+  const r=applyRoster(structuredClone(people),text); if(!r) return text;
+  const lines=String(text).split(/\r?\n/);
+  for(const h of r.hit) if(h.fix) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.tl?'Teamleiter':null].filter(Boolean).join('; ');
+  return lines.join('\n');
+}
+function rosterSection(body){
+  const t=getRoster();
+  const prev=()=>{ const ta=body.querySelector('#rosT'); const out=body.querySelector('#rosOut'); if(!state){ out.innerHTML='<div class="empty">Erst die PDF laden – dann wird hier angezeigt, wer gefunden wurde.</div>'; return; }
+    const ppl=structuredClone(state.people); const r=applyRoster(ppl,ta.value);
+    if(!r){ out.innerHTML='<div class="note">Noch keine Namen eingetragen.</div>'; return; }
+    out.innerHTML=`<div class="rs-sum"><span class="cnt2 ok">${r.hit.length} gefunden</span>${r.miss.length?`<span class="cnt2 bad">${r.miss.length} nicht im PDF</span>`:''}<span class="cnt2">${r.hit.filter(x=>x.tl).length} Teamleiter</span></div>`
+      +(r.hit.some(x=>x.fix)?`<div class="rs-fix">Schreibweise wird aus der PDF übernommen: ${r.hit.filter(x=>x.fix).map(x=>`<span>„${esc(x.name)}“ → <b>${esc(canon(x.p))}</b></span>`).join('')}</div>`:'')
+      +(r.miss.length?`<div class="rs-miss">Nicht gefunden (Schreibweise prüfen): ${r.miss.map(m=>`<b>${esc(m.name)}</b>`).join(', ')}</div>`:'')
+      +`<div class="rs-list">${BEREICHE.map(b=>{ const l=r.hit.filter(x=>x.p.bereich===b&&x.ber); return l.length?`<div><span class="dot" style="background:${BCOL[b]}"></span><b>${esc(b)}</b> ${l.sort((a,b2)=>(b2.tl?1:0)-(a.tl?1:0)).map(x=>esc(fullName(x.p))+(x.tl?' <span class="badge tlb">TL</span>':'')).join(', ')}</div>`:''; }).join('')}</div>`; };
+  body.querySelector('#rosT').value=t;
+  body.querySelector('#rosT').oninput=()=>{ clearTimeout(body._rt); body._rt=setTimeout(prev,250); };
+  body.querySelector('#rosSave').onclick=()=>{ let v=body.querySelector('#rosT').value; if(state){ v=correctedRoster(v,state.people); body.querySelector('#rosT').value=v; prev(); } setRoster(v);
+    if(state){ const r=applyRoster(state.people,v); save(r?`Abteilungsliste übernommen: ${r.hit.length} zugeordnet${r.miss.length?`, ${r.miss.length} nicht gefunden`:''}`:'Abteilungsliste geleert'); } else toast('Abteilungsliste gespeichert – wird beim Laden der PDF angewendet'); };
+  prev();
+}
+const ROSTER_HTML=()=>section('Abteilungsliste',`<div class="note" style="margin-bottom:8px">Eine Zeile pro Person: <b>Name; Bereich</b> – Teamleiter mit <b>; Teamleiter</b> dahinter. Oder eine Bereichs-Überschrift (z. B. „Büro:“) und darunter die Namen. Gespeichert nur in diesem Browser, nicht im Internet.</div>
+  <textarea id="rosT" rows="9" spellcheck="false" placeholder="Pult:\nMustermann, Max; Teamleiter\nBeispiel, Anna\n\nBüro:\nMuster Eva; Teamleiter"></textarea>
+  <div class="rs-act"><button class="btn primary" id="rosSave">Übernehmen</button><span class="note">Wird auch bei jeder neuen PDF automatisch angewendet.</span></div><div id="rosOut"></div>`);
+
 /* ---------- Einstellungen / Designs ---------- */
 const LOOK_KEY='einsatzplan_v2_look';
 const THEMES=[
@@ -746,22 +845,57 @@ function applyLook(l,anim){
 }
 function setLook(patch){ const l={...getLook(),...patch}; localStorage.setItem(LOOK_KEY,JSON.stringify(l)); applyLook(l,true); setTimeout(refreshSheet,30); }
 function settingsView(){
-  return {key:'settings',title:'Einstellungen',short:'Einstellungen',icon:'⚙︎',color:'var(--accent)',sub:'Design & Darstellung · wird in diesem Browser gespeichert',
+  return {key:'settings',title:'Einstellungen',short:'Einstellungen',icon:'⚙︎',color:'var(--accent)',sub:'Abteilung, Design & Darstellung · nur in diesem Browser gespeichert',
     render:body=>{
       const l=getLook();
       const th=THEMES.map(t=>`<button class="th ${(l.theme||'')===t.id?'on':''}" data-th="${t.id}" style="--pbg:${t.bg};--phero:${t.hero};--ppan:${t.pan};--pline:${t.line};--pacc:${t.acc}">
         <div class="pv"><div class="ph"><i></i><b></b></div><div class="pb"><span></span><span></span><span></span></div></div>
         <div class="nm">${t.n}</div><div class="ds">${t.d}</div></button>`).join('');
       const sw=(k,on,t,n)=>`<div class="optrow"><span>${t}<span class="note">${n}</span></span><button class="sw2 ${on?'on':''}" data-opt="${k}" role="switch" aria-checked="${!!on}" aria-label="${t}"></button></div>`;
-      body.innerHTML=section('Design',`<div class="themes">${th}</div>`)
+      body.innerHTML=ROSTER_HTML()+section('Design',`<div class="themes">${th}</div>`)
         +section('Darstellung',sw('big',l.big,'Größere Schrift','Alles etwas größer – angenehmer am Tablet oder mit Abstand')+sw('nomotion',l.nomotion,'Animationen aus','Ruhiger und schneller auf älteren Geräten'))
-        +section('Daten',`<div class="optrow"><span>Gespeichert nur in diesem Browser<span class="note">Kein Server, keine Cloud. Zum Übertragen „Export“ / „Import“ benutzen.</span></span></div>`);
+        +section('Daten',`<div class="optrow"><span>Gespeichert nur in diesem Browser<span class="note">Kein Server, keine Cloud. Zum Übertragen „Export“ / „Import“ benutzen.</span></span></div>`)
+        +section('Version',`<div class="optrow"><span>Seite aktuell halten<span class="note" id="verInfo">${VER.cur?`Version ${VER.cur.v.slice(0,7)} · ${new Date(VER.cur.t).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}`:'Lokale Version'}</span></span><button class="btn small" id="verChk">Nach Update suchen</button></div>`);
+      body.querySelector('#verChk').onclick=async e=>{ const b=e.currentTarget; b.textContent='Prüfe …'; const v=await fetchVersion();
+        if(v&&VER.cur&&v.v!==VER.cur.v){ VER.seen=null; showUpdate(v); b.textContent='Update gefunden ↑'; } else { b.textContent='Ist aktuell ✓'; } };
+      rosterSection(body);
       body.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>setLook({theme:b.dataset.th}));
       body.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>setLook({[b.dataset.opt]:!getLook()[b.dataset.opt]}));
     }};
 }
 document.getElementById('btnSettings').onclick=()=>openSheet(settingsView());
 applyLook(getLook());
+
+
+/* ---------- Update-Hinweis: „Neue Version verfügbar“ ---------- */
+const VER={cur:null,seen:null,el:null};
+async function fetchVersion(){
+  try{ const r=await fetch('./version.json?ts='+Date.now(),{cache:'no-store'}); if(!r.ok) return null; return await r.json(); }catch{ return null; }
+}
+async function checkUpdate(){
+  const v=await fetchVersion(); if(!v||!v.v) return;
+  if(!VER.cur){ VER.cur=v; return; }
+  if(v.v!==VER.cur.v && v.v!==VER.seen) showUpdate(v);
+}
+function showUpdate(v){
+  VER.seen=v.v;
+  if(VER.el) VER.el.remove();
+  const el=document.createElement('div'); el.className='upd'; el.setAttribute('role','status');
+  el.innerHTML=`<span class="upd-dot"></span><span class="upd-t"><b>Neue Version verfügbar</b>${v.m?`<small>${esc(v.m)}</small>`:''}</span><button class="upd-go">Jetzt aktualisieren</button><button class="upd-x" aria-label="Später">✕</button>`;
+  el.querySelector('.upd-go').onclick=doUpdate;
+  el.querySelector('.upd-x').onclick=()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),400); VER.el=null; };
+  document.body.append(el); VER.el=el;
+}
+async function doUpdate(){
+  const b=VER.el?.querySelector('.upd-go'); if(b){ b.disabled=true; b.textContent='Lädt …'; }
+  // Browser-Cache gezielt erneuern, damit wirklich die neue Version geladen wird – Daten bleiben erhalten
+  await Promise.all(['./','./index.html','./app.js','./parser.js'].map(u=>fetch(u,{cache:'reload'}).catch(()=>{})));
+  location.reload();
+}
+fetchVersion().then(v=>{ VER.cur=v; const el=document.getElementById('verInfo'); if(el&&v) el.textContent=`Version ${v.v.slice(0,7)} · ${new Date(v.t).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}`; });
+setInterval(checkUpdate,2*60*1000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkUpdate(); });
+addEventListener('focus',checkUpdate);
 
 /* ---------- misc ---------- */
 function toast(m){

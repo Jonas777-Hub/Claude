@@ -21,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -43,6 +45,13 @@ jobs:
           mkdir -p dist/einsatzplan/vendor
           cp einsatzplan/index.html einsatzplan/app.js einsatzplan/parser.js dist/einsatzplan/
           cp einsatzplan/vendor/*.mjs dist/einsatzplan/vendor/
+      - name: Einsatzplan-Version (für die Anzeige „Neue Version verfügbar")
+        run: |
+          V=$(cat einsatzplan/index.html einsatzplan/app.js einsatzplan/parser.js | sha256sum | cut -c1-12)
+          T=$(git log -1 --format=%cI -- einsatzplan)
+          M=$(git log -1 --format=%s -- einsatzplan | sed 's/"/\\"/g')
+          printf '{"v":"%s","t":"%s","m":"%s"}\n' "$V" "$T" "$M" > dist/einsatzplan/version.json
+          cat dist/einsatzplan/version.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
