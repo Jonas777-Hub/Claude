@@ -84,6 +84,7 @@ const visible = () => state.people.filter(matches);
 function cellClass(p,d){ const x=dayOf(p,d); if(x) return 's-'+x.s+(x.h?' half':''); if(isHol(d)) return 'hol'; if(isWE(d)) return 'we'; return ''; }
 function cellText(p,d){ const x=dayOf(p,d); if(!x) return isHol(d)?'F':''; if(x.h) return '½'; return ST[x.s].sh; }
 function sortPeople(a){ return a.sort((x,y)=>FIRMEN.indexOf(x.firma)-FIRMEN.indexOf(y.firma) || x.nach.localeCompare(y.nach,'de') || x.vor.localeCompare(y.vor,'de')); }
+const rank = p => (p.ts?2:0)+(p.tl?1:0);
 const fmtN = n => (Math.round(n*10)/10)%1 ? (Math.round(n*10)/10).toFixed(1).replace('.',',') : String(Math.round(n));
 
 /* ---------- motion helpers ---------- */
@@ -169,23 +170,23 @@ function renderBoard(anim){
   const bs = F.bereich.size ? BEREICHE.filter(b=>F.bereich.has(b)) : BEREICHE;
   board.style.gridTemplateColumns=`repeat(${bs.length},minmax(180px,1fr))`; board.style.setProperty('--cols',bs.length);
   bs.forEach((b,ci)=>{
-    const ppl=sortPeople(vis.filter(p=>p.bereich===b)).sort((x,y)=>(y.tl?1:0)-(x.tl?1:0));
-    const tls=ppl.filter(p=>p.tl);
+    const ppl=sortPeople(vis.filter(p=>p.bereich===b)).sort((x,y)=>rank(y)-rank(x));
+    const tls=ppl.filter(p=>p.ts||p.tl);
     const col=document.createElement('div'); col.className='col'; col.dataset.b=b; col.style.setProperty('--bc',BCOL[b]);
     const byF={}; ppl.forEach(p=>byF[p.firma]=(byF[p.firma]||0)+1);
     const avg = wdays.length ? (wdays.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0)/wdays.length) : 0;
     const pct = ppl.length? Math.round(avg/ppl.length*100):0;
     col.innerHTML=`<div class="colhead"><h3>${esc(b)}<span class="cnt">${ppl.length}</span></h3>
       <div class="firms">${Object.entries(byF).map(([f,n])=>`<span class="fpill" ${OPEN('firm',f)} data-tip="${esc(f)}: ${n} in ${esc(b)} – antippen für Details"><span class="dot" style="background:${FCOL[f]||'#999'}"></span>${esc(f)} <b>${n}</b></span>`).join('')||'<span class="note">niemand</span>'}</div>
-      ${tls.length?`<div class="tlh">${tls.map(p=>`<span class="tlchip" ${OPEN('person',p.id)}><svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>${esc(fullName(p))}</span>`).join('')}</div>`:''}
+      ${tls.length?`<div class="tlh">${tls.map(p=>`<span class="tlchip${p.ts?' ts':''}" ${OPEN('person',p.id)} data-tip="${p.ts?'Teamsprecher (eigenes Personal)':'Teamleiter (Externe)'}"><svg viewBox="0 0 24 24"><path d="${p.ts?'M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z':'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z'}"/></svg>${esc(fullName(p))}</span>`).join('')}</div>`:''}
       <div class="avail"><div class="bar"><i style="width:0"></i></div><div class="t"><span>Ø ${fmtN(avg)} anwesend / Tag</span><span>${pct} %</span></div></div></div><div class="cards"></div>`;
     col.querySelector('.colhead').dataset.open='bereich:'+encodeURIComponent(b); col.querySelector('.colhead').tabIndex=0;
     const cards=col.querySelector('.cards');
     if(!ppl.length) cards.innerHTML='<div class="empty">Hierher ziehen</div>';
     for(const p of ppl){
-      const c=document.createElement('div'); c.className='card'+(p.tl?' tl':''); c.draggable=true; c.dataset.key=p.id; c.dataset.open='person:'+encodeURIComponent(p.id); c.tabIndex=0; c.style.setProperty('--fc',FCOL[p.firma]||'#999');
+      const c=document.createElement('div'); c.className='card'+(p.ts?' ts':p.tl?' tl':''); c.draggable=true; c.dataset.key=p.id; c.dataset.open='person:'+encodeURIComponent(p.id); c.tabIndex=0; c.style.setProperty('--fc',FCOL[p.firma]||'#999');
       const u=absDays(p,days,['U','AB','ZA']), k=absDays(p,days,['K']);
-      c.innerHTML=`<div class="top">${avatarHTML(p)}<span class="nm">${esc(fullName(p))}</span>${p.tl?'<span class="badge tlb">Teamleiter</span>':''}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div>
+      c.innerHTML=`<div class="top">${avatarHTML(p)}<span class="nm">${esc(fullName(p))}</span>${p.ts?'<span class="badge tsb">Teamsprecher</span>':''}${p.tl?'<span class="badge tlb">Teamleiter</span>':''}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div>
         <div class="fm">${esc(p.firma)} · ${esc(p.pnr)}</div>
         <div class="strip">${days.map(d=>`<i class="${cellClass(p,d)}" data-open="person:${encodeURIComponent(p.id+'|'+d)}" data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${esc(dayOf(p,d)?.t||(isHol(d)?'Feiertag':isWE(d)?'Wochenende':'nicht geplant'))}"></i>`).join('')}</div>`;
       c.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',p.id);e.dataTransfer.effectAllowed='move';requestAnimationFrame(()=>c.classList.add('dragging'));});
@@ -322,7 +323,8 @@ function renderPersonBody(p,b,focus){
   let h=tiles(tl);
   h+=section('Zuordnung',`<div class="selrow"><label>Bereich <select id="mBer">${BEREICHE.map(x=>`<option ${x===p.bereich?'selected':''}>${x}</option>`).join('')}</select></label>
     <label>Firma <select id="mFirma">${FIRMEN.map(x=>`<option ${x===p.firma?'selected':''}>${x}</option>`).join('')}</select></label>
-    <label class="tlcheck"><input type="checkbox" id="mTL" ${p.tl?'checked':''}> Teamleiter (steht oben im Bereich)</label></div>`);
+    <label class="tlcheck"><input type="checkbox" id="mTS" ${p.ts?'checked':''}> Teamsprecher <span class="note">(eigenes Personal, zuständig für die Externen)</span></label>
+    <label class="tlcheck"><input type="checkbox" id="mTL" ${p.tl?'checked':''}> Teamleiter <span class="note">(Chef der Externen)</span></label></div>`);
   h+=section('Abwesenheiten im Plan',rg.length?`<div class="rlist">${rg.map(r=>`<div class="rg s-${r.lbl.includes('Urlaub')?'U':r.lbl.includes('Krank')?'K':r.lbl.includes('Zeitaus')?'ZA':'AB'}"><b>${WD[wdIdx(r.from)]} ${fmt(r.from)}${r.to!==r.from?` – ${WD[wdIdx(r.to)]} ${fmt(r.to)}`:''}</b><span>${esc(r.lbl)}</span><em>${fmtN(r.n)} T</em></div>`).join('')}</div>`:'<div class="empty">Keine Abwesenheiten eingetragen</div>');
   h+=`<section class="sec2"><div class="sec2-h"><h3>Kalender</h3><span class="note">Tage antippen zum Auswählen, dann unten Status wählen</span></div><div class="cal"><div></div>${WD.map(w=>`<div class="h">${w}</div>`).join('')}`;
   for(const kw of KWS){
@@ -346,6 +348,7 @@ function renderPersonBody(p,b,focus){
   upd(); b.querySelector('#rFrom').addEventListener('change',upd);
   b.querySelector('#mBer').onchange=e=>{p.bereich=e.target.value;rememberPerson(p);save('Bereich geändert (gemerkt)');};
   b.querySelector('#mFirma').onchange=e=>{p.firma=e.target.value;save('Firma geändert');};
+  b.querySelector('#mTS').onchange=e=>{p.ts=e.target.checked;rememberPerson(p);save(p.ts?`${fullName(p)} ist Teamsprecher`:'Teamsprecher entfernt');};
   b.querySelector('#mTL').onchange=e=>{p.tl=e.target.checked;rememberPerson(p);save(p.tl?`${fullName(p)} ist Teamleiter`:'Teamleiter entfernt');};
   b.querySelectorAll('.day').forEach(el=>el.onclick=()=>{toggle(selDaysSet,el.dataset.d);el.classList.toggle('sel');upd();});
   const rng=()=>{ const f=b.querySelector('#rFrom').value,t=b.querySelector('#rTo').value; if(!f||!t) return; const we=b.querySelector('#rWE').checked; selDaysSet=new Set(DAYS.filter(d=>d>=f&&d<=t&&(we||isWorkday(d)))); b.querySelectorAll('.day').forEach(el=>el.classList.toggle('sel',selDaysSet.has(el.dataset.d))); upd(); };
@@ -450,7 +453,7 @@ async function importJson(f){
     persist(); hideWelcome(); applyData(); renderAll({anim:'view'}); toast('Import erfolgreich'); }
   catch(err){ alert('Datei konnte nicht gelesen werden. Bitte eine Export-Datei dieser Seite verwenden.'); }
 }
-document.getElementById('btnReset').onclick=()=>{ if(state && confirm('Alle manuellen Änderungen verwerfen und den Stand der zuletzt geladenen PDF wiederherstellen? (Bereichs-Zuteilungen bleiben erhalten)')){ const ber={},tl={}; state.people.forEach(p=>{ber[p.id]=p.bereich;tl[p.id]=p.tl;}); state.people=structuredClone(state.orig).map(p=>({...p,bereich:ber[p.id]||p.bereich,tl:tl[p.id]})); state.edits=0; state.changed=null; persist(); renderAll({anim:true}); toast('Zurückgesetzt'); } };
+document.getElementById('btnReset').onclick=()=>{ if(state && confirm('Alle manuellen Änderungen verwerfen und den Stand der zuletzt geladenen PDF wiederherstellen? (Bereichs-Zuteilungen bleiben erhalten)')){ const ber={},tl={},ts={}; state.people.forEach(p=>{ber[p.id]=p.bereich;tl[p.id]=p.tl;ts[p.id]=p.ts;}); state.people=structuredClone(state.orig).map(p=>({...p,bereich:ber[p.id]||p.bereich,tl:tl[p.id],ts:ts[p.id]})); state.edits=0; state.changed=null; persist(); renderAll({anim:true}); toast('Zurückgesetzt'); } };
 document.getElementById('btnWipe').onclick=()=>{ if(confirm('Alle Daten (Mitarbeiter, Zuteilungen, Änderungen) aus diesem Browser löschen?')){ localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_KEY+'_ui'); localStorage.removeItem(ROSTER_KEY); F.kw.clear(); state=null; closeModal(true); closeSheet(); showWelcome(); toast('Daten gelöscht'); } };
 
 /* ---------- PDF laden ---------- */
@@ -477,7 +480,7 @@ async function loadPdfFile(file){
       const old=new Map(state.people.map(p=>[p.id,p]));
       const hasEdits=state.people.some(p=>Object.entries(p.days).some(([d,x])=>x.m && data.days.includes(d)));
       keepEdits = hasEdits && confirm('Du hast manuelle Änderungen im Plan. Sollen sie in den neuen Plan übernommen werden?\n\nOK = übernehmen · Abbrechen = alles aus der neuen PDF nehmen');
-      for(const p of people){ const o=old.get(p.id); if(!o) continue; p.bereich=o.bereich; if(o.tl) p.tl=true;
+      for(const p of people){ const o=old.get(p.id); if(!o) continue; p.bereich=o.bereich; if(o.tl) p.tl=true; if(o.ts) p.ts=true;
         if(keepEdits) for(const [d,x] of Object.entries(o.days)) if(x.m && data.days.includes(d)) p.days[d]=x; }
       for(const o of state.people) if(String(o.id).startsWith('neu-') && !people.some(p=>p.id===o.id)) people.push(o);
     }
@@ -741,6 +744,7 @@ const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''
 const BER_ALIAS=[['Klemmkasten',/^klemm/],['Verdrahtung',/^verdraht/],['Pult',/^pult/],['Beschriftung',/^beschrift/],['Aufbau',/^aufbau/],['Büro',/^(buro|bueuro|buero|office)/],['Eigenes Personal',/^eigen/]];
 function berOf(tok){ const n=norm(tok); for(const [b,re] of BER_ALIAS) if(re.test(n)) return b; return null; }
 const TL_RE=/^(teamleiter(in)?|tl|teamleitung|leiter(in)?|vorarbeiter(in)?)$/;
+const TS_RE=/^(teamsprecher(in)?|ts|sprecher(in)?)$/;
 // Zeilen: „Name; Bereich; Teamleiter“ – oder Überschriftenzeile „Pult:“ und darunter die Namen
 function parseRoster(text){
   const out=[]; let cur=null; let li=-1;
@@ -749,15 +753,17 @@ function parseRoster(text){
     const head=line.replace(/[:：]\s*$/,'');
     if(berOf(head) && norm(head).split(' ').length<=2 && !/[;\t]/.test(line)){ cur=berOf(head); continue; }
     let toks=line.split(/\t|;|\s[|–—-]\s|:\s|\s\(|\)/).map(t=>t.trim()).filter(Boolean);
-    let ber=null, tl=false; const nameParts=[];
+    let ber=null, tl=false, ts=false; const nameParts=[];
     for(const t of toks){ const n=norm(t);
       if(TL_RE.test(n)){ tl=true; continue; }
+      if(TS_RE.test(n)){ ts=true; continue; }
+      if(/\b(teamsprecher(in)?|ts)\b/.test(n) && n.split(' ').length>1){ ts=true; const rest=n.replace(/\b(teamsprecher(in)?|ts)\b/g,'').trim(); const b2=berOf(rest); if(b2&&rest.split(' ').length<=2){ ber=b2; continue; } if(rest) nameParts.push(t.replace(/\b(Teamsprecher(in)?|TS)\b/gi,'').trim()); continue; }
       if(/\b(teamleiter(in)?|tl)\b/.test(n) && n.split(' ').length>1){ tl=true; const rest=n.replace(/\b(teamleiter(in)?|tl)\b/g,'').trim(); const b2=berOf(rest); if(b2&&rest.split(' ').length<=2){ ber=b2; continue; } nameParts.push(t.replace(/\b(Teamleiter(in)?|TL)\b/gi,'').trim()); continue; }
       const b=berOf(t); if(b && n.split(' ').length<=2 && nameParts.length){ ber=b; continue; }
       nameParts.push(t);
     }
     const name=nameParts.join(' ').trim(); if(!name) continue;
-    out.push({name, ber:ber||cur, tl, li, inl:!!ber});
+    out.push({name, ber:ber||cur, tl, ts, li, inl:!!ber});
   }
   return out;
 }
@@ -797,13 +803,13 @@ function applyRoster(people,text=getRoster()){
   for(const e of list){ const p=matchPerson(people,e.name);
     if(!p){ miss.push(e); continue; }
     const fix=norm(e.name).split(' ').sort().join(' ')!==(norm(p.nach)+' '+norm(p.vor)).split(' ').filter(Boolean).sort().join(' ');
-    if(e.ber) p.bereich=e.ber; p.tl=!!e.tl; p.ros=1; hit.push({...e,p,fix}); }
+    if(e.ber) p.bereich=e.ber; p.tl=!!e.tl; p.ts=!!e.ts; p.ros=1; hit.push({...e,p,fix}); }
   return {list,hit,miss};
 }
 // Manuelle Zuordnung merken → steht in der Abteilungsliste und gilt für alle künftigen PDFs
 function rememberPerson(p){
   const lines=getRoster().split(/\r?\n/); let cur=null, done=false;
-  const entry=[canon(p),p.bereich,p.tl?'Teamleiter':null].filter(Boolean).join('; ');
+  const entry=[canon(p),p.bereich,p.ts?'Teamsprecher':null,p.tl?'Teamleiter':null].filter(Boolean).join('; ');
   const parsed=parseRoster(lines.join('\n'));
   for(const e of parsed){ if(matchPerson([p],e.name)===p && norm(e.name).split(' ').every(x=>(norm(p.nach)+' '+norm(p.vor)).includes(x))){ lines[e.li]=entry; done=true; } }
   if(!done){ if(lines.length && lines.at(-1).trim()!=='') lines.push(''); lines.push(entry); }
@@ -812,7 +818,7 @@ function rememberPerson(p){
 function correctedRoster(text,people){
   const r=applyRoster(structuredClone(people),text); if(!r) return text;
   const lines=String(text).split(/\r?\n/);
-  for(const h of r.hit) if(h.fix) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.tl?'Teamleiter':null].filter(Boolean).join('; ');
+  for(const h of r.hit) if(h.fix) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.ts?'Teamsprecher':null, h.tl?'Teamleiter':null].filter(Boolean).join('; ');
   return lines.join('\n');
 }
 function rosterSection(body){
@@ -820,18 +826,18 @@ function rosterSection(body){
   const prev=()=>{ const ta=body.querySelector('#rosT'); const out=body.querySelector('#rosOut'); if(!state){ out.innerHTML='<div class="empty">Erst die PDF laden – dann wird hier angezeigt, wer gefunden wurde.</div>'; return; }
     const ppl=structuredClone(state.people); const r=applyRoster(ppl,ta.value);
     if(!r){ out.innerHTML='<div class="note">Noch keine Namen eingetragen.</div>'; return; }
-    out.innerHTML=`<div class="rs-sum"><span class="cnt2 ok">${r.hit.length} gefunden</span>${r.miss.length?`<span class="cnt2 bad">${r.miss.length} nicht im PDF</span>`:''}<span class="cnt2">${r.hit.filter(x=>x.tl).length} Teamleiter</span></div>`
+    out.innerHTML=`<div class="rs-sum"><span class="cnt2 ok">${r.hit.length} gefunden</span>${r.miss.length?`<span class="cnt2 bad">${r.miss.length} nicht im PDF</span>`:''}<span class="cnt2">${r.hit.filter(x=>x.ts).length} Teamsprecher</span><span class="cnt2">${r.hit.filter(x=>x.tl).length} Teamleiter</span></div>`
       +(r.hit.some(x=>x.fix)?`<div class="rs-fix">Schreibweise wird aus der PDF übernommen: ${r.hit.filter(x=>x.fix).map(x=>`<span>„${esc(x.name)}“ → <b>${esc(canon(x.p))}</b></span>`).join('')}</div>`:'')
       +(r.miss.length?`<div class="rs-miss">Nicht gefunden (Schreibweise prüfen): ${r.miss.map(m=>`<b>${esc(m.name)}</b>`).join(', ')}</div>`:'')
-      +`<div class="rs-list">${BEREICHE.map(b=>{ const l=r.hit.filter(x=>x.p.bereich===b&&x.ber); return l.length?`<div><span class="dot" style="background:${BCOL[b]}"></span><b>${esc(b)}</b> ${l.sort((a,b2)=>(b2.tl?1:0)-(a.tl?1:0)).map(x=>esc(fullName(x.p))+(x.tl?' <span class="badge tlb">TL</span>':'')).join(', ')}</div>`:''; }).join('')}</div>`; };
+      +`<div class="rs-list">${BEREICHE.map(b=>{ const l=r.hit.filter(x=>x.p.bereich===b&&x.ber); return l.length?`<div><span class="dot" style="background:${BCOL[b]}"></span><b>${esc(b)}</b> ${l.sort((a,b2)=>((b2.ts?2:0)+(b2.tl?1:0))-((a.ts?2:0)+(a.tl?1:0))).map(x=>esc(fullName(x.p))+(x.ts?' <span class="badge tsb">TS</span>':'')+(x.tl?' <span class="badge tlb">TL</span>':'')).join(', ')}</div>`:''; }).join('')}</div>`; };
   body.querySelector('#rosT').value=t;
   body.querySelector('#rosT').oninput=()=>{ clearTimeout(body._rt); body._rt=setTimeout(prev,250); };
   body.querySelector('#rosSave').onclick=()=>{ let v=body.querySelector('#rosT').value; if(state){ v=correctedRoster(v,state.people); body.querySelector('#rosT').value=v; prev(); } setRoster(v);
     if(state){ const r=applyRoster(state.people,v); save(r?`Abteilungsliste übernommen: ${r.hit.length} zugeordnet${r.miss.length?`, ${r.miss.length} nicht gefunden`:''}`:'Abteilungsliste geleert'); } else toast('Abteilungsliste gespeichert – wird beim Laden der PDF angewendet'); };
   prev();
 }
-const ROSTER_HTML=()=>section('Abteilungsliste',`<div class="note" style="margin-bottom:8px">Eine Zeile pro Person: <b>Name; Bereich</b> – Teamleiter mit <b>; Teamleiter</b> dahinter. Oder eine Bereichs-Überschrift (z. B. „Büro:“) und darunter die Namen. Gespeichert nur in diesem Browser, nicht im Internet.</div>
-  <textarea id="rosT" rows="9" spellcheck="false" placeholder="Pult:\nMustermann, Max; Teamleiter\nBeispiel, Anna\n\nBüro:\nMuster Eva; Teamleiter"></textarea>
+const ROSTER_HTML=()=>section('Abteilungsliste',`<div class="note" style="margin-bottom:8px">Eine Zeile pro Person: <b>Name; Bereich</b> – dahinter <b>; Teamsprecher</b> (eigenes Personal, zuständig für die Externen) oder <b>; Teamleiter</b> (Chef der Externen). Oder eine Bereichs-Überschrift (z. B. „Büro:“) und darunter die Namen. Gespeichert nur in diesem Browser, nicht im Internet.</div>
+  <textarea id="rosT" rows="9" spellcheck="false" placeholder="Pult:\nMuster, Eva; Teamsprecher\nMustermann, Max; Teamleiter\nBeispiel, Anna\n\nVerdrahtung:\nMuster, Tom; Teamsprecher"></textarea>
   <div class="rs-act"><button class="btn primary" id="rosSave">Übernehmen</button><span class="note">Wird auch bei jeder neuen PDF automatisch angewendet.</span></div><div id="rosOut"></div>`);
 
 /* ---------- Einstellungen / Designs ---------- */
