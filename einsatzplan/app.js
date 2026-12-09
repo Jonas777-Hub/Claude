@@ -455,28 +455,24 @@ document.getElementById('btnAdd').onclick=()=>{
 /* ---------- print ---------- */
 const PRINT_KEY=LS_KEY+'_print';
 const getPrintCfg=()=>{ try{ return JSON.parse(localStorage.getItem(PRINT_KEY))||{}; }catch(e){ return {}; } };
-function defaultTS(firma,ppl){
-  const ts=active().filter(p=>p.ts); if(!ts.length) return '';
-  const cnt={}; ppl.filter(p=>p.firma===firma).forEach(p=>cnt[p.bereich]=(cnt[p.bereich]||0)+1);
-  const best=ts.slice().sort((a,b)=>(cnt[b.bereich]||0)-(cnt[a.bereich]||0))[0];
-  return (cnt[best.bereich]||0)?fullName(best):'';
-}
+function defaultTL(firma){ const tl=active().filter(p=>p.tl&&p.firma===firma); return tl.length?fullName(sortPeople(tl)[0]):''; }
 document.getElementById('btnPrint').onclick=()=>{
   if(!state){ toast('Bitte zuerst eine PDF laden'); return; }
-  const keep=F.firma; F.firma=new Set(); const base=sortPeople(visible()); F.firma=keep;
+  const keep=F.firma; const base=sortPeople(active());
   const firms=FIRMEN.filter(f=>base.some(p=>p.firma===f));
-  const cfg=getPrintCfg(); const tsList=active().filter(p=>p.ts).map(fullName);
+  const cfg=getPrintCfg(); const tlAll=sortPeople(active().filter(p=>p.tl));
   const pre=f=>keep.size?keep.has(f):true;
-  const bg=openModalShell(`<header><div class="avatar">🖨</div><div><h2>Urlaubsliste drucken</h2><div class="note">${F.kw.size?'KW '+[...F.kw].join(', '):'alle Wochen'} · jede Firma auf eigenem Blatt</div></div><span style="flex:1"></span><button class="gbtn" id="pc">✕</button></header><div class="body">
+  const bg=openModalShell(`<header><div class="avatar">🖨</div><div><h2>Urlaubsliste drucken</h2><div class="note">${F.kw.size?'KW '+[...F.kw].join(', '):'alle Wochen'} · jede Firma auf eigenem Blatt · immer alle Mitarbeiter der Firma</div></div><span style="flex:1"></span><button class="gbtn" id="pc">✕</button></header><div class="body">
     <p><b>Firmen</b> <span class="note">– anhaken, welche gedruckt werden</span></p>
-    <div class="pfirms">${firms.map(f=>{ const n=base.filter(p=>p.firma===f).length; const def=cfg.ts?.[f]??defaultTS(f,base);
+    <div class="pfirms">${firms.map(f=>{ const n=base.filter(p=>p.firma===f).length; const def=cfg.tl?.[f]??defaultTL(f);
+      const own=tlAll.filter(p=>p.firma===f).map(fullName), other=tlAll.filter(p=>p.firma!==f).map(fullName);
+      const opt=t=>`<option ${t===def?'selected':''}>${esc(t)}</option>`;
       return `<div class="pfr"><label><input type="checkbox" class="pf" value="${esc(f)}" ${pre(f)?'checked':''}><span class="dot" style="background:${FCOL[f]}"></span><b>${esc(f)}</b> <span class="note">${n}</span></label>
-      <select class="pts" data-f="${esc(f)}" title="Teamsprecher für die Kontrolle"><option value="">– Teamsprecher leer lassen –</option>${tsList.map(t=>`<option ${t===def?'selected':''}>${esc(t)}</option>`).join('')}</select></div>`; }).join('')}</div>
+      <select class="pts" data-f="${esc(f)}" title="Teamleiter, der unterschreibt"><option value="">– Teamleiter leer lassen –</option>${own.length?`<optgroup label="Teamleiter ${esc(f)}">${own.map(opt).join('')}</optgroup>`:''}${other.length?`<optgroup label="Andere Teamleiter">${other.map(opt).join('')}</optgroup>`:''}</select></div>`; }).join('')}</div>
     <div class="pfq"><button class="chip" id="pfAll">Alle</button><button class="chip" id="pfNone">Keine</button></div>
     <p><b>Format</b><br><label><input type="radio" name="pm" value="list" checked> Sammelliste pro Firma (Spalte zum Unterschreiben)</label><br>
     <label><input type="radio" name="pm" value="single"> Ein Blatt pro Mitarbeiter (zum Austeilen)</label></p>
     <p><b>Aufnehmen</b><br><label><input type="checkbox" class="pt" value="U" checked> Urlaub</label>&nbsp; <label><input type="checkbox" class="pt" value="AB" checked> Abwesend (AB allgemein)</label>&nbsp; <label><input type="checkbox" class="pt" value="ZA" checked> Zeitausgleich</label>&nbsp; <label><input type="checkbox" class="pt" value="K"> Krank</label></p>
-    <p><label><input type="checkbox" id="pOnly" ${cfg.only===false?'':'checked'}> Nur Mitarbeiter mit mindestens einem Eintrag</label></p>
     <p><label><b>Ort</b> <span class="note">(optional, wird unten vorgedruckt)</span><br><input type="text" id="pOrt" value="${esc(cfg.ort||'')}" placeholder="z. B. Werk / Halle" style="width:100%;max-width:320px"></label></p>
     <button class="btn primary" id="pgo">Drucken</button></div>`,'min(620px,100%)');
   bg.querySelector('#pc').onclick=()=>closeModal();
@@ -488,12 +484,11 @@ document.getElementById('btnPrint').onclick=()=>{
     const sel=[...bg.querySelectorAll('.pf:checked')].map(x=>x.value);
     if(!sel.length){ toast('Bitte mindestens eine Firma anhaken'); return; }
     const ts={}; bg.querySelectorAll('.pts').forEach(x=>ts[x.dataset.f]=x.value);
-    const ort=bg.querySelector('#pOrt').value.trim(), only=bg.querySelector('#pOnly').checked;
-    try{ localStorage.setItem(PRINT_KEY,JSON.stringify({ts,ort,only})); }catch(e){}
+    const ort=bg.querySelector('#pOrt').value.trim();
+    try{ localStorage.setItem(PRINT_KEY,JSON.stringify({tl:ts,ort})); }catch(e){}
     const days=selDays();
-    let ppl=base.filter(p=>sel.includes(p.firma));
-    if(only) ppl=ppl.filter(p=>absDays(p,days,types)>0);
-    if(!ppl.length){ toast('Keine Mitarbeiter mit passenden Einträgen'); return; }
+    const ppl=base.filter(p=>sel.includes(p.firma));
+    if(!ppl.length){ toast('Keine Mitarbeiter'); return; }
     closeModal(true); doPrint({mode,people:ppl,types,days,ts,ort,firms:sel});
   };
 };
@@ -516,18 +511,18 @@ function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
   const today=new Date().toLocaleDateString('de-DE');
   const tl={U:'Urlaub',AB:'Abwesend',ZA:'Zeitausgleich',K:'Krank'};
   const foot=f=>`<div class="pfoot"><div class="fcol"><div class="flab">&nbsp;</div><div class="fv">${ort?esc(ort)+', ':''}</div><div class="fl">Ort, Datum</div></div>
-    <div class="fcol"><div class="flab">Kontrolle Teamsprecher${ts[f]?`: <b>${esc(ts[f])}</b>`:''}</div><div class="fv"></div><div class="fl">Unterschrift Teamsprecher</div></div></div>`;
+    <div class="fcol"><div class="flab">Kontrolle Teamleiter ${esc(f)}${ts[f]?`: <b>${esc(ts[f])}</b>`:''}</div><div class="fv"></div><div class="fl">Unterschrift Teamleiter</div></div></div>`;
   let h='';
   if(mode==='list'){
     const fs=firms.filter(f=>people.some(p=>p.firma===f));
     for(const f of fs){ const l=people.filter(p=>p.firma===f);
-      h+=`<div class="ppage" style="--fc:${FCOL[f]||'#334'}"><div class="phead"><div><div class="eyebrow">Urlaubs- / Abwesenheitsliste</div><h1>${esc(f)}</h1></div>
+      h+=`<div class="ppage${l.length>16?' dense':''}${l.length>26?' xdense':''}" style="--fc:${FCOL[f]||'#334'}"><div class="phead"><div><div class="eyebrow">Urlaubs- / Abwesenheitsliste</div><h1>${esc(f)}</h1></div>
         <div class="pmeta"><div><span>Zeitraum</span>${span}</div><div><span>Kalenderwochen</span>KW ${kws.join(', ')}</div><div><span>Stand</span>${today} · ${l.length} Mitarbeiter</div></div></div>
         <div class="plegend">Aufgenommen: ${types.map(t=>tl[t]).join(' · ')}${days.some(isClosed)?` · <b>Betrieb geschlossen: ${days.filter(isClosed).map(d=>WD[wdIdx(d)]+' '+fmt(d)).join(' und ')}</b> (alle daheim)`:''}</div>
         <table class="ptab"><thead><tr><th class="c0">#</th><th class="c1">Mitarbeiter</th><th class="c2">Eingetragen (Arbeitstage)</th><th class="c3">Tage</th><th class="c4">Unterschrift Mitarbeiter</th></tr></thead><tbody>`;
       l.forEach((p,i)=>{ const r=ranges(p,days,types); const tot=r.reduce((s,x)=>s+x.n,0);
-        h+=`<tr><td class="c0">${i+1}</td><td class="c1"><b>${esc(fullName(p))}</b><small>Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</small></td><td class="c2">${r.length?r.map(x=>`<div class="rg"><span class="ptg ${x.t}">${x.lbl.startsWith('½')?'½ ':''}${tl[x.t]}</span><span class="rd">${WD[wdIdx(x.from)]} ${fmt(x.from)}${x.to!==x.from?' – '+WD[wdIdx(x.to)]+' '+fmt(x.to):''}</span><em>${fmtN(x.n)} T</em></div>`).join(''):'<span class="none">– keine Einträge –</span>'}</td><td class="c3">${tot?fmtN(tot):'–'}</td><td class="c4"></td></tr>`; });
-      h+=`</tbody></table><p class="pnote">Bitte Einträge prüfen und mit Unterschrift bestätigen. Abweichungen sofort beim Teamsprecher melden.</p>${foot(f)}</div>`; }
+        h+=`<tr class="${r.length?'has':'empty'}"><td class="c0">${i+1}</td><td class="c1"><b>${esc(fullName(p))}</b><small>Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</small></td><td class="c2">${r.length?r.map(x=>`<div class="rg"><span class="ptg ${x.t}">${x.lbl.startsWith('½')?'½ ':''}${tl[x.t]}</span><span class="rd">${WD[wdIdx(x.from)]} ${fmt(x.from)}${x.to!==x.from?' – '+WD[wdIdx(x.to)]+' '+fmt(x.to):''}</span><em>${fmtN(x.n)} T</em></div>`).join(''):'<span class="none">– keine Einträge –</span>'}</td><td class="c3">${tot?fmtN(tot):'–'}</td><td class="c4"></td></tr>`; });
+      h+=`</tbody></table><p class="pnote">Bitte Einträge prüfen und mit Unterschrift bestätigen. Abweichungen sofort beim Teamleiter melden.</p>${foot(f)}</div>`; }
   } else {
     for(const p of people){ const r=ranges(p,days,types); const tot=r.reduce((s,x)=>s+x.n,0);
       h+=`<div class="pslip ppage" style="--fc:${FCOL[p.firma]||'#334'}"><div class="phead"><div><div class="eyebrow">Urlaubs- / Abwesenheitsbestätigung</div><h1>${esc(fullName(p))}</h1></div>
@@ -783,14 +778,103 @@ function bereichView(b){
         h+=section('Anwesend pro Tag',`<div class="daychart">${wd.map(d=>{const v=ppl.reduce((t,p)=>t+present(p,d),0);return `<div class="dc" ${OPEN('day',d+'|'+b)} data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${fmtN(v)} von ${ppl.length} anwesend"><i style="height:${Math.max(3,v/mx*100)}%;background:${BCOL[b]}"></i><span>${dObj(d).getUTCDate()}</span></div>`;}).join('')}</div><div class="note">Balken antippen = Tagesdetail</div>`);
       }
       h+=section(`Mitarbeiter <span class="cnt2">${ppl.length}</span>`,peopleList(ppl,days));
-      body.innerHTML=h;
+      body.innerHTML=progSection(b)+h;
+      progWire(body,b);
     }};
+}
+/* ---------- Wochenprogramm: Soll-Stunden vs. Kapazität (Personen × Stunden/Tag) ---------- */
+const PROG_KEY=LS_KEY+'_prog';
+const getProg=()=>{ try{ return JSON.parse(localStorage.getItem(PROG_KEY))||{}; }catch(e){ return {}; } };
+const setProg=pr=>{ try{ localStorage.setItem(PROG_KEY,JSON.stringify(pr)); }catch(e){ toast('Speichern fehlgeschlagen'); } };
+const hpd=()=>getProg().hpd||10;
+const progKey=k=>{ const d=daysOfKW(k)[0]; return dObj(d).getUTCFullYear()+(isoWeek(d)===1&&dObj(d).getUTCMonth()===11?1:0)+'-'+k; };
+function capacity(b,k){ const ppl=active().filter(p=>p.bereich===b); const wd=daysOfKW(k).filter(d=>DAYS.includes(d)&&isWorkday(d));
+  const pt=wd.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0); return {pt,h:pt*hpd(),wd:wd.length,n:ppl.length}; }
+function loadVerdict(soll,c){
+  if(soll==null||soll==='') return {cls:'none',t:'kein Programm',d:''};
+  const diff=c.h-soll; const per=c.wd?c.wd*hpd():0; const ppl=per?Math.abs(diff)/per:0;
+  const r=c.h?soll/c.h:Infinity;
+  if(r>1.05) return {cls:'over',t:'Überlast',d:`${fmtN(-diff)} h zu viel Arbeit · ≈ ${fmtN(Math.round(ppl*10)/10)} Person${ppl>1.05?'en':''} fehlen`};
+  if(r<0.95) return {cls:'under',t:'Unterlast',d:`${fmtN(diff)} h Luft · ≈ ${fmtN(Math.round(ppl*10)/10)} Person${ppl>1.05?'en':''} zu viel`};
+  return {cls:'ok',t:'passt',d:`${diff>=0?'+':''}${fmtN(diff)} h`};
+}
+function progSection(b){
+  const pr=getProg(); const mine=pr[b]||{}; const sel=F.kw.size?[...F.kw]:KWS;
+  const rows=KWS.map(k=>{ const c=capacity(b,k); const e=mine[progKey(k)]; const soll=e?.soll; const v=loadVerdict(soll,c); const pct=soll&&c.h?Math.round(soll/c.h*100):null;
+    return `<tr class="${sel.includes(k)?'':'dim'}" data-k="${k}"><td><b>KW ${k}</b><small>${c.wd} AT</small></td>
+      <td>${fmtN(c.h)} h<small>${fmtN(c.pt)} Pers.-Tage × ${hpd()} h</small></td>
+      <td><input type="text" inputmode="decimal" class="psoll" data-k="${k}" value="${soll!=null?String(soll).replace('.',','):''}" placeholder="Soll h"></td>
+      <td><span class="ld ${v.cls}">${v.t}${pct!=null?` · ${pct} %`:''}</span><small>${v.d}</small></td></tr>`; }).join('');
+  return `<section class="sec2 prog"><div class="sec2-h"><h3>📋 Wochenprogramm & Auslastung</h3><span class="note">Kapazität = anwesende Mitarbeiter × <input type="text" inputmode="decimal" id="pHpd" value="${hpd()}" class="phpd"> h pro Tag</span></div>
+    <div class="pup"><label class="btn primary" for="pFile">📷 Wochenprogramm hochladen</label><input type="file" id="pFile" accept="image/*" hidden><span class="note">Screenshot vom Wochenprogramm – die Stunden werden direkt im Browser ausgelesen (nichts wird hochgeladen). Danach prüfen und ggf. korrigieren.</span></div>
+    <div id="pOcr"></div>
+    <div class="ptw"><table class="ptbl"><thead><tr><th>Woche</th><th>Kapazität</th><th>Soll (Programm)</th><th>Ergebnis</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+}
+function progSave(b,k,val){
+  const pr=getProg(); pr[b]=pr[b]||{}; const key=progKey(k);
+  const sv=String(val).trim(); const n=sv.includes(',')?parseFloat(sv.replace(/\./g,'').replace(',','.')):parseFloat(sv);
+  if(val===''||isNaN(n)) delete pr[b][key]; else pr[b][key]={soll:n,at:new Date().toISOString()};
+  setProg(pr);
+}
+function progWire(body,b){
+  const re=()=>refreshSheet();
+  body.querySelectorAll('.psoll').forEach(i=>{ i.onfocus=()=>{ body.dataset.pk=i.dataset.k; }; i.onchange=()=>{ progSave(b,Number(i.dataset.k),i.value.trim()); re(); }; });
+  const hp=body.querySelector('#pHpd'); hp.onchange=()=>{ const n=parseFloat(hp.value.replace(',','.')); if(n>0&&n<=24){ const pr=getProg(); pr.hpd=n; setProg(pr); } re(); };
+  body.querySelector('#pFile').onchange=e=>{ const f=e.target.files[0]; if(f) progOCR(f,b,body); };
+}
+let tessP=null;
+function loadTess(){ if(window.Tesseract) return Promise.resolve(); if(tessP) return tessP;
+  tessP=new Promise((res,rej)=>{ const sc=document.createElement('script'); sc.src='./vendor/tess/tesseract.min.js'; sc.onload=res; sc.onerror=()=>{ tessP=null; rej(new Error('OCR konnte nicht geladen werden')); }; document.head.append(sc); }); return tessP; }
+function parseProg(text){
+  const num=t=>parseFloat(t.replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));
+  const lines=text.split(/\n/).map(l=>l.trim()).filter(Boolean);
+  const nums=[]; const byKW={};
+  const NRE=/(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)\s*(h|std\.?|stunden)?/gi;
+  for(const l of lines){
+    const kw=l.match(/\bKW\s*[:.]?\s*(\d{1,2})\b/i);
+    const ns=[...l.replaceAll(/\bKW\s*[:.]?\s*\d{1,2}\b/gi,' ').replaceAll(/\d{1,2}\.\d{1,2}\.(\d{2,4})?/g,' ').matchAll(NRE)].map(m=>({v:num(m[1]),u:!!m[2],line:l})).filter(x=>x.v>0&&x.v<100000);
+    nums.push(...ns);
+    if(kw&&ns.length){ const best=ns.filter(x=>x.u).at(-1)||ns.at(-1); byKW[Number(kw[1])]=best.v; }
+  }
+  const sum=lines.filter(l=>/summe|gesamt|total|soll/i.test(l)&&/\d/.test(l)).at(-1);
+  let total=null, how='Summe';
+  if(sum){ const ns=[...sum.matchAll(NRE)].map(m=>num(m[1])).filter(v=>v>0); total=ns.at(-1)??null; }
+  if(total==null){ const li=lines.findLastIndex(l=>/^\W*(summe|gesamt|total)\b/i.test(l)); if(li>=0) for(const l of lines.slice(li+1,li+4)){ const m=[...l.matchAll(NRE)].map(m=>num(m[1])).filter(v=>v>0); if(m.length){ total=m.at(-1); break; } } }
+  if(total==null){ const hs=nums.filter(n=>n.u).map(n=>n.v); if(hs.length>1){ const mx=Math.max(...hs), rest=hs.reduce((a,b)=>a+b,0)-mx; if(Math.abs(rest-mx)<=mx*0.01){ total=mx; } else { total=Math.round(hs.reduce((a,b)=>a+b,0)*10)/10; how='alle Stunden-Werte addiert'; } } else if(hs.length===1){ total=hs[0]; how='Stunden-Wert'; } }
+  const kwsIn=[...text.matchAll(/\bKW\s*[:.]?\s*(\d{1,2})\b/gi)].map(m=>Number(m[1]));
+  return {byKW,total,how,kwsIn:[...new Set(kwsIn)],nums:[...new Map(nums.map(n=>[n.v,n])).values()].sort((a,b)=>b.u-a.u).slice(0,40)};
+}
+async function progOCR(file,b,body){
+  const box=body.querySelector('#pOcr'); const url=URL.createObjectURL(file);
+  box.innerHTML=`<div class="pocr"><img src="${url}" alt="Wochenprogramm"><div class="pinfo"><div class="pst"><span class="spin"></span> Texterkennung läuft … <span id="pPct"></span></div></div></div>`;
+  try{
+    await loadTess();
+    const base=new URL('./vendor/tess/',location.href).href;
+    const worker=await Tesseract.createWorker('deu',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base.replace(/\/$/,''),workerBlobURL:false,
+      logger:m=>{ const el=box.querySelector('#pPct'); if(el&&m.progress!=null) el.textContent=Math.round(m.progress*100)+' %'; }});
+    await worker.setParameters({preserve_interword_spaces:'1'});
+    let {data}=await worker.recognize(file); let r=parseProg(data.text||'');
+    if(r.total==null&&!Object.keys(r.byKW).length){ await worker.setParameters({tessedit_pageseg_mode:'11'}); const d2=(await worker.recognize(file)).data; const r2=parseProg(d2.text||''); if(r2.total!=null||Object.keys(r2.byKW).length||r2.nums.length>r.nums.length){ data=d2; r=r2; } }
+    await worker.terminate();
+    const target=Number(body.dataset.pk)||(r.kwsIn.find(k=>KWS.includes(k)))||(F.kw.size===1?[...F.kw][0]:KWS.find(k=>daysOfKW(k).some(d=>d>=todayISO()))||KWS[0]);
+    const filled=[];
+    for(const [k,v] of Object.entries(r.byKW)) if(KWS.includes(Number(k))){ progSave(b,Number(k),String(v)); filled.push(`KW ${k}: ${fmtN(v)} h`); }
+    if(!filled.length&&r.total!=null){ progSave(b,target,String(r.total)); filled.push(`KW ${target}: ${fmtN(r.total)} h (${r.how})`); }
+    const pinfo=`<div class="pst ${filled.length?'ok':'warn'}">${filled.length?'✓ Übernommen: '+filled.join(' · '):'Keine Wochensumme eindeutig erkannt – bitte Zahl unten antippen oder eintippen.'}</div>
+      <div class="note">Erkannte Zahlen – antippen, um sie für <select id="pTgt">${KWS.map(k=>`<option value="${k}" ${k===target?'selected':''}>KW ${k}</option>`).join('')}</select> zu übernehmen:</div>
+      <div class="pnums">${r.nums.map(n=>`<button class="chip" data-v="${n.v}" data-tip="${esc(n.line)}">${fmtN(n.v)}${n.u?' h':''}</button>`).join('')||'<span class="note">keine</span>'}</div>
+      <details><summary>Erkannter Text</summary><pre>${esc(data.text||'')}</pre></details>`;
+    renderSheet('refresh');
+    const nb=document.querySelector('.sh-body #pOcr'); if(!nb) return;
+    nb.innerHTML=`<div class="pocr"><img src="${url}" alt="Wochenprogramm"><div class="pinfo">${pinfo}</div></div>`;
+    nb.querySelectorAll('.pnums [data-v]').forEach(c=>c.onclick=()=>{ const k=Number(nb.querySelector('#pTgt').value); progSave(b,k,c.dataset.v); const keep=nb.innerHTML; renderSheet('refresh'); const nb2=document.querySelector('.sh-body #pOcr'); if(nb2){ nb2.innerHTML=keep; nb2.querySelector('#pTgt').value=k; nb2.querySelectorAll('.pnums [data-v]').forEach(x=>x.onclick=c.onclick); } toast(`KW ${k}: ${fmtN(Number(c.dataset.v))} h übernommen`); });
+  }catch(err){ box.innerHTML=`<div class="pst warn">Texterkennung fehlgeschlagen (${esc(err.message||String(err))}). Bitte die Stunden unten eintippen.</div>`; }
 }
 /* ---------- Status ---------- */
 function statusView(code){
   const codes=code==='FREE'?['U','AB','ZA']:[code];
   const name=code==='FREE'?'Urlaub & frei':ST[code]?.n||code;
-  return {key:'s'+code,title:name,short:name,icon:'●',color:{U:'#16a34a',AB:'#64748b',ZA:'#2563eb',K:'#dc2626',S:'#7c3aed',X:'#db2777',FREE:'#16a34a'}[code],sub:'Im gewählten Zeitraum und Filter',
+  return {key:'s'+code,title:name,short:name,icon:'●',color:{U:'#d97706',AB:'#d97706',ZA:'#2563eb',K:'#dc2626',S:'#7c3aed',X:'#db2777',FREE:'#d97706'}[code],sub:'Im gewählten Zeitraum und Filter',
     render:body=>{
       const days=selDays(); const vis=visible();
       if(code==='X'){ body.innerHTML=section('Anwesend',peopleList(sortPeople(vis.filter(p=>days.some(d=>present(p,d)>0))),days,p=>`<span class="badge s-X">${fmtN(days.filter(isWorkday).reduce((s,d)=>s+present(p,d),0))} T da</span>`)); return; }
