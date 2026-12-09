@@ -785,7 +785,7 @@ function bereichView(b){
 function statusView(code){
   const codes=code==='FREE'?['U','AB','ZA']:[code];
   const name=code==='FREE'?'Urlaub & frei':ST[code]?.n||code;
-  return {key:'s'+code,title:name,short:name,icon:'●',color:{U:'#16a34a',AB:'#d97706',ZA:'#2563eb',K:'#dc2626',S:'#7c3aed',X:'#db2777',FREE:'#16a34a'}[code],sub:'Im gewählten Zeitraum und Filter',
+  return {key:'s'+code,title:name,short:name,icon:'●',color:{U:'#d97706',AB:'#d97706',ZA:'#2563eb',K:'#dc2626',S:'#7c3aed',X:'#db2777',FREE:'#d97706'}[code],sub:'Im gewählten Zeitraum und Filter',
     render:body=>{
       const days=selDays(); const vis=visible();
       if(code==='X'){ body.innerHTML=section('Anwesend',peopleList(sortPeople(vis.filter(p=>days.some(d=>present(p,d)>0))),days,p=>`<span class="badge s-X">${fmtN(days.filter(isWorkday).reduce((s,d)=>s+present(p,d),0))} T da</span>`)); return; }
