@@ -46,7 +46,8 @@ function applyData(){
   KWS = [...new Set(DAYS.map(isoWeek))];
   const seen=[]; state.people.forEach(p=>{ if(!seen.includes(p.firma)) seen.push(p.firma); });
   FIRMEN = seen.sort((a,b)=>a.localeCompare(b,'de'));
-  if(!F.kw.size){ try{ (JSON.parse(localStorage.getItem(LS_KEY+'_ui'))?.kw||[]).forEach(k=>F.kw.add(k)); }catch(e){} }
+  if(!F.kw.size&&!F.pp.size){ try{ const u=JSON.parse(localStorage.getItem(LS_KEY+'_ui'))||{}; (u.kw||[]).forEach(k=>F.kw.add(k)); (u.pp||[]).forEach(k=>F.pp.add(k)); }catch(e){} }
+  { const ks=new Set(state.people.map(pkey)); F.pp=new Set([...F.pp].filter(k=>ks.has(k))); }
   F.kw = new Set([...F.kw].filter(k=>KWS.includes(k)));
   F.firma = new Set([...F.firma].filter(f=>FIRMEN.includes(f)));
   filtersBuilt=false; ['fFirma','fBereich','fKW','fStatus'].forEach(id=>document.getElementById(id).innerHTML='');
@@ -57,7 +58,9 @@ function applyData(){
   document.getElementById('stand').textContent=state.data.stand||'–';
   document.getElementById('srcName').textContent=state.data.source||'PDF';
 }
-const F = {q:'', firma:new Set(), bereich:new Set(), kw:new Set(), status:''};
+const F = {q:'', firma:new Set(), bereich:new Set(), kw:new Set(), status:'', pp:new Set()};
+const pkey=p=>`${p.nach}, ${p.vor}`;
+function saveUI(){ try{ localStorage.setItem(LS_KEY+'_ui',JSON.stringify({kw:[...F.kw],pp:[...F.pp]})); }catch(e){} }
 let filtersBuilt=false;
 
 /* ---------- helpers ---------- */
@@ -91,6 +94,7 @@ function matches(p){
   if(F.q){ const q=F.q.toLowerCase(); if(!(fullName(p).toLowerCase().includes(q) || (p.vor+' '+p.nach).toLowerCase().includes(q) || String(p.pnr).includes(q))) return false; }
   if(F.firma.size && !F.firma.has(p.firma)) return false;
   if(F.bereich.size && !F.bereich.has(p.bereich)) return false;
+  if(F.pp.size && !F.pp.has(pkey(p))) return false;
   if(F.status){
     const days=selDays();
     if(F.status==='urlaub' && !days.some(d=>{const x=dayOf(p,d);return x&&ABSENCE.includes(x.s)&&x.s!=='K';})) return false;
@@ -132,7 +136,7 @@ function chipEl(group,value,label,extra=''){ const b=document.createElement('but
 function onChip(g,v){
   if(g==='status'){ F.status=v; }
   else { const set=F[g]; if(v==='__all') set.clear(); else { const val=g==='kw'?Number(v):v; set.has(val)?set.delete(val):set.add(val); } }
-  if(g==='kw') localStorage.setItem(LS_KEY+'_ui',JSON.stringify({kw:[...F.kw]}));
+  if(g==='kw') saveUI();
   renderAll({anim:true});
 }
 function buildFilters(){
@@ -148,7 +152,7 @@ function buildFilters(){
 }
 function syncFilters(){
   if(!filtersBuilt) buildFilters();
-  document.querySelectorAll('.filters .chip').forEach(c=>{
+  document.querySelectorAll('.filters .chip[data-g]').forEach(c=>{
     const g=c.dataset.g, v=c.dataset.val; let on, n='';
     if(g==='status') on=F.status===v;
     else if(v==='__all') on=!F[g].size;
@@ -157,7 +161,43 @@ function syncFilters(){
     if(g==='bereich'&&v!=='__all') n=active().filter(p=>p.bereich===v).length;
     c.classList.toggle('on',on); c.querySelector('.n').textContent=n===''?'':' '+n;
   });
+  renderPPChips();
 }
+function renderPPChips(){
+  const el=document.getElementById('fPP'); if(!el) return;
+  const sel=state.people.filter(p=>F.pp.has(pkey(p)));
+  el.innerHTML=`<button class="chip ${F.pp.size?'':'on'}" data-pp="__all">Alle</button>`
+    +sel.map(p=>`<button class="chip on ppc" data-pp="${esc(pkey(p))}" data-tip="Aus dem Filter entfernen"><span class="dot" style="background:${FCOL[p.firma]}"></span>${esc(fullName(p))}<span class="x">✕</span></button>`).join('')
+    +`<button class="chip ppadd" data-pick>＋ ${F.pp.size?'Weitere':'Mitarbeiter'} auswählen</button>`;
+  el.querySelectorAll('[data-pp]').forEach(b=>b.onclick=()=>{ const k=b.dataset.pp; if(k==='__all') F.pp.clear(); else F.pp.delete(k); saveUI(); renderAll({anim:true}); refreshSheet(); });
+}
+function pickView(){
+  return {key:'pick',title:'Mitarbeiter filtern',short:'Filter',icon:'☑',color:'var(--accent)',sub:'Nur die angehakten Mitarbeiter werden in Kalender, Bereichen und Firmen angezeigt',
+    render:body=>{
+      const q0=body.querySelector('#pkQ')?.value||'';
+      const ppl=sortPeople(active());
+      const qk=['ts','Teamsprecher'],ql=['tl','Teamleiter'];
+      body.innerHTML=`<div class="pk-top"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="pkQ" placeholder="Name suchen …"></div>
+        <div class="pk-q"><button class="chip" data-pq="ts">Alle Teamsprecher</button><button class="chip" data-pq="tl">Alle Teamleiter</button><button class="chip" data-pq="shown">Alle Treffer anhaken</button><button class="chip" data-pq="none">Auswahl leeren</button></div>
+        <div class="note" id="pkN"></div></div>`
+        +FIRMEN.map(f=>{ const fp=ppl.filter(p=>p.firma===f); if(!fp.length) return '';
+          return `<section class="sec2 pk-sec" data-f="${esc(f)}"><div class="sec2-h"><h3><span class="dot" style="background:${FCOL[f]}"></span>${esc(f)} <span class="note">${fp.length}</span></h3><button class="btn small" data-pf="${esc(f)}">Ganze Firma</button></div>
+          ${fp.map(p=>`<label class="pk-row" data-n="${esc((fullName(p)+' '+p.vor+' '+p.nach+' '+p.pnr+' '+(p.bereich||'')).toLowerCase())}"><input type="checkbox" value="${esc(pkey(p))}" ${F.pp.has(pkey(p))?'checked':''}><span class="pk-nm">${esc(fullName(p))}</span><span class="note">${esc(p.bereich||'')}${p.ts?' · Teamsprecher':''}${p.tl?' · Teamleiter':''}</span></label>`).join('')}</section>`; }).join('');
+      const qi=body.querySelector('#pkQ'); qi.value=q0;
+      const upd=()=>{ body.querySelector('#pkN').textContent=F.pp.size?`${F.pp.size} ausgewählt`:'Keiner ausgewählt – es werden alle angezeigt'; };
+      const filt=()=>{ const q=qi.value.trim().toLowerCase(); body.querySelectorAll('.pk-row').forEach(r=>r.hidden=!!q&&!r.dataset.n.includes(q)); body.querySelectorAll('.pk-sec').forEach(s=>s.hidden=![...s.querySelectorAll('.pk-row')].some(r=>!r.hidden)); };
+      const apply=()=>{ body.querySelectorAll('.pk-row input').forEach(i=>i.checked=F.pp.has(i.value)); saveUI(); upd(); renderAll(); };
+      qi.oninput=filt; filt(); upd();
+      body.querySelectorAll('.pk-row input').forEach(i=>i.onchange=()=>{ i.checked?F.pp.add(i.value):F.pp.delete(i.value); apply(); });
+      body.querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>{ const fp=ppl.filter(p=>p.firma===b.dataset.pf).map(pkey); const all=fp.every(k=>F.pp.has(k)); fp.forEach(k=>all?F.pp.delete(k):F.pp.add(k)); apply(); });
+      body.querySelectorAll('[data-pq]').forEach(b=>b.onclick=()=>{ const t=b.dataset.pq;
+        if(t==='none') F.pp.clear();
+        else if(t==='shown') body.querySelectorAll('.pk-row:not([hidden]) input').forEach(i=>F.pp.add(i.value));
+        else ppl.filter(p=>p[t]).forEach(p=>F.pp.add(pkey(p)));
+        apply(); });
+    }};
+}
+document.addEventListener('click',e=>{ if(e.target.closest('[data-pick]')){ e.preventDefault(); openSheet(pickView()); } });
 function legendHTML(){
   return Object.entries(ST).map(([k,v])=>`<span class="lg" data-open="status:${k}" tabindex="0" data-tip="Antippen: alle mit „${v.n}“"><i class="sw s-${k}"></i>${v.n}</span>`).join('')+
     `<span><i class="sw half s-U"></i>½ Tag</span><span><i class="sw hol"></i>Feiertag</span><span><i class="sw" style="background:var(--brbg)"></i>Brückentag</span>`;
@@ -240,7 +280,7 @@ function heat(v,max,col){ const a=max?v/max:0; return `<span class="heat" style=
 function renderGrid(anim){
   const t=document.getElementById('grid'); const days=selDays(); const vis=sortPeople(visible());
   const kws=[...new Set(days.map(isoWeek))];
-  let h='<thead><tr><th class="nmcol">Mitarbeiter</th>'+kws.map(k=>`<th class="kw" colspan="${days.filter(d=>isoWeek(d)===k).length}">KW ${k}</th>`).join('')+'</tr><tr><th class="nmcol note">'+vis.length+' Personen</th>';
+  let h='<thead><tr><th class="nmcol">Mitarbeiter</th>'+kws.map(k=>`<th class="kw" colspan="${days.filter(d=>isoWeek(d)===k).length}">KW ${k}</th>`).join('')+'</tr><tr><th class="nmcol note">'+vis.length+' Personen<button class="pkbtn '+(F.pp.size?'on':'')+'" data-pick data-tip="Mitarbeiter filtern">☑ '+(F.pp.size?F.pp.size+' gewählt':'Filtern')+'</button></th>';
   h+=days.map((d,i)=>`<th class="d ${isHol(d)?'hol':isWE(d)?'we':CAL[d]==='betriebsruhe'?'br':''} ${i===0||wdIdx(d)===0?'wk':''}" data-open="day:${d}" data-tip="${dayLabel(d)} – antippen für Tagesdetail">${WD[wdIdx(d)]}<br>${dObj(d).getUTCDate()}.${dObj(d).getUTCMonth()+1}</th>`).join('')+'</tr></thead><tbody>';
   let lastF=null;
   for(const p of vis){
@@ -1041,7 +1081,7 @@ function switchView(v){
 document.querySelectorAll('#seg button').forEach(t=>t.onclick=()=>switchView(t.dataset.v));
 addEventListener('resize',moveInd);
 let qT; document.getElementById('q').oninput=e=>{ clearTimeout(qT); qT=setTimeout(()=>{F.q=e.target.value.trim();renderAll({anim:true});},120); };
-document.getElementById('btnClear').onclick=()=>{F.q='';F.firma.clear();F.bereich.clear();F.kw.clear();F.status='';document.getElementById('q').value='';renderAll({anim:true});};
+document.getElementById('btnClear').onclick=()=>{F.q='';F.firma.clear();F.bereich.clear();F.kw.clear();F.pp.clear();saveUI();F.status='';document.getElementById('q').value='';renderAll({anim:true});};
 document.getElementById('legend').innerHTML=legendHTML();
 function renderAll(o={}){
   if(!state) return;
@@ -1057,6 +1097,7 @@ function renderTbInfo(){
   if(F.kw.size) t.push(`<span class="ti">KW ${[...F.kw].join(', ')}</span>`);
   if(F.firma.size) t.push(`<span class="ti">${F.firma.size} Firma${F.firma.size>1?'en':''}</span>`);
   if(F.bereich.size) t.push(`<span class="ti">${[...F.bereich].map(esc).join(', ')}</span>`);
+  if(F.pp.size) t.push(`<span class="ti">${F.pp.size} Mitarbeiter gewählt</span>`);
   if(F.q) t.push(`<span class="ti">„${esc(F.q)}“</span>`);
   el.innerHTML=t.join('');
 }

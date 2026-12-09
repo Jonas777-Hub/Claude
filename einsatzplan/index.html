@@ -566,6 +566,15 @@ html.lux .upd-go{color:var(--luxink);background:linear-gradient(135deg,var(--lux
 
 /* =================== TEAMLEITER / ABTEILUNG =================== */
 .card.tl{border-color:color-mix(in srgb,var(--bc,#f59e0b) 45%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--bc,#f59e0b) 7%,var(--panel)),var(--panel));box-shadow:0 0 0 1px color-mix(in srgb,var(--bc,#f59e0b) 25%,transparent),var(--shadow)}
+.chip.ppc .x{font-size:10px;opacity:.6;margin-left:2px}.chip.ppc:hover .x{opacity:1}
+.chip.ppadd{border-style:dashed;color:var(--ink2)}
+.pkbtn{margin-left:8px;font:inherit;font-size:11px;font-weight:600;padding:2px 9px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink2);cursor:pointer;vertical-align:middle}
+.pkbtn.on{background:var(--accent);color:#fff;border-color:transparent}
+.pk-top{position:sticky;top:-18px;margin-top:-18px;z-index:2;background:var(--bg);padding:18px 0 10px;display:flex;flex-direction:column;gap:8px}
+.pk-top .search input[type=search]{width:100%}.pk-q{display:flex;flex-wrap:wrap;gap:6px}
+.pk-row{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:10px;cursor:pointer}
+.pk-row:hover{background:var(--soft)}.pk-row input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.pk-nm{font-weight:600}.pk-row .note{margin-left:auto;text-align:right}
 .badge.nu{background:color-mix(in srgb,var(--accent) 12%,var(--panel));color:var(--ink2);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);white-space:nowrap}
 .badge.nu.soon{background:var(--U);color:var(--Ui);border-color:transparent}
 .badge.nu.now{background:linear-gradient(135deg,#34d399,#10b981);color:#05301f;border-color:transparent}
@@ -676,6 +685,7 @@ html.lux .upd-go{color:var(--luxink);background:linear-gradient(135deg,var(--lux
     <div class="frow"><span class="lbl">Suche</span><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="q" placeholder="Name oder Personalnummer …"></div><button class="btn small" id="btnClear">Filter zurücksetzen</button></div>
     <div class="frow"><span class="lbl">Firma</span><div id="fFirma" class="frow"></div></div>
     <div class="frow"><span class="lbl">Bereich</span><div id="fBereich" class="frow"></div></div>
+    <div class="frow"><span class="lbl">Mitarbeiter</span><div id="fPP" class="frow"></div></div>
     <div class="frow"><span class="lbl">Woche</span><div id="fKW" class="frow"></div></div>
     <div class="frow"><span class="lbl">Status</span><div id="fStatus" class="frow"></div></div>
   </section>
