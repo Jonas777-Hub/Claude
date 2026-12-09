@@ -755,13 +755,47 @@ function settingsView(){
       const sw=(k,on,t,n)=>`<div class="optrow"><span>${t}<span class="note">${n}</span></span><button class="sw2 ${on?'on':''}" data-opt="${k}" role="switch" aria-checked="${!!on}" aria-label="${t}"></button></div>`;
       body.innerHTML=section('Design',`<div class="themes">${th}</div>`)
         +section('Darstellung',sw('big',l.big,'Größere Schrift','Alles etwas größer – angenehmer am Tablet oder mit Abstand')+sw('nomotion',l.nomotion,'Animationen aus','Ruhiger und schneller auf älteren Geräten'))
-        +section('Daten',`<div class="optrow"><span>Gespeichert nur in diesem Browser<span class="note">Kein Server, keine Cloud. Zum Übertragen „Export“ / „Import“ benutzen.</span></span></div>`);
+        +section('Daten',`<div class="optrow"><span>Gespeichert nur in diesem Browser<span class="note">Kein Server, keine Cloud. Zum Übertragen „Export“ / „Import“ benutzen.</span></span></div>`)
+        +section('Version',`<div class="optrow"><span>Seite aktuell halten<span class="note" id="verInfo">${VER.cur?`Version ${VER.cur.v.slice(0,7)} · ${new Date(VER.cur.t).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}`:'Lokale Version'}</span></span><button class="btn small" id="verChk">Nach Update suchen</button></div>`);
+      body.querySelector('#verChk').onclick=async e=>{ const b=e.currentTarget; b.textContent='Prüfe …'; const v=await fetchVersion();
+        if(v&&VER.cur&&v.v!==VER.cur.v){ VER.seen=null; showUpdate(v); b.textContent='Update gefunden ↑'; } else { b.textContent='Ist aktuell ✓'; } };
       body.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>setLook({theme:b.dataset.th}));
       body.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>setLook({[b.dataset.opt]:!getLook()[b.dataset.opt]}));
     }};
 }
 document.getElementById('btnSettings').onclick=()=>openSheet(settingsView());
 applyLook(getLook());
+
+
+/* ---------- Update-Hinweis: „Neue Version verfügbar“ ---------- */
+const VER={cur:null,seen:null,el:null};
+async function fetchVersion(){
+  try{ const r=await fetch('./version.json?ts='+Date.now(),{cache:'no-store'}); if(!r.ok) return null; return await r.json(); }catch{ return null; }
+}
+async function checkUpdate(){
+  const v=await fetchVersion(); if(!v||!v.v) return;
+  if(!VER.cur){ VER.cur=v; return; }
+  if(v.v!==VER.cur.v && v.v!==VER.seen) showUpdate(v);
+}
+function showUpdate(v){
+  VER.seen=v.v;
+  if(VER.el) VER.el.remove();
+  const el=document.createElement('div'); el.className='upd'; el.setAttribute('role','status');
+  el.innerHTML=`<span class="upd-dot"></span><span class="upd-t"><b>Neue Version verfügbar</b>${v.m?`<small>${esc(v.m)}</small>`:''}</span><button class="upd-go">Jetzt aktualisieren</button><button class="upd-x" aria-label="Später">✕</button>`;
+  el.querySelector('.upd-go').onclick=doUpdate;
+  el.querySelector('.upd-x').onclick=()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),400); VER.el=null; };
+  document.body.append(el); VER.el=el;
+}
+async function doUpdate(){
+  const b=VER.el?.querySelector('.upd-go'); if(b){ b.disabled=true; b.textContent='Lädt …'; }
+  // Browser-Cache gezielt erneuern, damit wirklich die neue Version geladen wird – Daten bleiben erhalten
+  await Promise.all(['./','./index.html','./app.js','./parser.js'].map(u=>fetch(u,{cache:'reload'}).catch(()=>{})));
+  location.reload();
+}
+fetchVersion().then(v=>{ VER.cur=v; const el=document.getElementById('verInfo'); if(el&&v) el.textContent=`Version ${v.v.slice(0,7)} · ${new Date(v.t).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}`; });
+setInterval(checkUpdate,2*60*1000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkUpdate(); });
+addEventListener('focus',checkUpdate);
 
 /* ---------- misc ---------- */
 function toast(m){
