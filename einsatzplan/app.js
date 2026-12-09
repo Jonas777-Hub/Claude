@@ -137,6 +137,31 @@ function countTo(el,to,dec=0,suffix=''){
 }
 function enter(el,{y=14,dur=500,delay=0}={}){ if(RM||!el) return; el.animate([{opacity:0,transform:`translateY(${y}px)`,filter:'blur(4px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:dur,delay,easing:EASE,fill:'backwards'}); }
 
+/* ---------- moderne Übergänge ---------- */
+const NOM=()=>RM||document.documentElement.classList.contains('nomotion');
+const SPRING='cubic-bezier(.22,1,.36,1)';
+/* Karte → Detailfenster: ein „Geist“ wächst von der angetippten Karte zum Fenster (und beim Schließen zurück) */
+function morph(fromR,toR,{dur=520,back=false,r1=14,r2=22}={}){
+  const g=document.createElement('div'); g.className='morph';
+  Object.assign(g.style,{left:toR.left+'px',top:toR.top+'px',width:toR.width+'px',height:toR.height+'px'});
+  document.body.append(g);
+  const sx=Math.max(.02,fromR.width/toR.width), sy=Math.max(.02,fromR.height/toR.height);
+  const A={transform:`translate(${fromR.left-toR.left}px,${fromR.top-toR.top}px) scale(${sx},${sy})`,borderRadius:`${r1/sx}px / ${r1/sy}px`,opacity:.85};
+  const B={transform:'none',borderRadius:r2+'px',opacity:1};
+  const an=g.animate(back?[B,{...A,opacity:0}]:[A,B],{duration:dur,easing:back?'cubic-bezier(.4,0,.2,1)':SPRING,fill:'forwards'});
+  an.onfinish=()=>g.remove(); return an;
+}
+const okRect=r=>r&&r.width>4&&r.height>4&&r.bottom>0&&r.top<innerHeight;
+/* Einblenden beim Scrollen: .sr-Elemente gleiten weich ins Bild, Balken wachsen, Zahlen zählen hoch */
+const srIO=('IntersectionObserver' in window)?new IntersectionObserver(es=>es.forEach(e=>{ if(!e.isIntersecting) return; srIO.unobserve(e.target); srIn(e.target); }),{rootMargin:'0px 0px -6% 0px',threshold:.06}):null;
+function srIn(el,quiet){ el.style.setProperty('--srd',quiet?'0ms':((+el.dataset.sri||0)*70)+'ms'); el.classList.add('in');
+  el.querySelectorAll('[data-count]').forEach(c=>{ const to=parseFloat(c.dataset.count); if(quiet||NOM()){ c.dataset.v=to; c.textContent=fmtN(to); return; } c.dataset.v=0; countTo(c,to,Math.round(to*10)%10?1:0); }); }
+function reveal(root,quiet){ if(!root) return; const l=[...root.querySelectorAll('.sr:not(.in)')]; if(root.classList?.contains('sr')&&!root.classList.contains('in')) l.unshift(root);
+  if(quiet||!srIO||NOM()){ l.forEach(el=>srIn(el,true)); return; } let i=0; l.forEach(el=>{ el.dataset.sri=Math.min(i++,6); srIO.observe(el); }); }
+/* Knöpfe geben beim Drücken federnd nach */
+document.addEventListener('pointerdown',e=>{ if(NOM()) return; const b=e.target.closest('button,.chip,.gbtn,.btn,.lnk,label.btn,.tile[data-open],.td-p,.fpill'); if(!b||b.disabled) return;
+  b.animate([{scale:1},{scale:.94,offset:.35},{scale:1}],{duration:380,easing:'cubic-bezier(.34,1.56,.64,1)'}); },{passive:true});
+
 /* ---------- filters ---------- */
 function chipEl(group,value,label,extra=''){ const b=document.createElement('button'); b.className='chip'; b.dataset.g=group; b.dataset.val=value; b.innerHTML=extra+esc(label)+'<span class="n"></span>'; b.onclick=()=>onChip(group,value); return b; }
 function onChip(g,v){
@@ -331,7 +356,7 @@ function cellEditor(anchor,pid,days){
 function renderFirms(anim){
   const vis=visible(); const days=selDays(); const wd=days.filter(isWorkday);
   const firms=FIRMEN.filter(f=>vis.some(p=>p.firma===f));
-  const fc=document.getElementById('fcards');
+  const fc=document.getElementById('fcards'); setTimeout(()=>{ document.querySelectorAll('#v-firms .panel.section').forEach(x=>x.classList.add('sr')); reveal(document.getElementById('v-firms'),anim==='vt'); },0);
   fc.innerHTML=firms.map(f=>{ const fp=vis.filter(p=>p.firma===f);
     const avg=wd.length?wd.reduce((s,d)=>s+fp.reduce((t,p)=>t+present(p,d),0),0)/wd.length:0;
     const rows=BEREICHE.map(b=>[b,fp.filter(p=>p.bereich===b).length]).filter(x=>x[1]);
@@ -636,6 +661,7 @@ function lockScroll(on){
 }
 function openSheet(view,push){
   closePop();
+  if(!push&&!sheet.click){ sheet.src=null; sheet.from=null; } sheet.click=false;
   if(!push) sheet.stack=[];
   sheet.stack.push(view);
   renderSheet(push?'push':'open');
@@ -644,8 +670,12 @@ function sheetBack(){ if(sheet.stack.length>1){ sheet.stack.pop(); renderSheet('
 function closeSheet(){
   if(!sheet.bg) return; const bg=sheet.bg, pn=sheet.panel; sheet.bg=null; sheet.panel=null; sheet.stack=[];
   const done=()=>{ bg.remove(); lockScroll(false); };
-  if(RM){ done(); return; }
-  const mob=innerWidth<760;
+  if(NOM()){ done(); return; }
+  const mob=innerWidth<760; const src=sheet.src; sheet.src=null;
+  if(src&&src.isConnected&&okRect(src.getBoundingClientRect())){ morph(src.getBoundingClientRect(),pn.getBoundingClientRect(),{dur:380,back:true});
+    pn.animate([{opacity:1},{opacity:0}],{duration:140,fill:'forwards'});
+    src.animate([{scale:1},{scale:1.03,offset:.6},{scale:1}],{duration:520,delay:260,easing:SPRING});
+    bg.animate([{opacity:1},{opacity:0}],{duration:380,fill:'forwards'}).onfinish=done; return; }
   pn.animate([{transform:'none'},{transform:mob?'translateY(100%)':'translateX(104%)'}],{duration:300,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'});
   bg.animate([{opacity:1},{opacity:0}],{duration:300,fill:'forwards'}).onfinish=done;
 }
@@ -656,9 +686,11 @@ function renderSheet(mode){
     sheet.bg.innerHTML='<aside class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><header class="sh-head"></header><div class="sh-body"></div></aside>';
     sheet.bg.onclick=e=>{ if(e.target===sheet.bg) closeSheet(); };
     document.body.append(sheet.bg); sheet.panel=sheet.bg.firstElementChild; lockScroll(true);
-    if(!RM){ const mob=innerWidth<760;
-      sheet.bg.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'});
-      sheet.panel.animate([{transform:mob?'translateY(100%)':'translateX(104%)'},{transform:'none'}],{duration:520,easing:'cubic-bezier(.22,1,.36,1)'}); }
+    if(!NOM()){ const mob=innerWidth<760; const fr=sheet.from; sheet.from=null;
+      sheet.bg.animate([{opacity:0},{opacity:1}],{duration:320,easing:'ease-out'});
+      if(okRect(fr)){ morph(fr,sheet.panel.getBoundingClientRect(),{dur:mob?480:560,r2:22});
+        sheet.panel.animate([{opacity:0,transform:'scale(.985)'},{opacity:0,transform:'scale(.985)',offset:.45},{opacity:1,transform:'none'}],{duration:mob?520:600,easing:SPRING}); }
+      else sheet.panel.animate([{transform:mob?'translateY(100%)':'translateX(104%)'},{transform:'none'}],{duration:520,easing:SPRING}); }
   }
   const v=sheet.stack.at(-1); const head=sheet.panel.querySelector('.sh-head'), body=sheet.panel.querySelector('.sh-body');
   sheet.panel.style.setProperty('--vc',v.color||'#3b6cff');
@@ -671,6 +703,7 @@ function renderSheet(mode){
   head.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{ const a=b.dataset.act; if(a==='back') sheetBack(); else if(a==='close') closeSheet(); else v.actions[+a].onClick(); });
   const st=body.scrollTop; body.innerHTML=''; v.render(body);
   if(mode==='refresh') body.scrollTop=st; else body.scrollTop=0;
+  reveal(body,mode==='refresh');
   if(!RM && (mode==='push'||mode==='back')) body.animate([{opacity:0,transform:`translateX(${mode==='push'?28:-28}px)`},{opacity:1,transform:'none'}],{duration:380,easing:EASE});
   if(!RM && mode!=='refresh') [...body.children].forEach((c,i)=>c.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:420,delay:60+i*45,easing:EASE,fill:'backwards'}));
 }
@@ -682,6 +715,7 @@ document.addEventListener('click',e=>{
   e.preventDefault(); e.stopPropagation();
   const [kind,...rest]=el.dataset.open.split(':'); const arg=decodeURIComponent(rest.join(':'));
   const inSheet=!!el.closest('.sheet');
+  if(!inSheet){ const src=el.closest('.card,.col .colhead,.td-card,.td-p,.kpi,.tile,.fcard,.fpill,tr,.dc,.chip')||el; sheet.src=src; sheet.from=src.getBoundingClientRect(); sheet.click=true; }
   const v=makeView(kind,arg); if(v) openSheet(v,inSheet);
 },true);
 document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ') && e.target.matches?.('[data-open]:not(button):not(a)')){ e.preventDefault(); e.target.click(); } });
@@ -780,7 +814,7 @@ function bereichView(b){
       h+=section('Firmen in diesem Bereich',firms.map(f=>hbar(`<span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}`,ppl.filter(p=>p.firma===f).length,ppl.length,FCOL[f],['firm',f])).join('')||'<div class="empty">Niemand zugeteilt</div>');
       if(ppl.length){
         const mn=minOf(b); const mx=Math.max(1,mn,...wd.map(d=>ppl.reduce((t,p)=>t+present(p,d),0)));
-        h+=section('Anwesend pro Tag',`<div class="daychart${mn?' hasmin':''}" style="--minh:${mn/mx*100}%">${mn?`<div class="minline" data-tip="Mindestbesetzung ${mn}"><span>Min. ${mn}</span></div>`:''}${wd.map(d=>{const v=ppl.reduce((t,p)=>t+present(p,d),0); const lo=mn&&presB(b,d)<mn; return `<div class="dc${lo?' lo':''}" ${OPEN('day',d+'|'+b)} data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${fmtN(v)} von ${ppl.length} anwesend${lo?' – unter Mindestbesetzung':''}"><i style="height:${Math.max(3,v/mx*100)}%;background:${lo?'#ef4444':BCOL[b]}"></i><span>${dObj(d).getUTCDate()}</span></div>`;}).join('')}</div><div class="note">Balken antippen = Tagesdetail${mn?' · rot = unter Mindestbesetzung':''}</div>`);
+        h+=section('Anwesend pro Tag',`<div class="daychart sr${mn?' hasmin':''}" style="--minh:${mn/mx*100}%">${mn?`<div class="minline" data-tip="Mindestbesetzung ${mn}"><span>Min. ${mn}</span></div>`:''}${wd.map(d=>{const v=ppl.reduce((t,p)=>t+present(p,d),0); const lo=mn&&presB(b,d)<mn; return `<div class="dc${lo?' lo':''}" ${OPEN('day',d+'|'+b)} data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${fmtN(v)} von ${ppl.length} anwesend${lo?' – unter Mindestbesetzung':''}"><i style="height:${Math.max(3,v/mx*100)}%;background:${lo?'#ef4444':BCOL[b]}"></i><span>${dObj(d).getUTCDate()}</span></div>`;}).join('')}</div><div class="note">Balken antippen = Tagesdetail${mn?' · rot = unter Mindestbesetzung':''}</div>`);
       }
       h+=section(`Mitarbeiter <span class="cnt2">${ppl.length}</span>`,peopleList(ppl,days));
       body.innerHTML=progSection(b)+minSection(b)+h;
@@ -1342,6 +1376,7 @@ addEventListener('focus',checkUpdate);
 function toast(m){
   document.querySelectorAll('.toast').forEach(t=>t.remove());
   const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.append(t);
+  if(/erstellt|gespeichert|gesichert|erfolgreich|übernommen|gemerkt|gelöscht/i.test(m)){ t.insertAdjacentHTML('afterbegin','<svg class="tok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>'); }
   const a=[{opacity:0,transform:'translate(-50%,20px) scale(.95)'},{opacity:1,transform:'translate(-50%,0)'}];
   t.style.transform='translate(-50%,0)';
   if(!RM) t.animate(a,{duration:380,easing:'cubic-bezier(.34,1.56,.64,1)'});
@@ -1355,6 +1390,10 @@ function switchView(v){
   const show=()=>{ ['today','board','grid','firms'].forEach(x=>document.getElementById('v-'+x).classList.toggle('hidden',x!==v)); renderAll({anim:'view'}); enter(document.getElementById('v-'+v),{y:18,dur:520}); };
   const cur=document.getElementById('v-'+old);
   if(RM||old===v){ show(); return; }
+  if(document.startViewTransition&&!NOM()){ const ord=['today','board','grid','firms']; const h=document.documentElement;
+    h.classList.add('vt-tab'); h.dataset.dir=ord.indexOf(v)>=ord.indexOf(old)?'fwd':'back';
+    const t=document.startViewTransition(()=>{ ['today','board','grid','firms'].forEach(x=>document.getElementById('v-'+x).classList.toggle('hidden',x!==v)); renderAll({anim:'vt'}); });
+    t.finished.finally(()=>h.classList.remove('vt-tab')); return; }
   cur.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-8px)'}],{duration:160,easing:'ease-in',fill:'forwards'}).onfinish=a=>{ show(); cur.getAnimations().forEach(x=>x.cancel()); };
 }
 document.querySelectorAll('#seg button').forEach(t=>t.onclick=()=>switchView(t.dataset.v));
@@ -1406,7 +1445,7 @@ function progChart(b){ const mine=getProg()[b]||{};
   const data=KWS.map(k=>{ const c=capFor(b,k); const s=mine[progKey(k)]?.soll; return {k,c:c.h,s:s??null,v:loadVerdict(s,c),rm:restMode(k)}; });
   const mx=Math.max(1,...data.map(x=>Math.max(x.c,x.s||0)));
   const any=data.some(x=>x.s!=null);
-  return `<div class="pchart">${data.map(x=>`<div class="pcg" data-tip="KW ${x.k}: Kapazität ${fmtN(x.c)} h${x.rm?' (ab heute)':''}${x.s!=null?` · Soll ${fmtN(x.s)} h · ${x.v.t}`:' · kein Programm'}"><div class="pcbars"><i class="cap" style="height:${x.c/mx*100}%"></i><i class="soll ${x.v.cls}" style="height:${x.s!=null?Math.max(2,x.s/mx*100):0}%"></i></div><span>${x.k}</span></div>`).join('')}</div>
+  return `<div class="pchart sr">${data.map(x=>`<div class="pcg" data-tip="KW ${x.k}: Kapazität ${fmtN(x.c)} h${x.rm?' (ab heute)':''}${x.s!=null?` · Soll ${fmtN(x.s)} h · ${x.v.t}`:' · kein Programm'}"><div class="pcbars"><i class="cap" style="height:${x.c/mx*100}%"></i><i class="soll ${x.v.cls}" style="height:${x.s!=null?Math.max(2,x.s/mx*100):0}%"></i></div><span>${x.k}</span></div>`).join('')}</div>
     <div class="pclg"><span><i class="cap"></i>Kapazität</span><span><i class="soll over"></i>Soll – Überlast</span><span><i class="soll ok"></i>passt</span><span><i class="soll under"></i>Unterlast</span>${any?'':'<span class="note">– noch kein Wochenprogramm hochgeladen</span>'}</div>`; }
 
 /* ---------- Heute (auch fürs Handy) ---------- */
@@ -1424,7 +1463,7 @@ function renderToday(anim){
   const pr=getProg();
   let rsTot=0; bs.forEach(b=>{ const e=pr[b]?.[progKey(k)]; if(e&&isCurKW(k)) rsTot+=backlog(e); });
   const head=`<div class="td-head panel"><button class="btn small" data-td="-1" ${i>0?'':'disabled'}>‹</button><div class="td-t"><div class="td-d">${dayLabel(d)}</div><div class="note">KW ${k} ${dayTag(d)} ${d===t?'<span class="tag br">heute</span>':`<button class="lnk" data-td="0">→ heute</button>`}</div></div><button class="btn small" data-td="1" ${i<DAYS.length-1?'':'disabled'}>›</button></div>`;
-  const kp=`<div class="tiles td-tiles"><div class="tile t-X" ${OPEN('day',d)}><div class="k">Anwesend</div><div class="v">${fmtN(pres)}</div><div class="h">von ${vis.length}${vis.length?` · ${Math.round(pres/vis.length*100)} %`:''}</div></div>
+  const kp=`<div class="tiles td-tiles sr"><div class="tile t-X" ${OPEN('day',d)}><div class="k">Anwesend</div><div class="v">${fmtN(pres)}</div><div class="h">von ${vis.length}${vis.length?` · ${Math.round(pres/vis.length*100)} %`:''}</div></div>
     <div class="tile t-U"><div class="k">Fehlen</div><div class="v">${away.length}</div><div class="h">Urlaub, AB, ZA, krank</div></div>
     <div class="tile ${lowB.length?'t-K':''}"><div class="k">Unter Minimum</div><div class="v">${lowB.length}</div><div class="h">${lowB.length?lowB.map(esc).join(', '):'alle Bereiche ok'}</div></div>
     <div class="tile"><div class="k">Rückstand</div><div class="v">${rsTot?fmtN(rsTot)+' h':'–'}</div><div class="h">${isCurKW(k)?'laut Steuertafel':'nur in der laufenden Woche'}</div></div></div>`;
@@ -1432,13 +1471,14 @@ function renderToday(anim){
     const pb=presB(b,d), m=minOf(b), low=m&&isWorkday(d)&&pb<m;
     const e=pr[b]?.[progKey(k)]; const c=capFor(b,k); const v=e?loadVerdict(e.soll,c):null; const rs=e&&isCurKW(k)?backlog(e):0;
     const aw=sortPeople(ppl.filter(awayOf));
-    return `<div class="td-card panel${low?' low':''}" style="--bc:${BCOL[b]}"><div class="td-ch" ${OPEN('bereich',b)}><b>${esc(b)}</b><span class="td-n">${fmtN(pb)}<small> / ${all.length}</small></span></div>
+    return `<div class="td-card panel sr${low?' low':''}" style="--bc:${BCOL[b]}"><div class="td-ch" ${OPEN('bereich',b)}><b>${esc(b)}</b><span class="td-n"><span data-count="${pb}">${fmtN(pb)}</span><small> / ${all.length}</small></span></div>
       <div class="bar"><i style="width:${all.length?Math.round(pb/all.length*100):0}%"></i></div>
       <div class="td-st">${m?`<span class="ld ${low?'over':'ok'}">${low?`⚠ unter Minimum ${m}`:`✓ Minimum ${m}`}</span>`:''}${v?`<span class="ld ${v.cls}" data-open="bereich:${encodeURIComponent(b)}">KW ${k}: ${v.t.replace(' – ',' · ')}</span>`:''}${rs?`<span class="ld over">Rückstand ${fmtN(rs)} h</span>`:''}</div>
       ${aw.length?`<div class="td-aw">${aw.map(p=>{ const a=awayOf(p); return `<div class="td-p" ${OPEN('person',p.id)}><span class="nm">${esc(fullName(p))}</span><span class="badge ${a.s==='cl'?'':'s-'+a.s}">${esc(a.l)}</span></div>`; }).join('')}</div>`:'<div class="note">Alle da 👍</div>'}</div>`; }).join('');
   el.innerHTML=head+kp+`<div class="td-grid">${cards}</div>`;
   el.querySelectorAll('[data-td]').forEach(x=>x.onclick=()=>{ const n=Number(x.dataset.td); tDay=n===0?null:DAYS[Math.max(0,Math.min(DAYS.length-1,i+n))]; renderToday(); });
   if(anim==='view') enter(el);
+  reveal(el,anim==='vt');
 }
 
 /* ---------- Wochenbericht (Druck / PDF) ---------- */
