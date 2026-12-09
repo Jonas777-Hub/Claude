@@ -2,8 +2,8 @@
 import { parsePlanPdf } from './parser.js';
 const LS_KEY = 'einsatzplan_v2';
 let DAYS = [], CAL = {}, KWS = [];
-const BEREICHE = ['Pult','Klemmkasten','Aufbau','Verdrahtung','Büro','Eigenes Personal'];
-const BCOL = {'Pult':'#6366f1','Klemmkasten':'#06b6d4','Aufbau':'#f59e0b','Verdrahtung':'#ec4899','Büro':'#84cc16','Eigenes Personal':'#3b6cff'};
+const BEREICHE = ['Pult','Klemmkasten','Aufbau','Verdrahtung','Beschriftung','Büro','Eigenes Personal'];
+const BCOL = {'Pult':'#6366f1','Klemmkasten':'#06b6d4','Aufbau':'#f59e0b','Verdrahtung':'#ec4899','Beschriftung':'#a855f7','Büro':'#84cc16','Eigenes Personal':'#3b6cff'};
 let FIRMEN = [];
 const FPAL = ['#14b8a6','#3b6cff','#f59e0b','#8b5cf6','#ec4899','#0ea5e9','#84cc16','#ef4444','#a16207','#d946ef','#64748b','#f97316'];
 const firmColor = f => { const i=FIRMEN.indexOf(f); return i>=0 ? FPAL[i%FPAL.length] : FPAL[Math.abs([...String(f)].reduce((h,c)=>h*31+c.charCodeAt(0)|0,7))%FPAL.length]; };
@@ -167,7 +167,7 @@ function renderBoard(anim){
   board.innerHTML='';
   const vis=visible(); const days=selDays(); const wdays=days.filter(isWorkday);
   const bs = F.bereich.size ? BEREICHE.filter(b=>F.bereich.has(b)) : BEREICHE;
-  board.style.gridTemplateColumns=`repeat(${bs.length},minmax(200px,1fr))`; board.style.setProperty('--cols',bs.length);
+  board.style.gridTemplateColumns=`repeat(${bs.length},minmax(180px,1fr))`; board.style.setProperty('--cols',bs.length);
   bs.forEach((b,ci)=>{
     const ppl=sortPeople(vis.filter(p=>p.bereich===b)).sort((x,y)=>(y.tl?1:0)-(x.tl?1:0));
     const tls=ppl.filter(p=>p.tl);
@@ -738,13 +738,13 @@ const ROSTER_KEY='einsatzplan_v2_roster';
 const getRoster=()=>localStorage.getItem(ROSTER_KEY)||'';
 const setRoster=t=>{ if(t&&t.trim()) localStorage.setItem(ROSTER_KEY,t); else localStorage.removeItem(ROSTER_KEY); };
 const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
-const BER_ALIAS=[['Klemmkasten',/^klemm/],['Verdrahtung',/^verdraht/],['Pult',/^pult/],['Aufbau',/^aufbau/],['Büro',/^(buro|bueuro|buero|office)/],['Eigenes Personal',/^eigen/]];
+const BER_ALIAS=[['Klemmkasten',/^klemm/],['Verdrahtung',/^verdraht/],['Pult',/^pult/],['Beschriftung',/^beschrift/],['Aufbau',/^aufbau/],['Büro',/^(buro|bueuro|buero|office)/],['Eigenes Personal',/^eigen/]];
 function berOf(tok){ const n=norm(tok); for(const [b,re] of BER_ALIAS) if(re.test(n)) return b; return null; }
 const TL_RE=/^(teamleiter(in)?|tl|teamleitung|leiter(in)?|vorarbeiter(in)?)$/;
 // Zeilen: „Name; Bereich; Teamleiter“ – oder Überschriftenzeile „Pult:“ und darunter die Namen
 function parseRoster(text){
-  const out=[]; let cur=null;
-  for(let line of String(text||'').split(/\r?\n/)){
+  const out=[]; let cur=null; let li=-1;
+  for(let line of String(text||'').split(/\r?\n/)){ li++;
     line=line.replace(/^\s*[-•*\d.)]+\s+/,'').trim(); if(!line) continue;
     const head=line.replace(/[:：]\s*$/,'');
     if(berOf(head) && norm(head).split(' ').length<=2 && !/[;\t]/.test(line)){ cur=berOf(head); continue; }
@@ -757,7 +757,7 @@ function parseRoster(text){
       nameParts.push(t);
     }
     const name=nameParts.join(' ').trim(); if(!name) continue;
-    out.push({name, ber:ber||cur, tl});
+    out.push({name, ber:ber||cur, tl, li, inl:!!ber});
   }
   return out;
 }
@@ -771,15 +771,40 @@ function matchPerson(people,name){
   c=people.filter(p=>{ const s=words(p); return w.every(x=>s.has(x)); });
   if(c.length===1) return c[0];
   c=people.filter(p=>w.includes(norm(p.nach)) && (w.length===1 || w.some(x=>norm(p.vor).startsWith(x)||x.startsWith(norm(p.vor).split(' ')[0]))));
-  return c.length===1?c[0]:null;
+  if(c.length===1) return c[0];
+  return fuzzyPerson(people,w);
 }
+// Tippfehler: ähnlichsten Namen aus der PDF nehmen (die PDF-Schreibweise gilt)
+function lev(a,b){ if(a===b) return 0; const m=a.length,n=b.length; if(!m||!n) return m||n; let p=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){ const q=[i]; for(let j=1;j<=n;j++) q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); p=q; } return p[n]; }
+const ratio=(a,b)=>1-lev(a,b)/Math.max(a.length,b.length,1);
+function fuzzyPerson(people,w){
+  const sc=people.map(p=>{ const t=(norm(p.nach)+' '+norm(p.vor)).split(' ').filter(Boolean);
+    const per=w.map(x=>Math.max(...t.map(y=>ratio(x,y))));
+    let s=per.reduce((a,b)=>a+b,0)/per.length;
+    const whole=ratio([...w].sort().join(' '),[...t].sort().join(' ')); s=Math.max(s,whole);
+    if(w.length===1) s=Math.min(s,ratio(w[0],norm(p.nach))+0.0001);
+    return [s,p]; }).sort((a,b)=>b[0]-a[0]);
+  const [best,second]=sc; if(!best) return null;
+  const need=w.join('').length<=5?0.8:0.72;
+  if(best[0]>=need && (!second || best[0]-second[0]>=0.06)) return best[1];
+  return null;
+}
+const canon=p=>`${p.nach}, ${p.vor}`;
 function applyRoster(people,text=getRoster()){
   const list=parseRoster(text); if(!list.length) return null;
   const hit=[],miss=[];
   for(const e of list){ const p=matchPerson(people,e.name);
     if(!p){ miss.push(e); continue; }
-    if(e.ber) p.bereich=e.ber; p.tl=!!e.tl; p.ros=1; hit.push({...e,p}); }
+    const fix=norm(e.name).split(' ').sort().join(' ')!==(norm(p.nach)+' '+norm(p.vor)).split(' ').filter(Boolean).sort().join(' ');
+    if(e.ber) p.bereich=e.ber; p.tl=!!e.tl; p.ros=1; hit.push({...e,p,fix}); }
   return {list,hit,miss};
+}
+function correctedRoster(text,people){
+  const r=applyRoster(structuredClone(people),text); if(!r) return text;
+  const lines=String(text).split(/\r?\n/);
+  for(const h of r.hit) if(h.fix) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.tl?'Teamleiter':null].filter(Boolean).join('; ');
+  return lines.join('\n');
 }
 function rosterSection(body){
   const t=getRoster();
@@ -787,11 +812,12 @@ function rosterSection(body){
     const ppl=structuredClone(state.people); const r=applyRoster(ppl,ta.value);
     if(!r){ out.innerHTML='<div class="note">Noch keine Namen eingetragen.</div>'; return; }
     out.innerHTML=`<div class="rs-sum"><span class="cnt2 ok">${r.hit.length} gefunden</span>${r.miss.length?`<span class="cnt2 bad">${r.miss.length} nicht im PDF</span>`:''}<span class="cnt2">${r.hit.filter(x=>x.tl).length} Teamleiter</span></div>`
+      +(r.hit.some(x=>x.fix)?`<div class="rs-fix">Schreibweise wird aus der PDF übernommen: ${r.hit.filter(x=>x.fix).map(x=>`<span>„${esc(x.name)}“ → <b>${esc(canon(x.p))}</b></span>`).join('')}</div>`:'')
       +(r.miss.length?`<div class="rs-miss">Nicht gefunden (Schreibweise prüfen): ${r.miss.map(m=>`<b>${esc(m.name)}</b>`).join(', ')}</div>`:'')
       +`<div class="rs-list">${BEREICHE.map(b=>{ const l=r.hit.filter(x=>x.p.bereich===b&&x.ber); return l.length?`<div><span class="dot" style="background:${BCOL[b]}"></span><b>${esc(b)}</b> ${l.sort((a,b2)=>(b2.tl?1:0)-(a.tl?1:0)).map(x=>esc(fullName(x.p))+(x.tl?' <span class="badge tlb">TL</span>':'')).join(', ')}</div>`:''; }).join('')}</div>`; };
   body.querySelector('#rosT').value=t;
   body.querySelector('#rosT').oninput=()=>{ clearTimeout(body._rt); body._rt=setTimeout(prev,250); };
-  body.querySelector('#rosSave').onclick=()=>{ const v=body.querySelector('#rosT').value; setRoster(v);
+  body.querySelector('#rosSave').onclick=()=>{ let v=body.querySelector('#rosT').value; if(state){ v=correctedRoster(v,state.people); body.querySelector('#rosT').value=v; prev(); } setRoster(v);
     if(state){ const r=applyRoster(state.people,v); save(r?`Abteilungsliste übernommen: ${r.hit.length} zugeordnet${r.miss.length?`, ${r.miss.length} nicht gefunden`:''}`:'Abteilungsliste geleert'); } else toast('Abteilungsliste gespeichert – wird beim Laden der PDF angewendet'); };
   prev();
 }
