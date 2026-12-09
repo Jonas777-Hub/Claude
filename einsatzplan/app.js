@@ -1,0 +1,814 @@
+
+import { parsePlanPdf } from './parser.js';
+const LS_KEY = 'einsatzplan_v2';
+let DAYS = [], CAL = {}, KWS = [];
+const BEREICHE = ['Pult','Klemmkasten','Aufbau','Verdrahtung','Eigenes Personal'];
+const BCOL = {'Pult':'#6366f1','Klemmkasten':'#06b6d4','Aufbau':'#f59e0b','Verdrahtung':'#ec4899','Eigenes Personal':'#3b6cff'};
+let FIRMEN = [];
+const FPAL = ['#14b8a6','#3b6cff','#f59e0b','#8b5cf6','#ec4899','#0ea5e9','#84cc16','#ef4444','#a16207','#d946ef','#64748b','#f97316'];
+const firmColor = f => { const i=FIRMEN.indexOf(f); return i>=0 ? FPAL[i%FPAL.length] : FPAL[Math.abs([...String(f)].reduce((h,c)=>h*31+c.charCodeAt(0)|0,7))%FPAL.length]; };
+const FCOL = new Proxy({}, {get:(_,k)=>firmColor(k)});
+const ST = {
+  X:{n:'Anwesend / Einsatz',sh:'●'},
+  U:{n:'Urlaub',sh:'U'},
+  AB:{n:'Abwesend (AB allgemein)',sh:'AB'},
+  ZA:{n:'Zeitausgleich (ZK/FZA/TFR)',sh:'ZA'},
+  K:{n:'Krank / AU',sh:'K'},
+  S:{n:'Schulung',sh:'S'},
+};
+const ABSENCE = ['U','AB','ZA','K'];
+const WD = ['Mo','Di','Mi','Do','Fr','Sa','So'];
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EASE = 'cubic-bezier(.2,.8,.2,1)';
+
+/* ---------- date helpers ---------- */
+const dObj = s => { const [y,m,d]=s.split('-').map(Number); return new Date(Date.UTC(y,m-1,d)); };
+const wdIdx = s => (dObj(s).getUTCDay()+6)%7;
+function isoWeek(s){ const d=dObj(s); const t=new Date(d); t.setUTCDate(d.getUTCDate()+3-((d.getUTCDay()+6)%7)); const w1=new Date(Date.UTC(t.getUTCFullYear(),0,4)); return 1+Math.round(((t-w1)/864e5-3+((w1.getUTCDay()+6)%7))/7); }
+const fmt = s => { const d=dObj(s); return String(d.getUTCDate()).padStart(2,'0')+'.'+String(d.getUTCMonth()+1).padStart(2,'0')+'.'; };
+const fmtY = s => fmt(s)+dObj(s).getUTCFullYear();
+const isWE = s => wdIdx(s)>=5;
+const isHol = s => CAL[s]==='feiertag';
+const isWorkday = s => !isWE(s) && !isHol(s);
+const daysOfKW = kw => DAYS.filter(d=>isoWeek(d)===kw);
+
+/* ---------- state ---------- */
+// Alle Daten bleiben ausschließlich im Browser (localStorage) – nichts wird hochgeladen.
+let state = load();
+function load(){
+  try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s && s.people && s.data) return s; }catch(e){}
+  return null;
+}
+function persist(){ try{ localStorage.setItem(LS_KEY,JSON.stringify(state)); }catch(e){ toast('Speichern im Browser fehlgeschlagen'); } }
+function save(msg){ state.edits=(state.edits||0)+1; state.changed=new Date().toISOString(); persist(); if(msg) toast(msg); renderAll(); refreshSheet(); }
+function applyData(){
+  DAYS = state.data.days; CAL = state.data.cal || {};
+  KWS = [...new Set(DAYS.map(isoWeek))];
+  const seen=[]; state.people.forEach(p=>{ if(!seen.includes(p.firma)) seen.push(p.firma); });
+  FIRMEN = seen.sort((a,b)=>a.localeCompare(b,'de'));
+  if(!F.kw.size){ try{ (JSON.parse(localStorage.getItem(LS_KEY+'_ui'))?.kw||[]).forEach(k=>F.kw.add(k)); }catch(e){} }
+  F.kw = new Set([...F.kw].filter(k=>KWS.includes(k)));
+  F.firma = new Set([...F.firma].filter(f=>FIRMEN.includes(f)));
+  filtersBuilt=false; ['fFirma','fBereich','fKW','fStatus'].forEach(id=>document.getElementById(id).innerHTML='');
+  const a=DAYS[0], b=DAYS.at(-1);
+  document.getElementById('ttlRange').textContent=`KW ${isoWeek(a)} – KW ${isoWeek(b)}`;
+  document.title=`Einsatzplan · KW ${isoWeek(a)} – KW ${isoWeek(b)}`;
+  document.getElementById('dateRange').textContent=`${fmtY(a)} – ${fmtY(b)}`;
+  document.getElementById('stand').textContent=state.data.stand||'–';
+  document.getElementById('srcName').textContent=state.data.source||'PDF';
+}
+const F = {q:'', firma:new Set(), bereich:new Set(), kw:new Set(), status:''};
+let filtersBuilt=false;
+
+/* ---------- helpers ---------- */
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fullName = p => p.nach+', '+p.vor;
+const initials = p => ((p.vor||' ')[0]+(p.nach||' ')[0]).toUpperCase();
+const selDays = () => F.kw.size ? DAYS.filter(d=>F.kw.has(isoWeek(d))) : DAYS;
+const dayOf = (p,d) => p.days[d] || null;
+function present(p,d){ const x=dayOf(p,d); if(!x) return 0; if(x.s==='X'||x.s==='S') return 1; if(x.h) return 0.5; return 0; }
+function absDays(p,days,types){ let n=0; for(const d of days){ if(!isWorkday(d)) continue; const x=dayOf(p,d); if(x && types.includes(x.s)) n+= x.h?0.5:1; } return n; }
+function matches(p){
+  if(F.q){ const q=F.q.toLowerCase(); if(!(fullName(p).toLowerCase().includes(q) || (p.vor+' '+p.nach).toLowerCase().includes(q) || String(p.pnr).includes(q))) return false; }
+  if(F.firma.size && !F.firma.has(p.firma)) return false;
+  if(F.bereich.size && !F.bereich.has(p.bereich)) return false;
+  if(F.status){
+    const days=selDays();
+    if(F.status==='urlaub' && !days.some(d=>{const x=dayOf(p,d);return x&&ABSENCE.includes(x.s)&&x.s!=='K';})) return false;
+    if(F.status==='da' && !days.some(d=>present(p,d)>0)) return false;
+    if(F.status==='nichtda' && days.filter(isWorkday).some(d=>present(p,d)>0)) return false;
+  }
+  return true;
+}
+const visible = () => state.people.filter(matches);
+function cellClass(p,d){ const x=dayOf(p,d); if(x) return 's-'+x.s+(x.h?' half':''); if(isHol(d)) return 'hol'; if(isWE(d)) return 'we'; return ''; }
+function cellText(p,d){ const x=dayOf(p,d); if(!x) return isHol(d)?'F':''; if(x.h) return '½'; return ST[x.s].sh; }
+function sortPeople(a){ return a.sort((x,y)=>FIRMEN.indexOf(x.firma)-FIRMEN.indexOf(y.firma) || x.nach.localeCompare(y.nach,'de') || x.vor.localeCompare(y.vor,'de')); }
+const fmtN = n => (Math.round(n*10)/10)%1 ? (Math.round(n*10)/10).toFixed(1).replace('.',',') : String(Math.round(n));
+
+/* ---------- motion helpers ---------- */
+function flipCapture(root){ const m=new Map(); root.querySelectorAll('[data-key]').forEach(el=>m.set(el.dataset.key,el.getBoundingClientRect())); return m; }
+function flipPlay(root,prev,stagger){
+  if(RM) return; let i=0;
+  root.querySelectorAll('[data-key]').forEach(el=>{
+    const a=prev.get(el.dataset.key), b=el.getBoundingClientRect();
+    if(a){ const dx=a.left-b.left, dy=a.top-b.top; if(Math.abs(dx)>1||Math.abs(dy)>1) el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:550,easing:'cubic-bezier(.22,1,.36,1)'}); }
+    else el.animate([{opacity:0,transform:'translateY(12px) scale(.96)'},{opacity:1,transform:'none'}],{duration:450,easing:EASE,delay:stagger?Math.min(i++*14,420):0,fill:'backwards'});
+  });
+}
+function countTo(el,to,dec=0,suffix=''){
+  const from=parseFloat(el.dataset.v||'0'); el.dataset.v=to;
+  const f=v=>(dec?v.toFixed(dec):Math.round(v).toString()).replace('.',',')+suffix;
+  if(RM||from===to){ el.textContent=f(to); return; }
+  const t0=performance.now(), dur=900;
+  const step=t=>{ const k=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-k,4); el.textContent=f(from+(to-from)*e); if(k<1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+function enter(el,{y=14,dur=500,delay=0}={}){ if(RM||!el) return; el.animate([{opacity:0,transform:`translateY(${y}px)`,filter:'blur(4px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:dur,delay,easing:EASE,fill:'backwards'}); }
+
+/* ---------- filters ---------- */
+function chipEl(group,value,label,extra=''){ const b=document.createElement('button'); b.className='chip'; b.dataset.g=group; b.dataset.val=value; b.innerHTML=extra+esc(label)+'<span class="n"></span>'; b.onclick=()=>onChip(group,value); return b; }
+function onChip(g,v){
+  if(g==='status'){ F.status=v; }
+  else { const set=F[g]; if(v==='__all') set.clear(); else { const val=g==='kw'?Number(v):v; set.has(val)?set.delete(val):set.add(val); } }
+  if(g==='kw') localStorage.setItem(LS_KEY+'_ui',JSON.stringify({kw:[...F.kw]}));
+  renderAll({anim:true});
+}
+function buildFilters(){
+  const ff=document.getElementById('fFirma'); ff.append(chipEl('firma','__all','Alle'));
+  FIRMEN.forEach(f=>ff.append(chipEl('firma',f,f,`<span class="dot" style="background:${FCOL[f]}"></span>`)));
+  const fb=document.getElementById('fBereich'); fb.append(chipEl('bereich','__all','Alle'));
+  BEREICHE.forEach(b=>fb.append(chipEl('bereich',b,b,`<span class="dot" style="background:${BCOL[b]}"></span>`)));
+  const fk=document.getElementById('fKW'); fk.append(chipEl('kw','__all','Alle'));
+  KWS.forEach(k=>{const ds=daysOfKW(k); fk.append(chipEl('kw',k,`KW ${k} · ${fmt(ds[0])}–${fmt(ds.at(-1))}`));});
+  const fs=document.getElementById('fStatus');
+  [['','Alle'],['urlaub','hat Urlaub/Abwesenheit'],['da','ist anwesend'],['nichtda','komplett abwesend']].forEach(([v,l])=>fs.append(chipEl('status',v,l)));
+  filtersBuilt=true;
+}
+function syncFilters(){
+  if(!filtersBuilt) buildFilters();
+  document.querySelectorAll('.filters .chip').forEach(c=>{
+    const g=c.dataset.g, v=c.dataset.val; let on, n='';
+    if(g==='status') on=F.status===v;
+    else if(v==='__all') on=!F[g].size;
+    else on=F[g].has(g==='kw'?Number(v):v);
+    if(g==='firma'&&v!=='__all') n=state.people.filter(p=>p.firma===v).length;
+    if(g==='bereich'&&v!=='__all') n=state.people.filter(p=>p.bereich===v).length;
+    c.classList.toggle('on',on); c.querySelector('.n').textContent=n===''?'':' '+n;
+  });
+}
+function legendHTML(){
+  return Object.entries(ST).map(([k,v])=>`<span class="lg" data-open="status:${k}" tabindex="0" data-tip="Antippen: alle mit „${v.n}“"><i class="sw s-${k}"></i>${v.n}</span>`).join('')+
+    `<span><i class="sw half s-U"></i>½ Tag</span><span><i class="sw hol"></i>Feiertag</span><span><i class="sw" style="background:var(--brbg)"></i>Brückentag</span>`;
+}
+
+/* ---------- KPIs ---------- */
+function renderKPIs(){
+  const vis=visible(), days=selDays(), wd=days.filter(isWorkday);
+  countTo(document.getElementById('kPeople'),vis.length);
+  document.getElementById('kPeopleH').textContent=`von ${state.people.length} · ${new Set(vis.map(p=>p.firma)).size} Firmen`;
+  const ring=document.getElementById('kRing'); ring.style.strokeDashoffset=150.8*(1-(state.people.length?vis.length/state.people.length:0));
+  const per=wd.map(d=>vis.reduce((t,p)=>t+present(p,d),0));
+  const avg=per.length?per.reduce((a,b)=>a+b,0)/per.length:0;
+  countTo(document.getElementById('kAvg'),Math.round(avg*10)/10,1);
+  const sp=document.getElementById('kSpark'); const mx=Math.max(1,...per);
+  if(sp.children.length!==per.length){ sp.innerHTML=per.map(()=>'<i style="height:0"></i>').join(''); sp.offsetHeight; }
+  [...sp.children].forEach((el,i)=>{ el.style.height=Math.max(2,per[i]/mx*44)+'px'; el.dataset.tip=`${WD[wdIdx(wd[i])]} ${fmt(wd[i])}: ${fmtN(per[i])} anwesend`; el.dataset.open='day:'+wd[i]; });
+  countTo(document.getElementById('kFree'),vis.reduce((s,p)=>s+absDays(p,days,['U','AB','ZA']),0),0);
+  countTo(document.getElementById('kDays'),wd.length);
+  const kws=[...new Set(days.map(isoWeek))];
+  document.getElementById('kDaysH').textContent=`Arbeitstage · KW ${kws.join(', ')}`;
+}
+
+/* ---------- board ---------- */
+function renderBoard(anim){
+  const board=document.getElementById('board');
+  const prev=flipCapture(board);
+  board.innerHTML='';
+  const vis=visible(); const days=selDays(); const wdays=days.filter(isWorkday);
+  const bs = F.bereich.size ? BEREICHE.filter(b=>F.bereich.has(b)) : BEREICHE;
+  board.style.gridTemplateColumns=`repeat(${bs.length},minmax(230px,1fr))`;
+  bs.forEach((b,ci)=>{
+    const ppl=sortPeople(vis.filter(p=>p.bereich===b));
+    const col=document.createElement('div'); col.className='col'; col.dataset.b=b; col.style.setProperty('--bc',BCOL[b]);
+    const byF={}; ppl.forEach(p=>byF[p.firma]=(byF[p.firma]||0)+1);
+    const avg = wdays.length ? (wdays.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0)/wdays.length) : 0;
+    const pct = ppl.length? Math.round(avg/ppl.length*100):0;
+    col.innerHTML=`<div class="colhead"><h3>${esc(b)}<span class="cnt">${ppl.length}</span></h3>
+      <div class="firms">${Object.entries(byF).map(([f,n])=>`<span class="fpill" ${OPEN('firm',f)} data-tip="${esc(f)}: ${n} in ${esc(b)} – antippen für Details"><span class="dot" style="background:${FCOL[f]||'#999'}"></span>${esc(f)} <b>${n}</b></span>`).join('')||'<span class="note">niemand</span>'}</div>
+      <div class="avail"><div class="bar"><i style="width:0"></i></div><div class="t"><span>Ø ${fmtN(avg)} anwesend / Tag</span><span>${pct} %</span></div></div></div><div class="cards"></div>`;
+    col.querySelector('.colhead').dataset.open='bereich:'+encodeURIComponent(b); col.querySelector('.colhead').tabIndex=0;
+    const cards=col.querySelector('.cards');
+    if(!ppl.length) cards.innerHTML='<div class="empty">Hierher ziehen</div>';
+    for(const p of ppl){
+      const c=document.createElement('div'); c.className='card'; c.draggable=true; c.dataset.key=p.id; c.dataset.open='person:'+encodeURIComponent(p.id); c.tabIndex=0; c.style.setProperty('--fc',FCOL[p.firma]||'#999');
+      const u=absDays(p,days,['U','AB','ZA']), k=absDays(p,days,['K']);
+      c.innerHTML=`<div class="top">${avatarHTML(p)}<span class="nm">${esc(fullName(p))}</span>${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div>
+        <div class="fm">${esc(p.firma)} · ${esc(p.pnr)}</div>
+        <div class="strip">${days.map(d=>`<i class="${cellClass(p,d)}" data-open="person:${encodeURIComponent(p.id+'|'+d)}" data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${esc(dayOf(p,d)?.t||(isHol(d)?'Feiertag':isWE(d)?'Wochenende':'nicht geplant'))}"></i>`).join('')}</div>`;
+      c.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',p.id);e.dataTransfer.effectAllowed='move';requestAnimationFrame(()=>c.classList.add('dragging'));});
+      c.addEventListener('dragend',()=>c.classList.remove('dragging'));
+      cards.append(c);
+    }
+    col.addEventListener('dragover',e=>{e.preventDefault();col.classList.add('drop');});
+    col.addEventListener('dragleave',e=>{ if(!col.contains(e.relatedTarget)) col.classList.remove('drop');});
+    col.addEventListener('drop',e=>{e.preventDefault();col.classList.remove('drop');const id=e.dataTransfer.getData('text/plain');const p=state.people.find(x=>x.id===id);if(p&&p.bereich!==b){p.bereich=b;save(`${fullName(p)} → ${b}`);}});
+    board.append(col);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{ col.querySelector('.bar i').style.width=pct+'%'; }));
+    if(anim==='view') enter(col,{delay:ci*70});
+  });
+  flipPlay(board,prev,!!anim);
+}
+let popEl=null;
+function closePop(){ if(popEl){ const el=popEl; popEl=null; if(RM){el.remove();return;} el.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.96) translateY(-4px)'}],{duration:160,easing:EASE}).onfinish=()=>el.remove(); } }
+document.addEventListener('click',e=>{ if(popEl && !popEl.contains(e.target)) closePop(); });
+addEventListener('scroll',e=>{ if(popEl && !popEl.contains(e.target)) closePop(); },true);
+function placePop(anchor){
+  document.body.append(popEl);
+  const r=anchor.getBoundingClientRect(); let left=r.left; const w=popEl.offsetWidth, hh=popEl.offsetHeight;
+  if(left+w>innerWidth-12) left=Math.max(12,innerWidth-w-12);
+  let top=r.bottom+6; if(top+hh>innerHeight-12) top=Math.max(12,r.top-hh-6);
+  popEl.style.left=left+'px'; popEl.style.top=top+'px';
+  if(!RM) popEl.animate([{opacity:0,transform:'scale(.94) translateY(-6px)'},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.34,1.4,.64,1)'});
+}
+function heat(v,max,col){ const a=max?v/max:0; return `<span class="heat" style="background:color-mix(in srgb,${col} ${Math.round(a*38)}%,transparent)">${fmtN(v)}</span>`; }
+/* ---------- grid ---------- */
+function renderGrid(anim){
+  const t=document.getElementById('grid'); const days=selDays(); const vis=sortPeople(visible());
+  const kws=[...new Set(days.map(isoWeek))];
+  let h='<thead><tr><th class="nmcol">Mitarbeiter</th>'+kws.map(k=>`<th class="kw" colspan="${days.filter(d=>isoWeek(d)===k).length}">KW ${k}</th>`).join('')+'</tr><tr><th class="nmcol note">'+vis.length+' Personen</th>';
+  h+=days.map((d,i)=>`<th class="d ${isHol(d)?'hol':isWE(d)?'we':CAL[d]==='betriebsruhe'?'br':''} ${i===0||wdIdx(d)===0?'wk':''}" data-open="day:${d}" data-tip="${dayLabel(d)} – antippen für Tagesdetail">${WD[wdIdx(d)]}<br>${dObj(d).getUTCDate()}.${dObj(d).getUTCMonth()+1}</th>`).join('')+'</tr></thead><tbody>';
+  let lastF=null;
+  for(const p of vis){
+    if(p.firma!==lastF){ lastF=p.firma; const n=vis.filter(x=>x.firma===p.firma).length; h+=`<tr class="grp"><td colspan="${days.length+1}" ${OPEN('firm',p.firma)}><span class="dot" style="background:${FCOL[p.firma]}"></span> ${esc(p.firma)} <span class="note">(${n})</span></td></tr>`; }
+    h+=`<tr data-key="${esc(p.id)}"><td class="nmcol"><a href="#" ${OPEN('person',p.id)}>${esc(fullName(p))}</a> <span class="note">· ${esc(p.bereich)}</span></td>`;
+    h+=days.map((d,i)=>`<td class="c ${cellClass(p,d)} ${i===0||wdIdx(d)===0?'wk':''}" data-p="${esc(p.id)}" data-d="${d}" data-tip="${esc(fullName(p))} · ${WD[wdIdx(d)]} ${fmt(d)}${dayOf(p,d)?' · '+esc(dayOf(p,d).t||ST[dayOf(p,d).s].n):''}">${cellText(p,d)}</td>`).join('')+'</tr>';
+  }
+  h+='</tbody><tfoot><tr><td class="nmcol">Anwesend</td>'+days.map((d,i)=>`<td class="${i===0||wdIdx(d)===0?'wk':''}" data-open="day:${d}">${isWorkday(d)||vis.some(p=>present(p,d))?fmtN(vis.reduce((t,p)=>t+present(p,d),0)):''}</td>`).join('')+'</tr></tfoot>';
+  t.innerHTML=h;
+  t.querySelectorAll('td.c').forEach(td=>td.onclick=e=>{e.stopPropagation();cellEditor(td,td.dataset.p,[td.dataset.d]);});
+  if(anim && !RM){ [...t.tBodies[0].rows].slice(0,40).forEach((r,i)=>r.animate([{opacity:0,transform:'translateX(-10px)'},{opacity:1,transform:'none'}],{duration:380,delay:i*16,easing:EASE,fill:'backwards'})); }
+}
+function statusButtons(onPick){
+  const w=document.createElement('div'); w.className='stbtns';
+  const opts=[...Object.keys(ST).map(k=>[k,ST[k].n,false]),['U','½ Urlaub',true],['AB','½ abwesend',true],['ZA','½ Zeitausgl.',true],['','leer / nicht geplant',false]];
+  for(const [k,n,h] of opts){ const b=document.createElement('button'); b.className=k?'s-'+k:''; if(!k) b.style.background='var(--panel)'; b.textContent=n; b.onclick=e=>{e.stopPropagation();onPick(k,h);}; w.append(b); }
+  return w;
+}
+function applyStatus(p,days,k,h,txt){
+  for(const d of days){
+    if(!k){ delete p.days[d]; continue; }
+    const old=p.days[d]||{};
+    const t = txt ? txt : (k==='X' ? (old.s==='X'&&old.t?old.t:(lastAct(p)||'Einsatz')) : (h?'½ Tag ':'')+ST[k].n);
+    p.days[d]={s:k,t,m:1}; if(h) p.days[d].h=1;
+  }
+}
+function lastAct(p){ const c={}; Object.values(p.days).forEach(x=>{if(x.s==='X'&&x.t)c[x.t]=(c[x.t]||0)+1;}); return Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0]; }
+function cellEditor(anchor,pid,days){
+  closePop(); const p=state.people.find(x=>x.id===pid);
+  popEl=document.createElement('div'); popEl.className='pop';
+  popEl.innerHTML=`<h4>${esc(fullName(p))} · ${WD[wdIdx(days[0])]} ${fmtY(days[0])}</h4><div class="note" style="margin-bottom:8px">${esc(dayOf(p,days[0])?.t||'—')}</div>`;
+  popEl.append(statusButtons((k,h)=>{applyStatus(p,days,k,h);closePop();save('Gespeichert');}));
+  const more=document.createElement('button'); more.className='btn small'; more.style.marginTop='10px'; more.textContent='Alle Details zu '+p.vor+' ›';
+  more.onclick=e=>{ e.stopPropagation(); closePop(); openSheet(personView(p.id,days[0])); }; popEl.append(more);
+  placePop(anchor);
+}
+
+/* ---------- firms ---------- */
+function renderFirms(anim){
+  const vis=visible(); const days=selDays(); const wd=days.filter(isWorkday);
+  const firms=FIRMEN.filter(f=>vis.some(p=>p.firma===f));
+  const fc=document.getElementById('fcards');
+  fc.innerHTML=firms.map(f=>{ const fp=vis.filter(p=>p.firma===f);
+    const avg=wd.length?wd.reduce((s,d)=>s+fp.reduce((t,p)=>t+present(p,d),0),0)/wd.length:0;
+    const rows=BEREICHE.map(b=>[b,fp.filter(p=>p.bereich===b).length]).filter(x=>x[1]);
+    return `<div class="fcard" data-f="${esc(f)}" ${OPEN('firm',f)} style="--fc:${FCOL[f]}"><h3><span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}</h3>
+      <div class="big" data-count="${fp.length}">0</div><div class="note">Mitarbeiter · Ø ${fmtN(avg)} anwesend / Tag</div>
+      <label class="rule" onclick="event.stopPropagation()">Standard <select data-rule="${esc(f)}">${BEREICHE.map(b=>`<option ${(state.rules||{})[f]===b?'selected':''}>${b}</option>`).join('')}</select></label>
+      <div class="rows">${rows.map(([b,n])=>`<div class="r"><span>${esc(b)}</span><div class="bar"><i style="width:0" data-w="${Math.round(n/fp.length*100)}"></i></div><b>${n}</b></div>`).join('')}</div></div>`; }).join('');
+  fc.querySelectorAll('.fcard').forEach((el,i)=>{ countTo(el.querySelector('.big'),Number(el.querySelector('.big').dataset.count)); if(anim) enter(el,{delay:i*70}); });
+  requestAnimationFrame(()=>requestAnimationFrame(()=>fc.querySelectorAll('.bar i').forEach(i=>i.style.width=i.dataset.w+'%')));
+  fc.querySelectorAll('select[data-rule]').forEach(s=>s.onchange=()=>{
+    const f=s.dataset.rule, b=s.value; (state.rules ||= {})[f]=b;
+    const n=state.people.filter(p=>p.firma===f&&p.bereich!==b).length;
+    if(n && confirm(`Standard-Bereich für ${f}: ${b}.\n\nAlle ${n} Mitarbeiter dieser Firma, die woanders stehen, jetzt nach „${b}“ verschieben?`)) state.people.forEach(p=>{ if(p.firma===f) p.bereich=b; });
+    save(`${f} → ${b}`);
+  });
+  let h='<thead><tr><th>Firma</th>'+BEREICHE.map(b=>`<th>${b}</th>`).join('')+'<th>Gesamt</th></tr></thead><tbody>';
+  for(const f of firms){ h+=`<tr data-f="${esc(f)}"><td><span class="dot" style="background:${FCOL[f]}"></span> ${esc(f)}</td>`+BEREICHE.map(b=>{const n=vis.filter(p=>p.firma===f&&p.bereich===b).length;return `<td>${n||'<span class="note">–</span>'}</td>`;}).join('')+`<td><b>${vis.filter(p=>p.firma===f).length}</b></td></tr>`; }
+  h+='</tbody><tfoot><tr><td>Gesamt</td>'+BEREICHE.map(b=>`<td>${vis.filter(p=>p.bereich===b).length}</td>`).join('')+`<td>${vis.length}</td></tr></tfoot>`;
+  const m1=document.getElementById('mxBereich'); m1.innerHTML=h;
+  const kws=[...new Set(days.map(isoWeek))];
+  h='<thead><tr><th>Firma</th>'+kws.map(k=>`<th>KW ${k}</th>`).join('')+'</tr></thead><tbody>';
+  for(const f of firms){ const fp=vis.filter(p=>p.firma===f); h+=`<tr data-f="${esc(f)}"><td>${esc(f)} <span class="note">(${fp.length})</span></td>`+kws.map(k=>{const w=daysOfKW(k).filter(isWorkday);const a=w.length?w.reduce((s,d)=>s+fp.reduce((t,p)=>t+present(p,d),0),0)/w.length:0;return `<td>${heat(a,fp.length,FCOL[f])}</td>`;}).join('')+'</tr>'; }
+  const m2=document.getElementById('mxKW'); m2.innerHTML=h+'</tbody>';
+  h='<thead><tr><th>Firma</th>'+['U','AB','ZA','K'].map(k=>`<th>${ST[k].n.split(' (')[0]}</th>`).join('')+'</tr></thead><tbody>';
+  for(const f of firms){ const fp=vis.filter(p=>p.firma===f); h+=`<tr data-f="${esc(f)}"><td>${esc(f)}</td>`+['U','AB','ZA','K'].map(k=>`<td>${fmtN(fp.reduce((s,p)=>s+absDays(p,days,[k]),0))}</td>`).join('')+'</tr>'; }
+  const m3=document.getElementById('mxAbs'); m3.innerHTML=h+'</tbody>';
+  [m1,m2,m3].forEach(m=>m.querySelectorAll('tbody tr').forEach(tr=>{ tr.dataset.open='firm:'+encodeURIComponent(tr.dataset.f); }));
+}
+
+/* ---------- modal ---------- */
+let modalBg=null, selDaysSet=new Set();
+function openModalShell(html,width){
+  closeModal(true);
+  modalBg=document.createElement('div'); modalBg.className='modal-bg';
+  modalBg.onclick=e=>{ if(e.target===modalBg) closeModal(); };
+  modalBg.innerHTML=`<div class="modal" ${width?`style="width:${width}"`:''}>${html}</div>`;
+  document.body.append(modalBg); lockScroll(true);
+  if(!RM){ modalBg.animate([{opacity:0},{opacity:1}],{duration:250,easing:'ease-out'});
+    modalBg.firstElementChild.animate([{opacity:0,transform:'translateY(28px) scale(.96)'},{opacity:1,transform:'none'}],{duration:520,easing:'cubic-bezier(.22,1,.36,1)'}); }
+  return modalBg;
+}
+function closeModal(instant){
+  if(!modalBg) return; const bg=modalBg; modalBg=null; lockScroll(false);
+  if(instant||RM){ bg.remove(); return; }
+  bg.firstElementChild.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(16px) scale(.97)'}],{duration:220,easing:EASE,fill:'forwards'});
+  bg.animate([{opacity:1},{opacity:0}],{duration:240,fill:'forwards'}).onfinish=()=>bg.remove();
+}
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(popEl) closePop(); else if(modalBg) closeModal(); else if(sheet.bg) sheetBack(); } });
+function openPerson(id){ const v=personView(id); if(v) openSheet(v); }
+function renderPersonBody(p,b,focus){
+  const info=p.info||{};
+  const rg=ranges(p,DAYS,['U','AB','ZA','K']);
+  const u=absDays(p,DAYS,['U']), ab=absDays(p,DAYS,['AB']), za=absDays(p,DAYS,['ZA']), k=absDays(p,DAYS,['K']);
+  const att=DAYS.filter(isWorkday).reduce((s,d)=>s+present(p,d),0);
+  const tl=[{k:'Anwesend',v:fmtN(att),h:'Arbeitstage',cls:'t-X'},{k:'Urlaub',v:fmtN(u),h:'Arbeitstage',cls:'t-U'},{k:'Abwesend (AB)',v:fmtN(ab),h:'Arbeitstage',cls:'t-AB'},{k:'Zeitausgleich',v:fmtN(za),h:'Arbeitstage',cls:'t-ZA'}];
+  if(k) tl.push({k:'Krank',v:fmtN(k),h:'Arbeitstage',cls:'t-K'});
+  if(info.urlaub!=null) tl.push({k:'Resturlaub lt. PDF',v:fmtN(info.urlaub),h:'Tage'});
+  if(info.zk!=null) tl.push({k:'Stand Zeitkonto',v:fmtN(info.zk),h:'Stunden'});
+  let h=tiles(tl);
+  h+=section('Zuordnung',`<div class="selrow"><label>Bereich <select id="mBer">${BEREICHE.map(x=>`<option ${x===p.bereich?'selected':''}>${x}</option>`).join('')}</select></label>
+    <label>Firma <select id="mFirma">${FIRMEN.map(x=>`<option ${x===p.firma?'selected':''}>${x}</option>`).join('')}</select></label></div>`);
+  h+=section('Abwesenheiten im Plan',rg.length?`<div class="rlist">${rg.map(r=>`<div class="rg s-${r.lbl.includes('Urlaub')?'U':r.lbl.includes('Krank')?'K':r.lbl.includes('Zeitaus')?'ZA':'AB'}"><b>${WD[wdIdx(r.from)]} ${fmt(r.from)}${r.to!==r.from?` – ${WD[wdIdx(r.to)]} ${fmt(r.to)}`:''}</b><span>${esc(r.lbl)}</span><em>${fmtN(r.n)} T</em></div>`).join('')}</div>`:'<div class="empty">Keine Abwesenheiten eingetragen</div>');
+  h+=`<section class="sec2"><div class="sec2-h"><h3>Kalender</h3><span class="note">Tage antippen zum Auswählen, dann unten Status wählen</span></div><div class="cal"><div></div>${WD.map(w=>`<div class="h">${w}</div>`).join('')}`;
+  for(const kw of KWS){
+    h+=`<div class="kwl">KW ${kw}</div>`;
+    for(const d of daysOfKW(kw)){
+      const x=dayOf(p,d);
+      h+=`<div class="day ${cellClass(p,d)} ${selDaysSet.has(d)?'sel':''} ${d===focus?'focus':''}" data-d="${d}" data-tip="${dayLabel(d)}${x?': '+esc(x.t||ST[x.s].n):''}"><div class="dt">${fmt(d)}${isHol(d)?' · Feiertag':''}</div><div class="tx">${esc(x?(x.t||ST[x.s].n):(isWE(d)||isHol(d)?'':'–'))}${x&&x.m?' ✎':''}</div></div>`;
+    }
+  }
+  h+=`</div></section>
+  <div class="edit-row"><b>Bearbeiten</b><span class="note">Tage anklicken (Mehrfachauswahl) oder Zeitraum:</span>
+    von <input type="date" id="rFrom" min="${DAYS[0]}" max="${DAYS.at(-1)}"> bis <input type="date" id="rTo" min="${DAYS[0]}" max="${DAYS.at(-1)}">
+    <label class="note"><input type="checkbox" id="rWE"> inkl. Wochenende/Feiertag</label>
+    <span class="note" id="selInfo"><b>${selDaysSet.size}</b> Tag(e) gewählt</span>
+    <div id="stb" style="width:100%"></div>
+    <input type="text" id="rTxt" style="flex:1;min-width:260px" placeholder="Bemerkung / Tätigkeit (optional), z. B. Urlaub genehmigt …">
+  </div>`;
+  b.innerHTML=h;
+  if(focus){ const fe=b.querySelector(`.day[data-d="${focus}"]`); if(fe) setTimeout(()=>fe.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'}),350); }
+  const upd=()=>{ b.querySelector('#selInfo').innerHTML=`<b>${selDaysSet.size}</b> Tag(e) gewählt`; b.querySelector('.edit-row').classList.toggle('live',selDaysSet.size>0||!!b.querySelector('#rFrom').value); };
+  upd(); b.querySelector('#rFrom').addEventListener('change',upd);
+  b.querySelector('#mBer').onchange=e=>{p.bereich=e.target.value;save('Bereich geändert');};
+  b.querySelector('#mFirma').onchange=e=>{p.firma=e.target.value;save('Firma geändert');};
+  b.querySelectorAll('.day').forEach(el=>el.onclick=()=>{toggle(selDaysSet,el.dataset.d);el.classList.toggle('sel');upd();});
+  const rng=()=>{ const f=b.querySelector('#rFrom').value,t=b.querySelector('#rTo').value; if(!f||!t) return; const we=b.querySelector('#rWE').checked; selDaysSet=new Set(DAYS.filter(d=>d>=f&&d<=t&&(we||isWorkday(d)))); b.querySelectorAll('.day').forEach(el=>el.classList.toggle('sel',selDaysSet.has(el.dataset.d))); upd(); };
+  ['#rFrom','#rTo','#rWE'].forEach(s=>b.querySelector(s).onchange=rng);
+  b.querySelector('#stb').append(statusButtons((k,h)=>{ if(!selDaysSet.size){toast('Bitte zuerst Tage auswählen');return;} const changed=[...selDaysSet]; applyStatus(p,changed,k,h,b.querySelector('#rTxt').value.trim()); selDaysSet=new Set(); save('Gespeichert');
+    if(!RM) changed.forEach(d=>{const el=sheet.panel?.querySelector(`.day[data-d="${d}"]`); el&&el.animate([{transform:'scale(.9)',filter:'brightness(1.15)'},{transform:'none',filter:'none'}],{duration:450,easing:'cubic-bezier(.34,1.56,.64,1)'});}); }));
+}
+function toggle(set,v){ set.has(v)?set.delete(v):set.add(v); }
+
+/* ---------- add person ---------- */
+document.getElementById('btnAdd').onclick=()=>{
+  if(!state){ toast('Bitte zuerst eine PDF laden'); return; }
+  const bg=openModalShell(`<header><div class="avatar">+</div><h2>Mitarbeiter hinzufügen</h2><span style="flex:1"></span><button class="gbtn" id="ac">✕</button></header>
+  <div class="body"><div class="selrow" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <label>Nachname<br><input type="text" id="aN" style="width:100%"></label><label>Vorname<br><input type="text" id="aV" style="width:100%"></label>
+    <label>Personalnummer<br><input type="text" id="aP" style="width:100%"></label>
+    <label>Firma<br><select id="aF" style="width:100%">${FIRMEN.map(f=>`<option ${F.firma.size===1&&F.firma.has(f)?'selected':''}>${f}</option>`).join('')}</select></label>
+    <label>Bereich<br><select id="aB" style="width:100%">${BEREICHE.map(b=>`<option ${b==='Aufbau'?'selected':''}>${b}</option>`).join('')}</select></label>
+    <label class="note" style="align-self:end"><input type="checkbox" id="aX" checked> an allen Arbeitstagen als anwesend eintragen</label></div>
+    <button class="btn primary" id="aGo">Hinzufügen</button></div>`,'min(620px,100%)');
+  bg.querySelector('#ac').onclick=()=>closeModal();
+  bg.querySelector('#aN').focus();
+  bg.querySelector('#aGo').onclick=()=>{
+    const nach=bg.querySelector('#aN').value.trim(); if(!nach){bg.querySelector('#aN').focus();return;}
+    const id='neu-'+Date.now();
+    const p={id,pnr:bg.querySelector('#aP').value.trim()||'–',nach,vor:bg.querySelector('#aV').value.trim(),firma:bg.querySelector('#aF').value,bereich:bg.querySelector('#aB').value,info:{},days:{}};
+    if(bg.querySelector('#aX').checked) applyStatus(p,DAYS.filter(isWorkday),'X',false,'Einsatz');
+    state.people.push(p); closeModal(true); save('Hinzugefügt'); openPerson(id);
+  };
+};
+
+/* ---------- print ---------- */
+document.getElementById('btnPrint').onclick=()=>{
+  if(!state){ toast('Bitte zuerst eine PDF laden'); return; }
+  const vis=sortPeople(visible());
+  const bg=openModalShell(`<header><div class="avatar">🖨</div><div><h2>Urlaubsliste drucken</h2><div class="note">${vis.length} gefilterte Mitarbeiter · ${F.kw.size?'KW '+[...F.kw].join(', '):'alle Wochen'}</div></div><span style="flex:1"></span><button class="gbtn" id="pc">✕</button></header><div class="body">
+    <p><b>Format</b><br><label><input type="radio" name="pm" value="single" checked> Ein Blatt pro Mitarbeiter (zum Austeilen, mit Unterschrift)</label><br>
+    <label><input type="radio" name="pm" value="list"> Sammelliste (alle auf einer Liste, Spalte zum Abzeichnen)</label></p>
+    <p><b>Aufnehmen</b><br><label><input type="checkbox" class="pt" value="U" checked> Urlaub</label>&nbsp; <label><input type="checkbox" class="pt" value="AB" checked> Abwesend (AB allgemein)</label>&nbsp; <label><input type="checkbox" class="pt" value="ZA" checked> Zeitausgleich</label>&nbsp; <label><input type="checkbox" class="pt" value="K"> Krank</label></p>
+    <p><label><input type="checkbox" id="pOnly" checked> Nur Mitarbeiter mit mindestens einem Eintrag</label></p>
+    <button class="btn primary" id="pgo">Drucken</button></div>`,'min(580px,100%)');
+  bg.querySelector('#pc').onclick=()=>closeModal();
+  bg.querySelector('#pgo').onclick=()=>{
+    const mode=bg.querySelector('input[name=pm]:checked').value;
+    const types=[...bg.querySelectorAll('.pt:checked')].map(x=>x.value);
+    let ppl=vis; const days=selDays();
+    if(bg.querySelector('#pOnly').checked) ppl=ppl.filter(p=>absDays(p,days,types)>0);
+    if(!ppl.length){ toast('Keine Mitarbeiter mit passenden Einträgen'); return; }
+    closeModal(true); doPrint({mode,people:ppl,types,days});
+  };
+};
+function ranges(p,days,types){
+  const out=[]; let cur=null;
+  for(const d of days){
+    const x=dayOf(p,d); const hit=x&&types.includes(x.s);
+    if(hit && isWorkday(d)){
+      const lbl=(x.h?'½ ':'')+ST[x.s].n;
+      if(cur && cur.lbl===lbl && cur.open){ cur.to=d; cur.n+= x.h?0.5:1; }
+      else { cur={from:d,to:d,lbl,n:x.h?0.5:1,open:true}; out.push(cur); }
+    } else if(isWorkday(d) && cur) cur.open=false;
+  }
+  return out;
+}
+function doPrint({mode,people,types,days}){
+  const pa=document.getElementById('printArea');
+  const span=`${fmtY(days[0])} – ${fmtY(days.at(-1))} (KW ${[...new Set(days.map(isoWeek))].join(', ')})`;
+  const today=new Date().toLocaleDateString('de-DE');
+  let h='';
+  if(mode==='list'){
+    h=`<h1>Urlaubs- / Abwesenheitsliste</h1><div class="meta">Zeitraum: ${span} · Stand: ${today} · ${people.length} Mitarbeiter</div>
+    <table><thead><tr><th style="width:27%">Mitarbeiter</th><th style="width:15%">Firma</th><th>Eingetragen (Arbeitstage)</th><th style="width:16%">Geprüft / Unterschrift</th></tr></thead><tbody>`;
+    for(const p of people){ const r=ranges(p,days,types);
+      h+=`<tr><td><b>${esc(fullName(p))}</b><br><span style="font-size:8.5pt">Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</span></td><td>${esc(p.firma)}</td><td>${r.length?r.map(x=>`${fmt(x.from)}${x.to!==x.from?' – '+fmt(x.to):''} ${esc(x.lbl)} (${fmtN(x.n)} T)`).join('<br>'):'– keine –'}</td><td></td></tr>`; }
+    h+='</tbody></table><p class="chk">Bitte Einträge prüfen und Abweichungen sofort beim Vorgesetzten melden.</p>';
+  } else {
+    for(const p of people){ const r=ranges(p,days,types); const tot=r.reduce((s,x)=>s+x.n,0);
+      h+=`<div class="pslip"><h1>${esc(fullName(p))}</h1><div class="meta">Pers.-Nr. ${esc(p.pnr)} · ${esc(p.firma)} · Bereich ${esc(p.bereich)}<br>Zeitraum: ${span} · Stand: ${today}</div>
+      <table><thead><tr><th>Von</th><th>Bis</th><th>Art</th><th>Arbeitstage</th></tr></thead><tbody>
+      ${r.length?r.map(x=>`<tr><td>${WD[wdIdx(x.from)]} ${fmtY(x.from)}</td><td>${WD[wdIdx(x.to)]} ${fmtY(x.to)}</td><td>${esc(x.lbl)}</td><td>${fmtN(x.n)}</td></tr>`).join(''):'<tr><td colspan="4">Keine Einträge im Zeitraum</td></tr>'}
+      <tr><td colspan="3"><b>Summe</b></td><td><b>${fmtN(tot)}</b></td></tr></tbody></table>
+      <div class="pcal"><div class="h"></div>${WD.map(w=>`<div class="h">${w}</div>`).join('')}
+      ${[...new Set(days.map(isoWeek))].map(k=>`<div class="h">KW ${k}</div>`+daysOfKW(k).map(d=>{const x=dayOf(p,d);const show=x&&types.includes(x.s);return `<div class="${show?'s-'+x.s+(x.h?' half':''):isHol(d)?'hol':isWE(d)?'we':''}">${fmt(d)}<br>${show?esc((x.h?'½ ':'')+ST[x.s].sh):isHol(d)?'Feiertag':''}</div>`;}).join('')).join('')}</div>
+      <p class="chk">☐ Die Angaben sind korrekt &nbsp;&nbsp;&nbsp; ☐ Abweichung (bitte notieren): ______________________________________</p>
+      <div class="sig"><div>Datum, Unterschrift Mitarbeiter</div><div>Datum, Unterschrift Vorgesetzter</div></div></div>`; }
+  }
+  pa.innerHTML=h; window.print();
+}
+
+/* ---------- export / import / reset ---------- */
+document.getElementById('btnExport').onclick=()=>{
+  if(!state) return;
+  const blob=new Blob([JSON.stringify({version:2,exported:new Date().toISOString(),data:state.data,people:state.people,orig:state.orig,rules:state.rules,edits:state.edits,changed:state.changed})],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='einsatzplan_'+new Date().toISOString().slice(0,10)+'.json'; a.click();
+  toast('Export erstellt');
+};
+document.getElementById('btnImport').onclick=()=>document.getElementById('fileImport').click();
+document.getElementById('fileImport').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importJson(f); };
+async function importJson(f){
+  try{ const d=JSON.parse(await f.text()); if(!Array.isArray(d.people)||!d.data) throw 0;
+    state={data:d.data, people:d.people, orig:d.orig||structuredClone(d.people), rules:d.rules||{}, edits:d.edits||0, changed:d.changed||null};
+    persist(); hideWelcome(); applyData(); renderAll({anim:'view'}); toast('Import erfolgreich'); }
+  catch(err){ alert('Datei konnte nicht gelesen werden. Bitte eine Export-Datei dieser Seite verwenden.'); }
+}
+document.getElementById('btnReset').onclick=()=>{ if(state && confirm('Alle manuellen Änderungen verwerfen und den Stand der zuletzt geladenen PDF wiederherstellen? (Bereichs-Zuteilungen bleiben erhalten)')){ const ber={}; state.people.forEach(p=>ber[p.id]=p.bereich); state.people=structuredClone(state.orig).map(p=>({...p,bereich:ber[p.id]||p.bereich})); state.edits=0; state.changed=null; persist(); renderAll({anim:true}); toast('Zurückgesetzt'); } };
+document.getElementById('btnWipe').onclick=()=>{ if(confirm('Alle Daten (Mitarbeiter, Zuteilungen, Änderungen) aus diesem Browser löschen?')){ localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_KEY+'_ui'); F.kw.clear(); state=null; closeModal(true); closeSheet(); showWelcome(); toast('Daten gelöscht'); } };
+
+/* ---------- PDF laden ---------- */
+const pdfInput=document.getElementById('filePdf');
+['btnPdf','btnPdf2'].forEach(id=>document.getElementById(id).onclick=()=>pdfInput.click());
+document.getElementById('btnPdf2').onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); pdfInput.click(); } };
+pdfInput.onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f) loadPdfFile(f); };
+let dragDepth=0;
+addEventListener('dragenter',e=>{ if([...(e.dataTransfer?.types||[])].includes('Files')){ dragDepth++; document.body.classList.add('filedrag'); } });
+addEventListener('dragleave',e=>{ if([...(e.dataTransfer?.types||[])].includes('Files') && --dragDepth<=0){ dragDepth=0; document.body.classList.remove('filedrag'); } });
+addEventListener('dragover',e=>{ if([...(e.dataTransfer?.types||[])].includes('Files')) e.preventDefault(); });
+addEventListener('drop',e=>{ const f=e.dataTransfer?.files?.[0]; if(!f) return; e.preventDefault(); dragDepth=0; document.body.classList.remove('filedrag');
+  if(/\.json$/i.test(f.name)) importJson(f); else loadPdfFile(f); });
+async function loadPdfFile(file){
+  if(!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)){ toast('Bitte eine PDF-Datei wählen'); return; }
+  const ov=document.getElementById('loading'); const msg=document.getElementById('loadingMsg');
+  ov.classList.remove('hidden'); msg.textContent='PDF wird gelesen …';
+  try{
+    const data=await parsePlanPdf(await file.arrayBuffer(), m=>msg.textContent=m);
+    data.source=file.name;
+    const people=data.people; delete data.people;
+    let keepEdits=false;
+    if(state){
+      const old=new Map(state.people.map(p=>[p.id,p]));
+      const hasEdits=state.people.some(p=>Object.entries(p.days).some(([d,x])=>x.m && data.days.includes(d)));
+      keepEdits = hasEdits && confirm('Du hast manuelle Änderungen im Plan. Sollen sie in den neuen Plan übernommen werden?\n\nOK = übernehmen · Abbrechen = alles aus der neuen PDF nehmen');
+      for(const p of people){ const o=old.get(p.id); if(!o) continue; p.bereich=o.bereich;
+        if(keepEdits) for(const [d,x] of Object.entries(o.days)) if(x.m && data.days.includes(d)) p.days[d]=x; }
+      for(const o of state.people) if(String(o.id).startsWith('neu-') && !people.some(p=>p.id===o.id)) people.push(o);
+    }
+    const rules = state?.rules || {};
+    assignBereiche(people, rules);
+    const orig=structuredClone(people);
+    state={data, people, orig, rules, edits:0, changed:null};
+    persist(); hideWelcome(); applyData(); renderAll({anim:'view'});
+    toast(`${people.length} Mitarbeiter aus „${file.name}“ geladen`);
+  }catch(err){ console.error(err); alert('Die PDF konnte nicht gelesen werden.\n\n'+(err.message||err)); }
+  finally{ ov.classList.add('hidden'); }
+}
+// Firma intern? → wenn die meisten Mitarbeiter Urlaubs-/Zeitkonten im PDF haben
+function internalFirms(people){
+  const by={}; people.forEach(p=>{ const i=p.info||{}; const has=[i.urlaub,i.urlaubBest,i.zk].some(v=>v!=null&&v!==0); (by[p.firma] ||= [0,0]); by[p.firma][0]++; if(has) by[p.firma][1]++; });
+  return new Set(Object.entries(by).filter(([,v])=>v[1]>=v[0]/2).map(([f])=>f));
+}
+// Bereich: 1. bisherige Zuteilung (bleibt), 2. Standard-Bereich der Firma, 3. Vorschlag aus der häufigsten Tätigkeit
+function assignBereiche(people, rules){
+  const intern=internalFirms(people);
+  const firms=[...new Set(people.map(p=>p.firma))];
+  for(const f of firms){
+    if(rules[f]) continue;
+    if(intern.has(f)){ rules[f]='Eigenes Personal'; continue; }
+    const c={}; people.filter(p=>p.firma===f&&p.act).forEach(p=>c[p.act]=(c[p.act]||0)+1);
+    rules[f]=Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0]||'Aufbau';
+  }
+  for(const p of people){ if(!p.bereich || !BEREICHE.includes(p.bereich)) p.bereich=rules[p.firma]||'Aufbau'; if(!intern.has(p.firma)) p.info={}; }
+}
+function showWelcome(){ document.body.classList.add('nodata'); document.getElementById('welcome').classList.remove('hidden'); }
+function hideWelcome(){ document.body.classList.remove('nodata'); document.getElementById('welcome').classList.add('hidden'); }
+
+
+/* =====================================================================
+   DETAILFENSTER (Sheet) – gleitet rechts herein (Handy: von unten),
+   mit Zurück-Navigation. Alles mit data-open="art:wert" öffnet es.
+   ===================================================================== */
+const sheet={stack:[],bg:null,panel:null};
+function lockScroll(on){
+  const sb=innerWidth-document.documentElement.clientWidth;
+  document.documentElement.style.setProperty('--sbw',(on?sb:0)+'px');
+  document.documentElement.classList.toggle('locked',on || !!modalBg || !!sheet.bg);
+}
+function openSheet(view,push){
+  closePop();
+  if(!push) sheet.stack=[];
+  sheet.stack.push(view);
+  renderSheet(push?'push':'open');
+}
+function sheetBack(){ if(sheet.stack.length>1){ sheet.stack.pop(); renderSheet('back'); } else closeSheet(); }
+function closeSheet(){
+  if(!sheet.bg) return; const bg=sheet.bg, pn=sheet.panel; sheet.bg=null; sheet.panel=null; sheet.stack=[];
+  const done=()=>{ bg.remove(); lockScroll(false); };
+  if(RM){ done(); return; }
+  const mob=innerWidth<760;
+  pn.animate([{transform:'none'},{transform:mob?'translateY(100%)':'translateX(104%)'}],{duration:300,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'});
+  bg.animate([{opacity:1},{opacity:0}],{duration:300,fill:'forwards'}).onfinish=done;
+}
+function renderSheet(mode){
+  const fresh=!sheet.bg;
+  if(fresh){
+    sheet.bg=document.createElement('div'); sheet.bg.className='sheet-bg';
+    sheet.bg.innerHTML='<aside class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><header class="sh-head"></header><div class="sh-body"></div></aside>';
+    sheet.bg.onclick=e=>{ if(e.target===sheet.bg) closeSheet(); };
+    document.body.append(sheet.bg); sheet.panel=sheet.bg.firstElementChild; lockScroll(true);
+    if(!RM){ const mob=innerWidth<760;
+      sheet.bg.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'});
+      sheet.panel.animate([{transform:mob?'translateY(100%)':'translateX(104%)'},{transform:'none'}],{duration:520,easing:'cubic-bezier(.22,1,.36,1)'}); }
+  }
+  const v=sheet.stack.at(-1); const head=sheet.panel.querySelector('.sh-head'), body=sheet.panel.querySelector('.sh-body');
+  sheet.panel.style.setProperty('--vc',v.color||'#3b6cff');
+  const crumbs=sheet.stack.slice(0,-1).map(x=>x.short||x.title);
+  head.innerHTML=`<div class="sh-top">${sheet.stack.length>1?`<button class="ib" data-act="back" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>`:''}
+      <span class="crumbs">${crumbs.length?esc(crumbs.join(' › '))+' ›':''}</span><span style="flex:1"></span>
+      ${(v.actions||[]).map((a,i)=>`<button class="hb" data-act="${i}">${a.label}</button>`).join('')}
+      <button class="ib" data-act="close" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sh-title">${v.avatar?`<div class="sh-av">${esc(v.avatar)}</div>`:`<div class="sh-av ic">${v.icon||'◆'}</div>`}<div><h2>${esc(v.title)}</h2>${v.sub?`<div class="sh-sub">${v.sub}</div>`:''}</div></div>`;
+  head.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{ const a=b.dataset.act; if(a==='back') sheetBack(); else if(a==='close') closeSheet(); else v.actions[+a].onClick(); });
+  const st=body.scrollTop; body.innerHTML=''; v.render(body);
+  if(mode==='refresh') body.scrollTop=st; else body.scrollTop=0;
+  if(!RM && (mode==='push'||mode==='back')) body.animate([{opacity:0,transform:`translateX(${mode==='push'?28:-28}px)`},{opacity:1,transform:'none'}],{duration:380,easing:EASE});
+  if(!RM && mode!=='refresh') [...body.children].forEach((c,i)=>c.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:420,delay:60+i*45,easing:EASE,fill:'backwards'}));
+}
+function refreshSheet(){ if(sheet.bg && sheet.stack.length) renderSheet('refresh'); }
+
+/* ---------- Delegation: data-open ---------- */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-open]'); if(!el || e.target.closest('select,input,label.rule')) return;
+  e.preventDefault(); e.stopPropagation();
+  const [kind,...rest]=el.dataset.open.split(':'); const arg=decodeURIComponent(rest.join(':'));
+  const inSheet=!!el.closest('.sheet');
+  const v=makeView(kind,arg); if(v) openSheet(v,inSheet);
+},true);
+document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ') && e.target.matches?.('[data-open]:not(button):not(a)')){ e.preventDefault(); e.target.click(); } });
+const OPEN=(kind,arg)=>`data-open="${kind}:${encodeURIComponent(arg)}" tabindex="0"`;
+function makeView(kind,arg){
+  if(kind==='person'){ const [id,d]=arg.split('|'); return personView(id,d); }
+  if(kind==='day'){ const [d,b,f]=arg.split('|'); return dayView(d,{bereich:b||null,firma:f||null}); }
+  if(kind==='firm') return firmView(arg);
+  if(kind==='bereich') return bereichView(arg);
+  if(kind==='status') return statusView(arg);
+  if(kind==='kpi') return kpiView(arg);
+  if(kind==='week') return weekView(+arg);
+}
+
+/* ---------- Bausteine ---------- */
+const avatarHTML=p=>`<span class="av" style="--fc:${FCOL[p.firma]}">${esc(initials(p))}</span>`;
+function tiles(list){ return `<div class="tiles">${list.map(t=>`<div class="tile ${t.cls||''}" ${t.open?OPEN(...t.open):''}><div class="k">${t.k}</div><div class="v">${t.v}</div>${t.h?`<div class="h">${t.h}</div>`:''}</div>`).join('')}</div>`; }
+function section(title,html,extra=''){ return `<section class="sec2"><div class="sec2-h"><h3>${title}</h3>${extra}</div>${html}</section>`; }
+function personRow(p,days,right=''){
+  const u=absDays(p,days,['U','AB','ZA']), k=absDays(p,days,['K']);
+  return `<div class="prow" ${OPEN('person',p.id)}>${avatarHTML(p)}<div class="pr-main"><div class="pr-n">${esc(fullName(p))}</div><div class="pr-s">${esc(p.firma)} · ${esc(p.bereich)}</div></div>
+    <div class="pr-r">${right}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>`;
+}
+function peopleList(ppl,days,rightFn){ return ppl.length?`<div class="plist">${ppl.map(p=>personRow(p,days,rightFn?rightFn(p):'')).join('')}</div>`:'<div class="empty">Keine Personen</div>'; }
+function hbar(label,val,max,color,open,suffix=''){ return `<div class="hbar" ${open?OPEN(...open):''}><span class="hl">${label}</span><span class="ht"><i style="width:${max?Math.round(val/max*100):0}%;background:${color}"></i></span><b>${fmtN(val)}${suffix}</b></div>`; }
+const dayLabel=d=>`${['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][wdIdx(d)]}, ${fmtY(d)}`;
+const dayTag=d=>isHol(d)?'<span class="tag hol">Feiertag</span>':isWE(d)?'<span class="tag">Wochenende</span>':CAL[d]==='betriebsruhe'?'<span class="tag br">Brückentag</span>':'';
+const avgPresent=(ppl,days)=>{ const wd=days.filter(isWorkday); return wd.length?wd.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0)/wd.length:0; };
+
+/* ---------- Person ---------- */
+function personView(id,focus){
+  const p=state.people.find(x=>x.id===id); if(!p) return null;
+  if(focus) selDaysSet=new Set([focus]); else selDaysSet=new Set();
+  return {key:'p'+id,title:fullName(p),short:p.nach,avatar:initials(p),color:FCOL[p.firma],
+    sub:`<span ${OPEN('firm',p.firma)} class="lnk">${esc(p.firma)}</span> · Pers.-Nr. ${esc(p.pnr)} · <span ${OPEN('bereich',p.bereich)} class="lnk">${esc(p.bereich)}</span>`,
+    actions:[{label:'🖨 Blatt',onClick:()=>doPrint({mode:'single',people:[p],types:['U','AB','ZA'],days:selDays()})},
+             {label:'Entfernen',onClick:()=>{ if(confirm(`${fullName(p)} wirklich aus der Planung entfernen?`)){ state.people=state.people.filter(x=>x!==p); closeSheet(); save('Entfernt'); } }}],
+    render:body=>renderPersonBody(p,body,focus)};
+}
+/* ---------- Tag ---------- */
+function dayView(d,o={}){
+  let ppl=visible(); if(o.bereich) ppl=ppl.filter(p=>p.bereich===o.bereich); if(o.firma) ppl=ppl.filter(p=>p.firma===o.firma);
+  const i=DAYS.indexOf(d);
+  const nav=(k)=>{ const nd=DAYS[i+k]; if(!nd) return; sheet.stack[sheet.stack.length-1]=dayView(nd,o); renderSheet('push'); };
+  return {key:'d'+d,title:dayLabel(d),short:fmt(d),icon:`<b>${dObj(d).getUTCDate()}</b>`,color:'#0ea5e9',
+    sub:`KW ${isoWeek(d)} ${dayTag(d)} ${o.bereich?`· Bereich ${esc(o.bereich)}`:''} ${o.firma?`· ${esc(o.firma)}`:''} · ${ppl.length} Personen im Filter`,
+    actions:[{label:'‹ Vortag',onClick:()=>nav(-1)},{label:'Folgetag ›',onClick:()=>nav(1)}],
+    render:body=>{
+      const by={X:[],U:[],AB:[],ZA:[],K:[],S:[],'-':[]};
+      ppl.forEach(p=>{ const x=dayOf(p,d); (by[x?x.s:'-']).push(p); });
+      const pres=ppl.reduce((t,p)=>t+present(p,d),0);
+      let h=tiles([{k:'Anwesend',v:fmtN(pres),cls:'t-X'},{k:'Urlaub',v:by.U.length,cls:'t-U',open:['status','U']},{k:'Abwesend (AB)',v:by.AB.length,cls:'t-AB',open:['status','AB']},{k:'Zeitausgleich',v:by.ZA.length,cls:'t-ZA',open:['status','ZA']},{k:'Krank',v:by.K.length,cls:'t-K',open:['status','K']},{k:'Nicht geplant',v:by['-'].length}]);
+      const presP=[...by.X,...by.S, ...ppl.filter(p=>dayOf(p,d)?.h)];
+      const bs=BEREICHE.map(b=>[b,presP.filter(p=>p.bereich===b)]).filter(x=>x[1].length);
+      const mx=Math.max(1,...BEREICHE.map(b=>ppl.filter(p=>p.bereich===b).length));
+      h+=section('Anwesend nach Bereich',bs.length?bs.map(([b,l])=>hbar(`<span class="dot" style="background:${BCOL[b]}"></span>${esc(b)}`,l.reduce((t,p)=>t+present(p,d),0),mx,BCOL[b],['bereich',b])).join(''):'<div class="empty">Niemand anwesend</div>');
+      const fs=FIRMEN.map(f=>[f,ppl.filter(p=>p.firma===f)]).filter(x=>x[1].length);
+      h+=section('Anwesend nach Firma',fs.map(([f,l])=>hbar(`<span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}`,l.reduce((t,p)=>t+present(p,d),0),l.length,FCOL[f],['firm',f],` / ${l.length}`)).join(''));
+      for(const [k,title] of [['U','Urlaub'],['AB','Abwesend (AB allgemein)'],['ZA','Zeitausgleich'],['K','Krank / AU'],['S','Schulung']]) if(by[k].length) h+=section(`${title} <span class="cnt2 s-${k}">${by[k].length}</span>`,peopleList(sortPeople(by[k]),[d],p=>dayOf(p,d)?.h?'<span class="badge">½ Tag</span>':''));
+      if(by.X.length) h+=section(`Im Einsatz <span class="cnt2 s-X">${by.X.length}</span>`,peopleList(sortPeople(by.X),[d],p=>`<span class="note">${esc(dayOf(p,d)?.t||'')}</span>`));
+      if(by['-'].length && isWorkday(d)) h+=section(`Nicht geplant <span class="cnt2">${by['-'].length}</span>`,peopleList(sortPeople(by['-']),[d]));
+      body.innerHTML=h;
+    }};
+}
+/* ---------- Firma ---------- */
+function firmView(f){
+  return {key:'f'+f,title:f,short:f,icon:'🏢',color:FCOL[f],sub:'Firma',
+    actions:[{label:'Im Kalender zeigen',onClick:()=>{ F.firma=new Set([f]); closeSheet(); switchView('grid'); }}],
+    render:body=>{
+      const days=selDays(); const all=state.people.filter(p=>p.firma===f); const ppl=sortPeople(visible().filter(p=>p.firma===f));
+      const avg=avgPresent(ppl,days);
+      let h=tiles([{k:'Mitarbeiter',v:all.length,h:ppl.length!==all.length?`${ppl.length} im Filter`:'alle im Filter'},{k:'Ø anwesend / Tag',v:fmtN(avg),cls:'t-X',open:['kpi','avg']},{k:'Urlaub & frei',v:fmtN(ppl.reduce((s,p)=>s+absDays(p,days,['U','AB','ZA']),0)),h:'Arbeitstage',cls:'t-U'},{k:'Krank',v:fmtN(ppl.reduce((s,p)=>s+absDays(p,days,['K']),0)),h:'Arbeitstage',cls:'t-K'}]);
+      h+=section('Standard-Bereich',`<label class="rule big"><span>Neue Mitarbeiter dieser Firma landen automatisch in</span><select id="shRule">${BEREICHE.map(b=>`<option ${(state.rules||{})[f]===b?'selected':''}>${b}</option>`).join('')}</select></label>`);
+      h+=section('Verteilung auf Bereiche',BEREICHE.map(b=>[b,ppl.filter(p=>p.bereich===b).length]).filter(x=>x[1]).map(([b,n])=>hbar(`<span class="dot" style="background:${BCOL[b]}"></span>${esc(b)}`,n,ppl.length,BCOL[b],['bereich',b])).join('')||'<div class="empty">–</div>');
+      const kws=[...new Set(days.map(isoWeek))];
+      h+=section('Ø anwesend pro Kalenderwoche',kws.map(k=>hbar(`KW ${k}`,avgPresent(ppl,daysOfKW(k)),ppl.length,FCOL[f],['week',k],` / ${ppl.length}`)).join(''));
+      h+=section(`Mitarbeiter <span class="cnt2">${ppl.length}</span>`,peopleList(ppl,days));
+      body.innerHTML=h;
+      body.querySelector('#shRule').onchange=e=>{ const b=e.target.value; (state.rules ||= {})[f]=b; const n=state.people.filter(p=>p.firma===f&&p.bereich!==b).length;
+        if(n && confirm(`Alle ${n} Mitarbeiter von ${f}, die woanders stehen, jetzt nach „${b}“ verschieben?`)) state.people.forEach(p=>{ if(p.firma===f) p.bereich=b; });
+        save(`${f} → ${b}`); };
+    }};
+}
+/* ---------- Bereich ---------- */
+function bereichView(b){
+  return {key:'b'+b,title:b,short:b,icon:'▦',color:BCOL[b],sub:'Bereich',
+    actions:[{label:'Nur diesen Bereich',onClick:()=>{ F.bereich=new Set([b]); closeSheet(); renderAll({anim:true}); }}],
+    render:body=>{
+      const days=selDays(), wd=days.filter(isWorkday); const ppl=sortPeople(visible().filter(p=>p.bereich===b));
+      const avg=avgPresent(ppl,days);
+      let h=tiles([{k:'Zugeteilt',v:ppl.length},{k:'Ø anwesend / Tag',v:fmtN(avg),cls:'t-X',h:ppl.length?Math.round(avg/ppl.length*100)+' %':''},{k:'Urlaub & frei',v:fmtN(ppl.reduce((s,p)=>s+absDays(p,days,['U','AB','ZA']),0)),h:'Arbeitstage',cls:'t-U'},{k:'Firmen',v:new Set(ppl.map(p=>p.firma)).size}]);
+      const firms=[...new Set(ppl.map(p=>p.firma))];
+      h+=section('Firmen in diesem Bereich',firms.map(f=>hbar(`<span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}`,ppl.filter(p=>p.firma===f).length,ppl.length,FCOL[f],['firm',f])).join('')||'<div class="empty">Niemand zugeteilt</div>');
+      if(ppl.length){
+        const mx=Math.max(1,...wd.map(d=>ppl.reduce((t,p)=>t+present(p,d),0)));
+        h+=section('Anwesend pro Tag',`<div class="daychart">${wd.map(d=>{const v=ppl.reduce((t,p)=>t+present(p,d),0);return `<div class="dc" ${OPEN('day',d+'|'+b)} data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${fmtN(v)} von ${ppl.length} anwesend"><i style="height:${Math.max(3,v/mx*100)}%;background:${BCOL[b]}"></i><span>${dObj(d).getUTCDate()}</span></div>`;}).join('')}</div><div class="note">Balken antippen = Tagesdetail</div>`);
+      }
+      h+=section(`Mitarbeiter <span class="cnt2">${ppl.length}</span>`,peopleList(ppl,days));
+      body.innerHTML=h;
+    }};
+}
+/* ---------- Status ---------- */
+function statusView(code){
+  const codes=code==='FREE'?['U','AB','ZA']:[code];
+  const name=code==='FREE'?'Urlaub & frei':ST[code]?.n||code;
+  return {key:'s'+code,title:name,short:name,icon:'●',color:{U:'#16a34a',AB:'#64748b',ZA:'#2563eb',K:'#dc2626',S:'#7c3aed',X:'#db2777',FREE:'#16a34a'}[code],sub:'Im gewählten Zeitraum und Filter',
+    render:body=>{
+      const days=selDays(); const vis=visible();
+      if(code==='X'){ body.innerHTML=section('Anwesend',peopleList(sortPeople(vis.filter(p=>days.some(d=>present(p,d)>0))),days,p=>`<span class="badge s-X">${fmtN(days.filter(isWorkday).reduce((s,d)=>s+present(p,d),0))} T da</span>`)); return; }
+      const ppl=vis.map(p=>[p,absDays(p,days,codes)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+      const tot=ppl.reduce((s,x)=>s+x[1],0);
+      let h=tiles([{k:'Personen',v:ppl.length},{k:'Arbeitstage gesamt',v:fmtN(tot)},{k:'Ø pro Person',v:ppl.length?fmtN(tot/ppl.length):'0'}]);
+      h+=section('Personen',ppl.length?`<div class="plist">${ppl.map(([p,n])=>`<div class="prow tall" ${OPEN('person',p.id)}>${avatarHTML(p)}<div class="pr-main"><div class="pr-n">${esc(fullName(p))}</div><div class="pr-s">${esc(p.firma)} · ${ranges(p,days,codes).map(r=>`${fmt(r.from)}${r.to!==r.from?'–'+fmt(r.to):''}`).join(', ')}</div></div><div class="pr-r"><span class="badge s-${codes[0]}">${fmtN(n)} T</span></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>`).join('')}</div>`:'<div class="empty">Keine Einträge</div>');
+      body.innerHTML=h;
+    }};
+}
+/* ---------- Woche ---------- */
+function weekView(k){
+  return {key:'w'+k,title:`Kalenderwoche ${k}`,short:`KW ${k}`,icon:`<b>${k}</b>`,color:'#6366f1',sub:`${fmtY(daysOfKW(k)[0])} – ${fmtY(daysOfKW(k).at(-1))}`,
+    render:body=>{
+      const vis=visible(); const ds=daysOfKW(k);
+      let h=section('Tage',`<div class="plist">${ds.map(d=>{const v=vis.reduce((t,p)=>t+present(p,d),0); const fr=vis.filter(p=>{const x=dayOf(p,d);return x&&['U','AB','ZA'].includes(x.s);}).length; const kr=vis.filter(p=>dayOf(p,d)?.s==='K').length;
+        return `<div class="prow" ${OPEN('day',d)}><span class="av day ${isHol(d)?'hol':isWE(d)?'we':''}">${dObj(d).getUTCDate()}</span><div class="pr-main"><div class="pr-n">${dayLabel(d)} ${dayTag(d)}</div><div class="pr-s">${fmtN(v)} anwesend · ${fr} frei${kr?` · ${kr} krank`:''}</div></div><div class="pr-r"><span class="mini"><i style="width:${vis.length?Math.round(v/vis.length*100):0}%"></i></span></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>`;}).join('')}</div>`);
+      body.innerHTML=h;
+    }};
+}
+/* ---------- Kennzahlen ---------- */
+function kpiView(which){
+  const vis=visible(), days=selDays(), wd=days.filter(isWorkday);
+  if(which==='people') return {key:'k1',title:'Mitarbeiter',short:'Mitarbeiter',icon:'👥',color:'#3b6cff',sub:`${vis.length} im Filter · ${state.people.length} gesamt`,
+    render:body=>{ const mf=Math.max(1,...FIRMEN.map(f=>vis.filter(p=>p.firma===f).length)), mb=Math.max(1,...BEREICHE.map(b=>vis.filter(p=>p.bereich===b).length));
+      body.innerHTML=section('Nach Firma',FIRMEN.map(f=>hbar(`<span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}`,vis.filter(p=>p.firma===f).length,mf,FCOL[f],['firm',f])).join(''))
+        +section('Nach Bereich',BEREICHE.map(b=>hbar(`<span class="dot" style="background:${BCOL[b]}"></span>${esc(b)}`,vis.filter(p=>p.bereich===b).length,mb,BCOL[b],['bereich',b])).join(''))
+        +section('Alle Personen',peopleList(sortPeople(vis),days)); }};
+  if(which==='avg') return {key:'k2',title:'Anwesenheit pro Tag',short:'Anwesenheit',icon:'📈',color:'#0ea5e9',sub:`${wd.length} Arbeitstage · ${vis.length} Personen im Filter`,
+    render:body=>{ const per=wd.map(d=>vis.reduce((t,p)=>t+present(p,d),0)); const mx=Math.max(1,...per);
+      const best=wd[per.indexOf(Math.max(...per))], worst=wd[per.indexOf(Math.min(...per))];
+      body.innerHTML=tiles([{k:'Ø pro Tag',v:fmtN(per.reduce((a,b)=>a+b,0)/(per.length||1)),cls:'t-X'},{k:'Höchster Tag',v:fmtN(Math.max(...per)),h:best?dayLabel(best):'',open:best?['day',best]:null},{k:'Niedrigster Tag',v:fmtN(Math.min(...per)),h:worst?dayLabel(worst):'',open:worst?['day',worst]:null}])
+        +section('Alle Arbeitstage',`<div class="daychart tall">${wd.map((d,i)=>`<div class="dc" ${OPEN('day',d)} data-tip="${dayLabel(d)}: ${fmtN(per[i])} anwesend"><i style="height:${Math.max(3,per[i]/mx*100)}%"></i><span>${dObj(d).getUTCDate()}</span></div>`).join('')}</div>`)
+        +section('Pro Woche',[...new Set(wd.map(isoWeek))].map(k=>hbar(`KW ${k}`,avgPresent(vis,daysOfKW(k)),vis.length,'#0ea5e9',['week',k],` / ${vis.length}`)).join('')); }};
+  if(which==='free') return statusView('FREE');
+  if(which==='range') return {key:'k4',title:'Zeitraum',short:'Zeitraum',icon:'📅',color:'#6366f1',sub:`${fmtY(days[0])} – ${fmtY(days.at(-1))}`,
+    render:body=>{ const kws=[...new Set(days.map(isoWeek))];
+      body.innerHTML=tiles([{k:'Arbeitstage',v:wd.length},{k:'Feiertage',v:days.filter(isHol).length,cls:'t-K'},{k:'Brückentage',v:days.filter(d=>CAL[d]==='betriebsruhe').length,cls:'t-U'},{k:'Wochen',v:kws.length}])
+        +section('Kalender',`<div class="mcal">${WD.map(w=>`<b>${w}</b>`).join('')}${kws.map(k=>daysOfKW(k).map(d=>`<div class="mc ${isHol(d)?'hol':isWE(d)?'we':CAL[d]==='betriebsruhe'?'br':''} ${days.includes(d)?'':'off'}" ${OPEN('day',d)} data-tip="${dayLabel(d)}"><span>${dObj(d).getUTCDate()}</span><small>${fmtN(vis.reduce((t,p)=>t+present(p,d),0))}</small></div>`).join('')).join('')}</div><div class="note">Zahl = anwesende Personen · antippen = Tagesdetail</div>`)
+        +section('Wochen',kws.map(k=>hbar(`KW ${k}`,avgPresent(vis,daysOfKW(k)),vis.length,'#6366f1',['week',k],` / ${vis.length}`)).join('')); }};
+}
+
+/* ---------- Tooltip ---------- */
+let tipEl=null;
+document.addEventListener('pointerover',e=>{
+  if(e.pointerType==='touch') return;
+  const t=e.target.closest?.('[data-tip]'); if(!t){ if(tipEl) tipEl.style.opacity=0; return; }
+  if(!tipEl){ tipEl=document.createElement('div'); tipEl.className='tip'; document.body.append(tipEl); }
+  tipEl.textContent=t.dataset.tip; const r=t.getBoundingClientRect();
+  tipEl.style.opacity=1; const w=tipEl.offsetWidth;
+  tipEl.style.left=Math.min(innerWidth-w-8,Math.max(8,r.left+r.width/2-w/2))+'px';
+  tipEl.style.top=(r.top-tipEl.offsetHeight-8<4? r.bottom+8 : r.top-tipEl.offsetHeight-8)+'px';
+});
+addEventListener('scroll',()=>{ if(tipEl) tipEl.style.opacity=0; },true);
+
+
+/* ---------- Einstellungen / Designs ---------- */
+const LOOK_KEY='einsatzplan_v2_look';
+const THEMES=[
+  {id:'',      n:'Nachtblau', d:'Klar & hell, blauer Kopf (Standard)', bg:'#f3f5fa',hero:'linear-gradient(125deg,#070d24,#18307e)',pan:'#fff',line:'#e5e8f0',acc:'#3b6cff',meta:'#0b1430'},
+  {id:'gold',  n:'Gold Noir', d:'Schwarz mit Gold – edel & dunkel',   bg:'#0a0a0a',hero:'radial-gradient(120% 140% at 85% -20%,#3a2c12,#0a0a0a)',pan:'#141413',line:'#3a3222',acc:'#d4af5a',meta:'#0a0a0a'},
+  {id:'graphit',n:'Graphit',  d:'Dunkel & sachlich, ruhig für die Augen',bg:'#0f1115',hero:'linear-gradient(135deg,#0b0d11,#1d2330)',pan:'#171a20',line:'#2a303a',acc:'#6d8bff',meta:'#0f1115'},
+  {id:'aurora',n:'Aurora',    d:'Hell mit Violett-Pink-Verlauf',      bg:'#f6f4fb',hero:'linear-gradient(125deg,#1a0b33,#6d1a63)',pan:'#fff',line:'#e7e1f2',acc:'#7c3aed',meta:'#1a0b33'},
+  {id:'alpin', n:'Alpin',     d:'Hell mit Petrol & Grün',             bg:'#f2f6f5',hero:'linear-gradient(125deg,#04211d,#0f5a55)',pan:'#fff',line:'#dbe7e3',acc:'#0f9d7a',meta:'#04211d'},
+];
+function getLook(){ try{ return JSON.parse(localStorage.getItem(LOOK_KEY)||'{}'); }catch{ return {}; } }
+function applyLook(l,anim){
+  const d=document.documentElement;
+  const go=()=>{ if(l.theme) d.dataset.theme=l.theme; else delete d.dataset.theme;
+    d.classList.toggle('big',!!l.big); d.classList.toggle('nomotion',!!l.nomotion);
+    const t=THEMES.find(t=>t.id===(l.theme||''))||THEMES[0]; document.querySelector('meta[name=theme-color]')?.setAttribute('content',t.meta);
+    requestAnimationFrame(()=>{ try{moveInd();}catch{} }); };
+  if(anim && document.startViewTransition && !RM && !l.nomotion) document.startViewTransition(go); else go();
+}
+function setLook(patch){ const l={...getLook(),...patch}; localStorage.setItem(LOOK_KEY,JSON.stringify(l)); applyLook(l,true); setTimeout(refreshSheet,30); }
+function settingsView(){
+  return {key:'settings',title:'Einstellungen',short:'Einstellungen',icon:'⚙︎',color:'var(--accent)',sub:'Design & Darstellung · wird in diesem Browser gespeichert',
+    render:body=>{
+      const l=getLook();
+      const th=THEMES.map(t=>`<button class="th ${(l.theme||'')===t.id?'on':''}" data-th="${t.id}" style="--pbg:${t.bg};--phero:${t.hero};--ppan:${t.pan};--pline:${t.line};--pacc:${t.acc}">
+        <div class="pv"><div class="ph"><i></i><b></b></div><div class="pb"><span></span><span></span><span></span></div></div>
+        <div class="nm">${t.n}</div><div class="ds">${t.d}</div></button>`).join('');
+      const sw=(k,on,t,n)=>`<div class="optrow"><span>${t}<span class="note">${n}</span></span><button class="sw2 ${on?'on':''}" data-opt="${k}" role="switch" aria-checked="${!!on}" aria-label="${t}"></button></div>`;
+      body.innerHTML=section('Design',`<div class="themes">${th}</div>`)
+        +section('Darstellung',sw('big',l.big,'Größere Schrift','Alles etwas größer – angenehmer am Tablet oder mit Abstand')+sw('nomotion',l.nomotion,'Animationen aus','Ruhiger und schneller auf älteren Geräten'))
+        +section('Daten',`<div class="optrow"><span>Gespeichert nur in diesem Browser<span class="note">Kein Server, keine Cloud. Zum Übertragen „Export“ / „Import“ benutzen.</span></span></div>`);
+      body.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>setLook({theme:b.dataset.th}));
+      body.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>setLook({[b.dataset.opt]:!getLook()[b.dataset.opt]}));
+    }};
+}
+document.getElementById('btnSettings').onclick=()=>openSheet(settingsView());
+applyLook(getLook());
+
+/* ---------- misc ---------- */
+function toast(m){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.append(t);
+  const a=[{opacity:0,transform:'translate(-50%,20px) scale(.95)'},{opacity:1,transform:'translate(-50%,0)'}];
+  t.style.transform='translate(-50%,0)';
+  if(!RM) t.animate(a,{duration:380,easing:'cubic-bezier(.34,1.56,.64,1)'});
+  setTimeout(()=>{ if(RM){t.remove();return;} t.animate([...a].reverse(),{duration:260,easing:EASE,fill:'forwards'}).onfinish=()=>t.remove(); },1900);
+}
+let view='board';
+function moveInd(){ const on=document.querySelector('#seg button.on'), ind=document.querySelector('#seg .ind'); ind.style.left=on.offsetLeft+'px'; ind.style.width=on.offsetWidth+'px'; }
+function switchView(v){
+  const old=view; view=v;
+  document.querySelectorAll('#seg button').forEach(t=>t.classList.toggle('on',t.dataset.v===v)); moveInd();
+  const show=()=>{ ['board','grid','firms'].forEach(x=>document.getElementById('v-'+x).classList.toggle('hidden',x!==v)); renderAll({anim:'view'}); enter(document.getElementById('v-'+v),{y:18,dur:520}); };
+  const cur=document.getElementById('v-'+old);
+  if(RM||old===v){ show(); return; }
+  cur.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-8px)'}],{duration:160,easing:'ease-in',fill:'forwards'}).onfinish=a=>{ show(); cur.getAnimations().forEach(x=>x.cancel()); };
+}
+document.querySelectorAll('#seg button').forEach(t=>t.onclick=()=>switchView(t.dataset.v));
+addEventListener('resize',moveInd);
+let qT; document.getElementById('q').oninput=e=>{ clearTimeout(qT); qT=setTimeout(()=>{F.q=e.target.value.trim();renderAll({anim:true});},120); };
+document.getElementById('btnClear').onclick=()=>{F.q='';F.firma.clear();F.bereich.clear();F.kw.clear();F.status='';document.getElementById('q').value='';renderAll({anim:true});};
+document.getElementById('legend').innerHTML=legendHTML();
+function renderAll(o={}){
+  if(!state) return;
+  closePop(); syncFilters(); renderKPIs();
+  document.getElementById('editInfo').textContent = state.changed ? `${state.edits} manuelle Änderung(en), zuletzt ${new Date(state.changed).toLocaleString('de-DE')}` : 'keine manuellen Änderungen';
+  if(view==='board') renderBoard(o.anim); else if(view==='grid') renderGrid(o.anim); else renderFirms(o.anim);
+  renderTbInfo();
+}
+function renderTbInfo(){
+  const el=document.getElementById('tbInfo'); if(!el) return;
+  const t=[]; const vis=visible();
+  t.push(`<span class="ti">${vis.length} Personen</span>`);
+  if(F.kw.size) t.push(`<span class="ti">KW ${[...F.kw].join(', ')}</span>`);
+  if(F.firma.size) t.push(`<span class="ti">${F.firma.size} Firma${F.firma.size>1?'en':''}</span>`);
+  if(F.bereich.size) t.push(`<span class="ti">${[...F.bereich].map(esc).join(', ')}</span>`);
+  if(F.q) t.push(`<span class="ti">„${esc(F.q)}“</span>`);
+  el.innerHTML=t.join('');
+}
+{ const tb=document.getElementById('tabbar');
+  const io=new IntersectionObserver(([e])=>tb.classList.toggle('stuck',e.intersectionRatio<1),{threshold:[1],rootMargin:'-1px 0px 0px 0px'});
+  io.observe(tb);
+  document.getElementById('tbTop').onclick=()=>document.querySelector('.filters')?.scrollIntoView({behavior:'smooth',block:'start'});
+  document.getElementById('tbPrint').onclick=()=>document.getElementById('btnPrint').click();
+}
+if(state){ applyData(); renderAll({anim:'view'}); } else showWelcome();
+requestAnimationFrame(moveInd);
