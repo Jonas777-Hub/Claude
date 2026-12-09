@@ -521,7 +521,7 @@ function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
         <div class="plegend">Aufgenommen: ${types.map(t=>tl[t]).join(' · ')}${days.some(isClosed)?` · <b>Betrieb geschlossen: ${days.filter(isClosed).map(d=>WD[wdIdx(d)]+' '+fmt(d)).join(' und ')}</b> (alle daheim)`:''}</div>
         <table class="ptab"><thead><tr><th class="c0">#</th><th class="c1">Mitarbeiter</th><th class="c2">Eingetragen (Arbeitstage)</th><th class="c3">Tage</th><th class="c4">Unterschrift Mitarbeiter</th></tr></thead><tbody>`;
       l.forEach((p,i)=>{ const r=ranges(p,days,types); const tot=r.reduce((s,x)=>s+x.n,0);
-        h+=`<tr><td class="c0">${i+1}</td><td class="c1"><b>${esc(fullName(p))}</b><small>Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</small></td><td class="c2">${r.length?r.map(x=>`<div class="rg"><span class="ptg ${x.t}">${x.lbl.startsWith('½')?'½ ':''}${tl[x.t]}</span><span class="rd">${WD[wdIdx(x.from)]} ${fmt(x.from)}${x.to!==x.from?' – '+WD[wdIdx(x.to)]+' '+fmt(x.to):''}</span><em>${fmtN(x.n)} T</em></div>`).join(''):'<span class="none">– keine Einträge –</span>'}</td><td class="c3">${tot?fmtN(tot):'–'}</td><td class="c4"></td></tr>`; });
+        h+=`<tr class="${r.length?'has':'empty'}"><td class="c0">${i+1}</td><td class="c1"><b>${esc(fullName(p))}</b><small>Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</small></td><td class="c2">${r.length?r.map(x=>`<div class="rg"><span class="ptg ${x.t}">${x.lbl.startsWith('½')?'½ ':''}${tl[x.t]}</span><span class="rd">${WD[wdIdx(x.from)]} ${fmt(x.from)}${x.to!==x.from?' – '+WD[wdIdx(x.to)]+' '+fmt(x.to):''}</span><em>${fmtN(x.n)} T</em></div>`).join(''):'<span class="none">– keine Einträge –</span>'}</td><td class="c3">${tot?fmtN(tot):'–'}</td><td class="c4"></td></tr>`; });
       h+=`</tbody></table><p class="pnote">Bitte Einträge prüfen und mit Unterschrift bestätigen. Abweichungen sofort beim Teamleiter melden.</p>${foot(f)}</div>`; }
   } else {
     for(const p of people){ const r=ranges(p,days,types); const tot=r.reduce((s,x)=>s+x.n,0);
@@ -785,7 +785,7 @@ function bereichView(b){
 function statusView(code){
   const codes=code==='FREE'?['U','AB','ZA']:[code];
   const name=code==='FREE'?'Urlaub & frei':ST[code]?.n||code;
-  return {key:'s'+code,title:name,short:name,icon:'●',color:{U:'#16a34a',AB:'#64748b',ZA:'#2563eb',K:'#dc2626',S:'#7c3aed',X:'#db2777',FREE:'#16a34a'}[code],sub:'Im gewählten Zeitraum und Filter',
+  return {key:'s'+code,title:name,short:name,icon:'●',color:{U:'#16a34a',AB:'#d97706',ZA:'#2563eb',K:'#dc2626',S:'#7c3aed',X:'#db2777',FREE:'#16a34a'}[code],sub:'Im gewählten Zeitraum und Filter',
     render:body=>{
       const days=selDays(); const vis=visible();
       if(code==='X'){ body.innerHTML=section('Anwesend',peopleList(sortPeople(vis.filter(p=>days.some(d=>present(p,d)>0))),days,p=>`<span class="badge s-X">${fmtN(days.filter(isWorkday).reduce((s,d)=>s+present(p,d),0))} T da</span>`)); return; }
