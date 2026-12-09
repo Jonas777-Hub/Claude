@@ -458,7 +458,7 @@ async function importJson(f){
   catch(err){ alert('Datei konnte nicht gelesen werden. Bitte eine Export-Datei dieser Seite verwenden.'); }
 }
 document.getElementById('btnReset').onclick=()=>{ if(state && confirm('Alle manuellen Änderungen verwerfen und den Stand der zuletzt geladenen PDF wiederherstellen? (Bereichs-Zuteilungen bleiben erhalten)')){ const ber={},tl={},ts={}; state.people.forEach(p=>{ber[p.id]=p.bereich;tl[p.id]=p.tl;ts[p.id]=p.ts;}); state.people=structuredClone(state.orig).map(p=>({...p,bereich:ber[p.id]||p.bereich,tl:tl[p.id],ts:ts[p.id]})); state.edits=0; state.changed=null; persist(); renderAll({anim:true}); toast('Zurückgesetzt'); } };
-document.getElementById('btnWipe').onclick=()=>{ if(confirm('Alle Daten (Mitarbeiter, Zuteilungen, Änderungen) aus diesem Browser löschen?')){ localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_KEY+'_ui'); localStorage.removeItem(ROSTER_KEY); F.kw.clear(); state=null; closeModal(true); closeSheet(); showWelcome(); toast('Daten gelöscht'); } };
+document.getElementById('btnWipe').onclick=()=>{ if(confirm('Alle Daten (Mitarbeiter, Zuteilungen, Änderungen) aus diesem Browser löschen?')){ localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_KEY+'_ui'); localStorage.removeItem(ROSTER_KEY); localStorage.removeItem(PENDING_KEY); F.kw.clear(); state=null; closeModal(true); closeSheet(); showWelcome(); toast('Daten gelöscht'); } };
 
 /* ---------- PDF laden ---------- */
 const pdfInput=document.getElementById('filePdf');
@@ -490,9 +490,12 @@ async function loadPdfFile(file){
     }
     const rules = state?.rules || {};
     assignBereiche(people, rules);
+    const pend=JSON.parse(localStorage.getItem(PENDING_KEY)||'null');
+    if(pend){ Object.assign(rules,pend.ru||{}); }
     const rr=applyRoster(people);
     const orig=structuredClone(people);
     state={data, people, orig, rules, edits:0, changed:null};
+    if(pend){ DAYS=data.days; const n=applyEdits(people,pend.e); if(n){ state.edits=n; state.changed=Date.now(); } localStorage.removeItem(PENDING_KEY); }
     persist(); hideWelcome(); applyData(); renderAll({anim:'view'});
     toast(`${people.length} Mitarbeiter aus „${file.name}“ geladen`+(rr?` · Abteilungsliste: ${rr.hit.length} zugeordnet${rr.miss.length?`, ${rr.miss.length} nicht gefunden`:''}`:''));
   }catch(err){ console.error(err); alert('Die PDF konnte nicht gelesen werden.\n\n'+(err.message||err)); }
@@ -863,6 +866,58 @@ const ROSTER_HTML=()=>section('Abteilungsliste',`<div class="note" style="margin
   <textarea id="rosT" rows="9" spellcheck="false" placeholder="Pult:\nMuster, Eva; Teamsprecher\nMustermann, Max; Teamleiter\nBeispiel, Anna\n\nVerdrahtung:\nMuster, Tom; Teamsprecher"></textarea>
   <div class="rs-act"><button class="btn primary" id="rosSave">Übernehmen</button><span class="note">Wird auch bei jeder neuen PDF automatisch angewendet.</span></div><div id="rosOut"></div>`);
 
+
+/* ---------- Auf anderes Gerät übertragen (Link / QR-Code, ohne Server) ---------- */
+const PENDING_KEY='einsatzplan_v2_pending';
+const b64u={ enc:u8=>{ let s=''; u8.forEach(b=>s+=String.fromCharCode(b)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); },
+  dec:t=>{ const s=atob(t.replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(s,c=>c.charCodeAt(0)); } };
+async function zip(str){ const u=new TextEncoder().encode(str); if(!window.CompressionStream) return 'j'+b64u.enc(u);
+  const out=await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer(); return 'z'+b64u.enc(new Uint8Array(out)); }
+async function unzip(t){ const k=t[0], u=b64u.dec(t.slice(1)); if(k==='j') return new TextDecoder().decode(u);
+  return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); }
+function transferPayload(){
+  const edits=[];
+  if(state) for(const p of state.people){ const d={}; for(const [k,x] of Object.entries(p.days)) if(x.m) d[k]=[x.s,x.t||'',x.h?1:0]; if(Object.keys(d).length) edits.push([p.pnr,canon(p),d]); }
+  return {v:1,r:getRoster(),l:getLook(),ru:state?.rules||{},e:edits};
+}
+async function transferLink(){ const z=await zip(JSON.stringify(transferPayload())); return location.origin+location.pathname+'#sync='+z; }
+function applyEdits(people,edits){ let n=0;
+  for(const [pnr,name,d] of edits||[]){ const p=people.find(x=>String(x.pnr)===String(pnr))||matchPerson(people,name); if(!p) continue;
+    for(const [k,[s2,t,hh]] of Object.entries(d)){ if(DAYS.length && !DAYS.includes(k)) continue; p.days[k]={s:s2,t,...(hh?{h:1}:{}),m:1}; n++; } }
+  return n; }
+function transferView(){
+  return {key:'xfer',title:'Auf anderes Gerät übertragen',short:'Übertragen',icon:'⇄',color:'var(--accent)',sub:'Per QR-Code oder Link – ohne Cloud, ohne Server',
+    render:async body=>{
+      body.innerHTML='<div class="empty">Code wird erstellt …</div>';
+      const url=await transferLink(); const pl=transferPayload();
+      let svg='';
+      let qr=null; try{ qr=qrcode(0,'L'); qr.addData(url); qr.make(); const n=qr.getModuleCount()+4; const cs=Math.max(2,Math.floor(Math.min(380,innerWidth-80)/n)); svg=qr.createSvgTag(cs,2).replace('<svg ','<svg shape-rendering="crispEdges" '); }catch(e){ svg='<div class="note" style="color:#111;text-align:center">Zu viele Daten für einen QR-Code – bitte den Link verwenden.</div>'; }
+      const nNames=parseRoster(pl.r).length, nEd=pl.e.reduce((a,x)=>a+Object.keys(x[2]).length,0);
+      body.innerHTML=section('QR-Code scannen',`<div class="xfer"><div class="qrbox">${svg}</div><div>
+          <ol><li>Am anderen Gerät die <b>Kamera</b> öffnen und den Code scannen.</li><li>Den Link öffnen und <b>„OK“</b> tippen.</li><li>Falls dort noch kein Plan geladen ist: die PDF laden – alles wird automatisch zugeordnet.</li></ol>
+          <div class="xfer-inc"><span class="cnt2">${nNames} Namen in der Abteilungsliste</span><span class="cnt2">${nEd} manuelle Änderungen</span><span class="cnt2">Design &amp; Einstellungen</span></div>
+          <div class="xfer-act"><button class="btn primary" id="xBig">⛶ QR-Code groß</button><button class="btn" id="xCopy">Link kopieren</button>${navigator.share?'<button class="btn" id="xShare">Teilen …</button>':''}</div>
+          <div class="xfer-warn">🔒 Die Daten stecken nur im Code/Link selbst und werden nirgends gespeichert. Am sichersten: direkt vom Bildschirm scannen. Wenn du den Link per Mail oder Messenger schickst, liegt er dort.</div></div></div>`);
+      body.querySelector('#xBig').onclick=()=>{ if(!qr) return; const n=qr.getModuleCount()+4; const cs=Math.max(3,Math.floor(Math.min(innerWidth,innerHeight)*0.86/n));
+        const ov=document.createElement('div'); ov.className='qrfull'; ov.innerHTML=`<div class="qrfull-in">${qr.createSvgTag(cs,2).replace('<svg ','<svg shape-rendering="crispEdges" ')}</div><p>Mit der Handy-Kamera scannen · zum Schließen tippen</p>`;
+        ov.onclick=()=>ov.remove(); document.body.append(ov); };
+      body.querySelector('#xCopy').onclick=async e=>{ try{ await navigator.clipboard.writeText(url); e.target.textContent='Kopiert ✓'; }catch{ prompt('Link kopieren:',url); } };
+      body.querySelector('#xShare')?.addEventListener('click',()=>navigator.share({title:'Einsatzplan übertragen',url}).catch(()=>{}));
+    }};
+}
+async function receiveTransfer(){
+  const m=location.hash.match(/^#sync=([A-Za-z0-9_-]+)$/); if(!m) return;
+  history.replaceState(null,'',location.pathname+location.search);
+  let pl; try{ pl=JSON.parse(await unzip(m[1])); }catch(e){ toast('Übertragungs-Link ist unvollständig oder beschädigt'); return; }
+  const nNames=parseRoster(pl.r||'').length, nEd=(pl.e||[]).reduce((a,x)=>a+Object.keys(x[2]).length,0);
+  if(!confirm(`Daten von einem anderen Gerät übernehmen?\n\n• Abteilungsliste: ${nNames} Namen\n• Manuelle Änderungen: ${nEd}\n• Design & Einstellungen\n\nDie Abteilungsliste auf diesem Gerät wird ersetzt.`)) return;
+  if(typeof pl.r==='string') setRoster(pl.r);
+  if(pl.l){ localStorage.setItem(LOOK_KEY,JSON.stringify(pl.l)); applyLook(pl.l,true); }
+  if(state){ state.rules={...(state.rules||{}),...(pl.ru||{})}; assignBereiche(state.people,state.rules); applyRoster(state.people); const n=applyEdits(state.people,pl.e); if(n){ state.edits=(state.edits||0)+n; state.changed=Date.now(); }
+    persist(); applyData(); renderAll({anim:true}); toast(`Übernommen: ${nNames} Namen, ${n} Änderungen`); }
+  else { localStorage.setItem(PENDING_KEY,JSON.stringify({ru:pl.ru||{},e:pl.e||[]})); toast('Übernommen – jetzt die PDF laden, dann wird alles zugeordnet'); }
+}
+
 /* ---------- Einstellungen / Designs ---------- */
 const LOOK_KEY='einsatzplan_v2_look';
 const THEMES=[
@@ -896,18 +951,22 @@ function settingsView(){
         <div class="nm">${t.n}</div><div class="ds">${t.d}</div></button>`).join('');
       const sw=(k,on,t,n)=>`<div class="optrow"><span>${t}<span class="note">${n}</span></span><button class="sw2 ${on?'on':''}" data-opt="${k}" role="switch" aria-checked="${!!on}" aria-label="${t}"></button></div>`;
       body.innerHTML=ROSTER_HTML()+section('Design',`<div class="themes">${th}</div>`)
+        +section('Auf anderes Gerät übertragen',`<div class="optrow"><span>Handy ↔ PC<span class="note">Abteilungsliste, Änderungen und Design per QR-Code oder Link mitnehmen – ohne Cloud.</span></span><button class="btn primary" id="xOpen">QR-Code zeigen</button></div>`)
         +section('Darstellung',sw('big',l.big,'Größere Schrift','Alles etwas größer – angenehmer am Tablet oder mit Abstand')+sw('nomotion',l.nomotion,'Animationen aus','Ruhiger und schneller auf älteren Geräten'))
         +section('Daten',`<div class="optrow"><span>Gespeichert nur in diesem Browser<span class="note">Kein Server, keine Cloud. Zum Übertragen „Export“ / „Import“ benutzen.</span></span></div>`)
         +section('Version',`<div class="optrow"><span>Seite aktuell halten<span class="note" id="verInfo">${VER.cur?`Version ${VER.cur.v.slice(0,7)} · ${new Date(VER.cur.t).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}`:'Lokale Version'}</span></span><button class="btn small" id="verChk">Nach Update suchen</button></div>`);
       body.querySelector('#verChk').onclick=async e=>{ const b=e.currentTarget; b.textContent='Prüfe …'; const v=await fetchVersion();
         if(v&&VER.cur&&v.v!==VER.cur.v){ VER.seen=null; showUpdate(v); b.textContent='Update gefunden ↑'; } else { b.textContent='Ist aktuell ✓'; } };
       rosterSection(body);
+      body.querySelector('#xOpen').onclick=()=>openSheet(transferView(),true);
       body.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>setLook({theme:b.dataset.th}));
       body.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>setLook({[b.dataset.opt]:!getLook()[b.dataset.opt]}));
     }};
 }
 document.getElementById('btnSettings').onclick=()=>openSheet(settingsView());
 applyLook(getLook());
+receiveTransfer();
+addEventListener('hashchange',receiveTransfer);
 
 
 /* ---------- Update-Hinweis: „Neue Version verfügbar“ ---------- */
