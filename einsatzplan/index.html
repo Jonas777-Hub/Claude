@@ -833,6 +833,37 @@ i.soll.over{background:#ef4444}i.soll.ok{background:#10b981}i.soll.under{backgro
 #printArea .rbad{color:#991b1b;font-weight:700}#printArea .rok{color:#065f46;font-weight:700}
 #printArea .rvd{font-weight:700;font-size:8.5pt;padding:.4mm 2mm;border-radius:1mm;white-space:nowrap}
 #printArea .rvd.over{background:#fee2e2;color:#991b1b}#printArea .rvd.under{background:#dbeafe;color:#1e40af}#printArea .rvd.ok{background:#d1fae5;color:#065f46}#printArea .rvd.none{color:#888}
+
+/* ===== Übergänge ===== */
+.morph{position:fixed;z-index:75;transform-origin:0 0;background:var(--bg);box-shadow:0 30px 80px rgba(7,13,36,.35),0 0 0 1px color-mix(in srgb,var(--accent) 25%,transparent);pointer-events:none;will-change:transform}
+.sr{opacity:0;transform:translateY(22px) scale(.985);filter:blur(5px);transition:opacity .6s ease var(--srd,0ms),transform .8s cubic-bezier(.22,1,.36,1) var(--srd,0ms),filter .6s ease var(--srd,0ms)}
+.sr.in{opacity:1;transform:none;filter:none}
+.sr:not(.in) i,.sr:not(.in) .dc i{animation-play-state:paused!important}
+#views{view-transition-name:views}
+html.vt-tab::view-transition-old(root),html.vt-tab::view-transition-new(root){animation:none}
+html.vt-tab::view-transition-old(views){animation:vtOut .26s cubic-bezier(.4,0,1,1) both}
+html.vt-tab::view-transition-new(views){animation:vtIn .62s cubic-bezier(.22,1,.36,1) .06s both}
+html.vt-tab[data-dir=back]::view-transition-old(views){animation-name:vtOutB}
+html.vt-tab[data-dir=back]::view-transition-new(views){animation-name:vtInB}
+html.vt-tab::view-transition-group(views){animation:none}
+html.vt-tab::view-transition-image-pair(views){overflow:hidden}
+@keyframes vtOut{to{opacity:0;transform:translateX(-48px) scale(.98);filter:blur(8px)}}
+@keyframes vtIn{from{opacity:0;transform:translateX(56px) scale(.98);filter:blur(8px)}}
+@keyframes vtOutB{to{opacity:0;transform:translateX(48px) scale(.98);filter:blur(8px)}}
+@keyframes vtInB{from{opacity:0;transform:translateX(-56px) scale(.98);filter:blur(8px)}}
+.toast:has(.tok)::before{display:none}
+.toast .tok{width:20px;height:20px;flex:none;fill:none;stroke:#34d399;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.toast .tok circle{stroke-dasharray:63;stroke-dashoffset:63;animation:tokC .5s ease-out .05s forwards}
+.toast .tok path{stroke-dasharray:16;stroke-dashoffset:16;animation:tokP .35s ease-out .4s forwards}
+@keyframes tokC{to{stroke-dashoffset:0}}@keyframes tokP{to{stroke-dashoffset:0}}
+.ld.ok,.ld.under{position:relative;overflow:hidden;animation:ldGlow 1.8s ease-out .2s 1 both}
+.ld.ok::after,.ld.under::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%);transform:translateX(-120%);animation:ldShine 1.4s cubic-bezier(.22,1,.36,1) .35s 1 both;pointer-events:none}
+.ld.over{animation:ldOver 2s ease-out .2s 1 both}
+@keyframes ldGlow{0%{box-shadow:0 0 0 0 rgba(16,185,129,.55)}60%{box-shadow:0 0 0 9px rgba(16,185,129,0)}100%{box-shadow:none}}
+@keyframes ldShine{to{transform:translateX(120%)}}
+@keyframes ldOver{0%{box-shadow:0 0 0 0 rgba(239,68,68,.55)}60%{box-shadow:0 0 0 9px rgba(239,68,68,0)}100%{box-shadow:none}}
+@media (prefers-reduced-motion:reduce){.sr{opacity:1;transform:none;filter:none;transition:none}}
+html.nomotion .sr{opacity:1;transform:none;filter:none}
 </style>
 <script>try{const s=JSON.parse(localStorage.getItem("einsatzplan_v2_look")||"{}");const d=document.documentElement;if(s.theme){d.dataset.theme=s.theme;const L={gold:"lux dark",smaragd:"lux dark",bordeaux:"lux dark serif",onyx:"lux dark",champagner:"lux serif",graphit:"dark"}[s.theme];if(L)d.classList.add(...L.split(" "));}if(s.big)d.classList.add("big");if(s.nomotion)d.classList.add("nomotion");}catch(e){}</script>
 </head>
