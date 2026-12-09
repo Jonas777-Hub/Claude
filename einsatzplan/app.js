@@ -40,7 +40,7 @@ function load(){
   return null;
 }
 function persist(){ try{ localStorage.setItem(LS_KEY,JSON.stringify(state)); }catch(e){ toast('Speichern im Browser fehlgeschlagen'); } }
-function save(msg){ state.edits=(state.edits||0)+1; state.changed=new Date().toISOString(); persist(); if(msg) toast(msg); renderAll(); }
+function save(msg){ state.edits=(state.edits||0)+1; state.changed=new Date().toISOString(); persist(); if(msg) toast(msg); renderAll(); refreshSheet(); }
 function applyData(){
   DAYS = state.data.days; CAL = state.data.cal || {};
   KWS = [...new Set(DAYS.map(isoWeek))];
@@ -138,7 +138,7 @@ function syncFilters(){
   });
 }
 function legendHTML(){
-  return Object.entries(ST).map(([k,v])=>`<span><i class="sw s-${k}"></i>${v.n}</span>`).join('')+
+  return Object.entries(ST).map(([k,v])=>`<span class="lg" data-open="status:${k}" tabindex="0" data-tip="Antippen: alle mit „${v.n}“"><i class="sw s-${k}"></i>${v.n}</span>`).join('')+
     `<span><i class="sw half s-U"></i>½ Tag</span><span><i class="sw hol"></i>Feiertag</span><span><i class="sw" style="background:#eaf7ee"></i>Brückentag</span>`;
 }
 
@@ -153,7 +153,7 @@ function renderKPIs(){
   countTo(document.getElementById('kAvg'),Math.round(avg*10)/10,1);
   const sp=document.getElementById('kSpark'); const mx=Math.max(1,...per);
   if(sp.children.length!==per.length){ sp.innerHTML=per.map(()=>'<i style="height:0"></i>').join(''); sp.offsetHeight; }
-  [...sp.children].forEach((el,i)=>{ el.style.height=Math.max(2,per[i]/mx*44)+'px'; el.title=`${fmt(wd[i])}: ${fmtN(per[i])}`; });
+  [...sp.children].forEach((el,i)=>{ el.style.height=Math.max(2,per[i]/mx*44)+'px'; el.dataset.tip=`${WD[wdIdx(wd[i])]} ${fmt(wd[i])}: ${fmtN(per[i])} anwesend`; el.dataset.open='day:'+wd[i]; });
   countTo(document.getElementById('kFree'),vis.reduce((s,p)=>s+absDays(p,days,['U','AB','ZA']),0),0);
   countTo(document.getElementById('kDays'),wd.length);
   const kws=[...new Set(days.map(isoWeek))];
@@ -175,18 +175,17 @@ function renderBoard(anim){
     const avg = wdays.length ? (wdays.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0)/wdays.length) : 0;
     const pct = ppl.length? Math.round(avg/ppl.length*100):0;
     col.innerHTML=`<div class="colhead"><h3>${esc(b)}<span class="cnt">${ppl.length}</span></h3>
-      <div class="firms">${Object.entries(byF).map(([f,n])=>`<span class="fpill"><span class="dot" style="background:${FCOL[f]||'#999'}"></span>${esc(f)} <b>${n}</b></span>`).join('')||'<span class="note">niemand</span>'}</div>
+      <div class="firms">${Object.entries(byF).map(([f,n])=>`<span class="fpill" ${OPEN('firm',f)} data-tip="${esc(f)}: ${n} in ${esc(b)} – antippen für Details"><span class="dot" style="background:${FCOL[f]||'#999'}"></span>${esc(f)} <b>${n}</b></span>`).join('')||'<span class="note">niemand</span>'}</div>
       <div class="avail"><div class="bar"><i style="width:0"></i></div><div class="t"><span>Ø ${fmtN(avg)} anwesend / Tag</span><span>${pct} %</span></div></div></div><div class="cards"></div>`;
-    col.querySelector('.colhead').onclick=e=>{ e.stopPropagation(); showColPop(col.querySelector('.colhead'),b,ppl); };
+    col.querySelector('.colhead').dataset.open='bereich:'+encodeURIComponent(b); col.querySelector('.colhead').tabIndex=0;
     const cards=col.querySelector('.cards');
     if(!ppl.length) cards.innerHTML='<div class="empty">Hierher ziehen</div>';
     for(const p of ppl){
-      const c=document.createElement('div'); c.className='card'; c.draggable=true; c.dataset.key=p.id; c.style.setProperty('--fc',FCOL[p.firma]||'#999');
+      const c=document.createElement('div'); c.className='card'; c.draggable=true; c.dataset.key=p.id; c.dataset.open='person:'+encodeURIComponent(p.id); c.tabIndex=0; c.style.setProperty('--fc',FCOL[p.firma]||'#999');
       const u=absDays(p,days,['U','AB','ZA']), k=absDays(p,days,['K']);
-      c.innerHTML=`<div class="top"><span class="nm">${esc(fullName(p))}</span>${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div>
+      c.innerHTML=`<div class="top">${avatarHTML(p)}<span class="nm">${esc(fullName(p))}</span>${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div>
         <div class="fm">${esc(p.firma)} · ${esc(p.pnr)}</div>
-        <div class="strip">${days.map(d=>`<i class="${cellClass(p,d)}" title="${WD[wdIdx(d)]} ${fmt(d)}: ${esc(dayOf(p,d)?.t||(isHol(d)?'Feiertag':''))}"></i>`).join('')}</div>`;
-      c.querySelector('.nm').onclick=()=>openPerson(p.id);
+        <div class="strip">${days.map(d=>`<i class="${cellClass(p,d)}" data-open="person:${encodeURIComponent(p.id+'|'+d)}" data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${esc(dayOf(p,d)?.t||(isHol(d)?'Feiertag':isWE(d)?'Wochenende':'nicht geplant'))}"></i>`).join('')}</div>`;
       c.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',p.id);e.dataTransfer.effectAllowed='move';requestAnimationFrame(()=>c.classList.add('dragging'));});
       c.addEventListener('dragend',()=>c.classList.remove('dragging'));
       cards.append(c);
@@ -203,44 +202,30 @@ function renderBoard(anim){
 let popEl=null;
 function closePop(){ if(popEl){ const el=popEl; popEl=null; if(RM){el.remove();return;} el.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.96) translateY(-4px)'}],{duration:160,easing:EASE}).onfinish=()=>el.remove(); } }
 document.addEventListener('click',e=>{ if(popEl && !popEl.contains(e.target)) closePop(); });
+addEventListener('scroll',e=>{ if(popEl && !popEl.contains(e.target)) closePop(); },true);
 function placePop(anchor){
   document.body.append(popEl);
-  const r=anchor.getBoundingClientRect(); let left=r.left+scrollX; const w=popEl.offsetWidth;
+  const r=anchor.getBoundingClientRect(); let left=r.left; const w=popEl.offsetWidth, hh=popEl.offsetHeight;
   if(left+w>innerWidth-12) left=Math.max(12,innerWidth-w-12);
-  popEl.style.left=left+'px'; popEl.style.top=(r.bottom+scrollY+6)+'px';
+  let top=r.bottom+6; if(top+hh>innerHeight-12) top=Math.max(12,r.top-hh-6);
+  popEl.style.left=left+'px'; popEl.style.top=top+'px';
   if(!RM) popEl.animate([{opacity:0,transform:'scale(.94) translateY(-6px)'},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.34,1.4,.64,1)'});
 }
 function heat(v,max,col){ const a=max?v/max:0; return `<span class="heat" style="background:color-mix(in srgb,${col} ${Math.round(a*38)}%,transparent)">${fmtN(v)}</span>`; }
-function showColPop(anchor,b,ppl){
-  closePop();
-  const days=selDays().filter(isWorkday);
-  const firms=[...new Set(ppl.map(p=>p.firma))];
-  const kws=KWS.filter(k=>!F.kw.size||F.kw.has(k));
-  let h=`<h4><span class="dot" style="background:${BCOL[b]}"></span> ${esc(b)} – ${ppl.length} Personen</h4><table><tr><th>Firma</th><th class="num">zugeteilt</th>${kws.map(k=>`<th class="num">Ø KW ${k}</th>`).join('')}</tr>`;
-  for(const f of firms){ const fp=ppl.filter(p=>p.firma===f);
-    h+=`<tr><td><span class="dot" style="background:${FCOL[f]}"></span> ${esc(f)}</td><td class="num"><b>${fp.length}</b></td>${kws.map(k=>{const wd=daysOfKW(k).filter(isWorkday);const a=wd.length?wd.reduce((s,d)=>s+fp.reduce((t,p)=>t+present(p,d),0),0)/wd.length:0;return `<td class="num">${fmtN(a)}</td>`;}).join('')}</tr>`; }
-  h+=`</table><h4 style="margin-top:14px">Anwesend pro Tag</h4><div style="overflow:auto"><table><tr><th>Firma</th>${days.map(d=>`<th class="num">${WD[wdIdx(d)]}<br>${fmt(d)}</th>`).join('')}</tr>`;
-  for(const f of firms){ const fp=ppl.filter(p=>p.firma===f); h+=`<tr><td>${esc(f)}</td>${days.map(d=>`<td class="num">${heat(fp.reduce((t,p)=>t+present(p,d),0),fp.length,FCOL[f])}</td>`).join('')}</tr>`; }
-  h+=`<tr><td><b>Gesamt</b></td>${days.map(d=>`<td class="num"><b>${fmtN(ppl.reduce((t,p)=>t+present(p,d),0))}</b></td>`).join('')}</tr></table></div>`;
-  popEl=document.createElement('div'); popEl.className='pop'; popEl.innerHTML=h; popEl.style.maxWidth='min(960px,94vw)';
-  placePop(anchor);
-}
-
 /* ---------- grid ---------- */
 function renderGrid(anim){
   const t=document.getElementById('grid'); const days=selDays(); const vis=sortPeople(visible());
   const kws=[...new Set(days.map(isoWeek))];
   let h='<thead><tr><th class="nmcol">Mitarbeiter</th>'+kws.map(k=>`<th class="kw" colspan="${days.filter(d=>isoWeek(d)===k).length}">KW ${k}</th>`).join('')+'</tr><tr><th class="nmcol note">'+vis.length+' Personen</th>';
-  h+=days.map((d,i)=>`<th class="d ${isHol(d)?'hol':isWE(d)?'we':CAL[d]==='betriebsruhe'?'br':''} ${i===0||wdIdx(d)===0?'wk':''}">${WD[wdIdx(d)]}<br>${dObj(d).getUTCDate()}.${dObj(d).getUTCMonth()+1}</th>`).join('')+'</tr></thead><tbody>';
+  h+=days.map((d,i)=>`<th class="d ${isHol(d)?'hol':isWE(d)?'we':CAL[d]==='betriebsruhe'?'br':''} ${i===0||wdIdx(d)===0?'wk':''}" data-open="day:${d}" data-tip="${dayLabel(d)} – antippen für Tagesdetail">${WD[wdIdx(d)]}<br>${dObj(d).getUTCDate()}.${dObj(d).getUTCMonth()+1}</th>`).join('')+'</tr></thead><tbody>';
   let lastF=null;
   for(const p of vis){
-    if(p.firma!==lastF){ lastF=p.firma; const n=vis.filter(x=>x.firma===p.firma).length; h+=`<tr class="grp"><td colspan="${days.length+1}"><span class="dot" style="background:${FCOL[p.firma]}"></span> ${esc(p.firma)} <span class="note">(${n})</span></td></tr>`; }
-    h+=`<tr data-key="${esc(p.id)}"><td class="nmcol"><a href="#" data-p="${esc(p.id)}">${esc(fullName(p))}</a> <span class="note">· ${esc(p.bereich)}</span></td>`;
-    h+=days.map((d,i)=>`<td class="c ${cellClass(p,d)} ${i===0||wdIdx(d)===0?'wk':''}" data-p="${esc(p.id)}" data-d="${d}" title="${esc(fullName(p))} · ${WD[wdIdx(d)]} ${fmtY(d)}${dayOf(p,d)?' · '+esc(dayOf(p,d).t||ST[dayOf(p,d).s].n):''}">${cellText(p,d)}</td>`).join('')+'</tr>';
+    if(p.firma!==lastF){ lastF=p.firma; const n=vis.filter(x=>x.firma===p.firma).length; h+=`<tr class="grp"><td colspan="${days.length+1}" ${OPEN('firm',p.firma)}><span class="dot" style="background:${FCOL[p.firma]}"></span> ${esc(p.firma)} <span class="note">(${n})</span></td></tr>`; }
+    h+=`<tr data-key="${esc(p.id)}"><td class="nmcol"><a href="#" ${OPEN('person',p.id)}>${esc(fullName(p))}</a> <span class="note">· ${esc(p.bereich)}</span></td>`;
+    h+=days.map((d,i)=>`<td class="c ${cellClass(p,d)} ${i===0||wdIdx(d)===0?'wk':''}" data-p="${esc(p.id)}" data-d="${d}" data-tip="${esc(fullName(p))} · ${WD[wdIdx(d)]} ${fmt(d)}${dayOf(p,d)?' · '+esc(dayOf(p,d).t||ST[dayOf(p,d).s].n):''}">${cellText(p,d)}</td>`).join('')+'</tr>';
   }
-  h+='</tbody><tfoot><tr><td class="nmcol">Anwesend</td>'+days.map((d,i)=>`<td class="${i===0||wdIdx(d)===0?'wk':''}">${isWorkday(d)||vis.some(p=>present(p,d))?fmtN(vis.reduce((t,p)=>t+present(p,d),0)):''}</td>`).join('')+'</tr></tfoot>';
+  h+='</tbody><tfoot><tr><td class="nmcol">Anwesend</td>'+days.map((d,i)=>`<td class="${i===0||wdIdx(d)===0?'wk':''}" data-open="day:${d}">${isWorkday(d)||vis.some(p=>present(p,d))?fmtN(vis.reduce((t,p)=>t+present(p,d),0)):''}</td>`).join('')+'</tr></tfoot>';
   t.innerHTML=h;
-  t.querySelectorAll('a[data-p]').forEach(a=>a.onclick=e=>{e.preventDefault();openPerson(a.dataset.p);});
   t.querySelectorAll('td.c').forEach(td=>td.onclick=e=>{e.stopPropagation();cellEditor(td,td.dataset.p,[td.dataset.d]);});
   if(anim && !RM){ [...t.tBodies[0].rows].slice(0,40).forEach((r,i)=>r.animate([{opacity:0,transform:'translateX(-10px)'},{opacity:1,transform:'none'}],{duration:380,delay:i*16,easing:EASE,fill:'backwards'})); }
 }
@@ -264,6 +249,8 @@ function cellEditor(anchor,pid,days){
   popEl=document.createElement('div'); popEl.className='pop';
   popEl.innerHTML=`<h4>${esc(fullName(p))} · ${WD[wdIdx(days[0])]} ${fmtY(days[0])}</h4><div class="note" style="margin-bottom:8px">${esc(dayOf(p,days[0])?.t||'—')}</div>`;
   popEl.append(statusButtons((k,h)=>{applyStatus(p,days,k,h);closePop();save('Gespeichert');}));
+  const more=document.createElement('button'); more.className='btn small'; more.style.marginTop='10px'; more.textContent='Alle Details zu '+p.vor+' ›';
+  more.onclick=e=>{ e.stopPropagation(); closePop(); openSheet(personView(p.id,days[0])); }; popEl.append(more);
   placePop(anchor);
 }
 
@@ -275,11 +262,11 @@ function renderFirms(anim){
   fc.innerHTML=firms.map(f=>{ const fp=vis.filter(p=>p.firma===f);
     const avg=wd.length?wd.reduce((s,d)=>s+fp.reduce((t,p)=>t+present(p,d),0),0)/wd.length:0;
     const rows=BEREICHE.map(b=>[b,fp.filter(p=>p.bereich===b).length]).filter(x=>x[1]);
-    return `<div class="fcard" data-f="${esc(f)}" style="--fc:${FCOL[f]}"><h3><span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}</h3>
+    return `<div class="fcard" data-f="${esc(f)}" ${OPEN('firm',f)} style="--fc:${FCOL[f]}"><h3><span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}</h3>
       <div class="big" data-count="${fp.length}">0</div><div class="note">Mitarbeiter · Ø ${fmtN(avg)} anwesend / Tag</div>
       <label class="rule" onclick="event.stopPropagation()">Standard <select data-rule="${esc(f)}">${BEREICHE.map(b=>`<option ${(state.rules||{})[f]===b?'selected':''}>${b}</option>`).join('')}</select></label>
       <div class="rows">${rows.map(([b,n])=>`<div class="r"><span>${esc(b)}</span><div class="bar"><i style="width:0" data-w="${Math.round(n/fp.length*100)}"></i></div><b>${n}</b></div>`).join('')}</div></div>`; }).join('');
-  fc.querySelectorAll('.fcard').forEach((el,i)=>{ el.onclick=()=>{F.firma=new Set([el.dataset.f]);switchView('grid');}; countTo(el.querySelector('.big'),Number(el.querySelector('.big').dataset.count)); if(anim) enter(el,{delay:i*70}); });
+  fc.querySelectorAll('.fcard').forEach((el,i)=>{ countTo(el.querySelector('.big'),Number(el.querySelector('.big').dataset.count)); if(anim) enter(el,{delay:i*70}); });
   requestAnimationFrame(()=>requestAnimationFrame(()=>fc.querySelectorAll('.bar i').forEach(i=>i.style.width=i.dataset.w+'%')));
   fc.querySelectorAll('select[data-rule]').forEach(s=>s.onchange=()=>{
     const f=s.dataset.rule, b=s.value; (state.rules ||= {})[f]=b;
@@ -298,7 +285,7 @@ function renderFirms(anim){
   h='<thead><tr><th>Firma</th>'+['U','AB','ZA','K'].map(k=>`<th>${ST[k].n.split(' (')[0]}</th>`).join('')+'</tr></thead><tbody>';
   for(const f of firms){ const fp=vis.filter(p=>p.firma===f); h+=`<tr data-f="${esc(f)}"><td>${esc(f)}</td>`+['U','AB','ZA','K'].map(k=>`<td>${fmtN(fp.reduce((s,p)=>s+absDays(p,days,[k]),0))}</td>`).join('')+'</tr>'; }
   const m3=document.getElementById('mxAbs'); m3.innerHTML=h+'</tbody>';
-  [m1,m2,m3].forEach(m=>m.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>{F.firma=new Set([tr.dataset.f]);switchView('grid');}));
+  [m1,m2,m3].forEach(m=>m.querySelectorAll('tbody tr').forEach(tr=>{ tr.dataset.open='firm:'+encodeURIComponent(tr.dataset.f); }));
 }
 
 /* ---------- modal ---------- */
@@ -308,50 +295,41 @@ function openModalShell(html,width){
   modalBg=document.createElement('div'); modalBg.className='modal-bg';
   modalBg.onclick=e=>{ if(e.target===modalBg) closeModal(); };
   modalBg.innerHTML=`<div class="modal" ${width?`style="width:${width}"`:''}>${html}</div>`;
-  document.body.append(modalBg);
+  document.body.append(modalBg); lockScroll(true);
   if(!RM){ modalBg.animate([{opacity:0},{opacity:1}],{duration:250,easing:'ease-out'});
     modalBg.firstElementChild.animate([{opacity:0,transform:'translateY(28px) scale(.96)'},{opacity:1,transform:'none'}],{duration:520,easing:'cubic-bezier(.22,1,.36,1)'}); }
   return modalBg;
 }
 function closeModal(instant){
-  if(!modalBg) return; const bg=modalBg; modalBg=null;
+  if(!modalBg) return; const bg=modalBg; modalBg=null; lockScroll(false);
   if(instant||RM){ bg.remove(); return; }
   bg.firstElementChild.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(16px) scale(.97)'}],{duration:220,easing:EASE,fill:'forwards'});
   bg.animate([{opacity:1},{opacity:0}],{duration:240,fill:'forwards'}).onfinish=()=>bg.remove();
 }
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){closePop();closeModal();} });
-function openPerson(id){
-  closePop(); selDaysSet=new Set();
-  const p=state.people.find(x=>x.id===id); if(!p) return;
-  const bg=openModalShell(`<header style="--fc:${FCOL[p.firma]||'#3b6cff'}"><div class="avatar">${esc(initials(p))}</div><div><h2>${esc(fullName(p))}</h2><div class="note">${esc(p.firma)} · Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</div></div><span style="flex:1"></span>
-    <button class="gbtn" id="mPrint">🖨 Blatt drucken</button><button class="gbtn" id="mDel">Entfernen</button><button class="gbtn" id="mClose">✕</button></header>
-    <div class="body" id="mBody"></div>`);
-  bg.querySelector('#mClose').onclick=()=>closeModal();
-  bg.querySelector('#mPrint').onclick=()=>doPrint({mode:'single',people:[p],types:['U','AB','ZA'],days:DAYS});
-  bg.querySelector('#mDel').onclick=()=>{ if(confirm(`${fullName(p)} wirklich aus der Planung entfernen?`)){ state.people=state.people.filter(x=>x!==p); closeModal(); save('Entfernt'); } };
-  renderPersonBody(p,true);
-}
-function renderPersonBody(p,first){
-  if(!modalBg) return;
-  const b=modalBg.querySelector('#mBody');
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(popEl) closePop(); else if(modalBg) closeModal(); else if(sheet.bg) sheetBack(); } });
+function openPerson(id){ const v=personView(id); if(v) openSheet(v); }
+function renderPersonBody(p,b,focus){
   const info=p.info||{};
+  const rg=ranges(p,DAYS,['U','AB','ZA','K']);
   const u=absDays(p,DAYS,['U']), ab=absDays(p,DAYS,['AB']), za=absDays(p,DAYS,['ZA']), k=absDays(p,DAYS,['K']);
   const att=DAYS.filter(isWorkday).reduce((s,d)=>s+present(p,d),0);
-  const stats=[['Anwesend',att,'s-X'],['Urlaub',u,'s-U'],['Abwesend (AB)',ab,'s-AB'],['Zeitausgleich',za,'s-ZA']];
-  if(k) stats.push(['Krank',k,'s-K']);
-  let h=`<div class="stats">${stats.map(([n,v,c])=>`<div class="stat"><div class="k">${n}</div><div class="v ${c}" style="background:none" data-count="${v}">${fmtN(v)}</div><div class="note">Arbeitstage</div></div>`).join('')}
-    ${info.urlaub!=null?`<div class="stat"><div class="k">Resturlaub lt. PDF</div><div class="v">${fmtN(info.urlaub)}</div><div class="note">Tage</div></div>`:''}${info.zk!=null?`<div class="stat"><div class="k">Stand ZK</div><div class="v">${fmtN(info.zk)}</div><div class="note">Stunden</div></div>`:''}</div>
-  <div class="selrow"><span>Bereich <select id="mBer">${BEREICHE.map(x=>`<option ${x===p.bereich?'selected':''}>${x}</option>`).join('')}</select></span>
-    <span>Firma <select id="mFirma">${FIRMEN.map(x=>`<option ${x===p.firma?'selected':''}>${x}</option>`).join('')}</select></span></div>
-  <div class="cal"><div></div>${WD.map(w=>`<div class="h">${w}</div>`).join('')}`;
+  const tl=[{k:'Anwesend',v:fmtN(att),h:'Arbeitstage',cls:'t-X'},{k:'Urlaub',v:fmtN(u),h:'Arbeitstage',cls:'t-U'},{k:'Abwesend (AB)',v:fmtN(ab),h:'Arbeitstage',cls:'t-AB'},{k:'Zeitausgleich',v:fmtN(za),h:'Arbeitstage',cls:'t-ZA'}];
+  if(k) tl.push({k:'Krank',v:fmtN(k),h:'Arbeitstage',cls:'t-K'});
+  if(info.urlaub!=null) tl.push({k:'Resturlaub lt. PDF',v:fmtN(info.urlaub),h:'Tage'});
+  if(info.zk!=null) tl.push({k:'Stand Zeitkonto',v:fmtN(info.zk),h:'Stunden'});
+  let h=tiles(tl);
+  h+=section('Zuordnung',`<div class="selrow"><label>Bereich <select id="mBer">${BEREICHE.map(x=>`<option ${x===p.bereich?'selected':''}>${x}</option>`).join('')}</select></label>
+    <label>Firma <select id="mFirma">${FIRMEN.map(x=>`<option ${x===p.firma?'selected':''}>${x}</option>`).join('')}</select></label></div>`);
+  h+=section('Abwesenheiten im Plan',rg.length?`<div class="rlist">${rg.map(r=>`<div class="rg s-${r.lbl.includes('Urlaub')?'U':r.lbl.includes('Krank')?'K':r.lbl.includes('Zeitaus')?'ZA':'AB'}"><b>${WD[wdIdx(r.from)]} ${fmt(r.from)}${r.to!==r.from?` – ${WD[wdIdx(r.to)]} ${fmt(r.to)}`:''}</b><span>${esc(r.lbl)}</span><em>${fmtN(r.n)} T</em></div>`).join('')}</div>`:'<div class="empty">Keine Abwesenheiten eingetragen</div>');
+  h+=`<section class="sec2"><div class="sec2-h"><h3>Kalender</h3><span class="note">Tage antippen zum Auswählen, dann unten Status wählen</span></div><div class="cal"><div></div>${WD.map(w=>`<div class="h">${w}</div>`).join('')}`;
   for(const kw of KWS){
     h+=`<div class="kwl">KW ${kw}</div>`;
     for(const d of daysOfKW(kw)){
       const x=dayOf(p,d);
-      h+=`<div class="day ${cellClass(p,d)} ${selDaysSet.has(d)?'sel':''}" data-d="${d}"><div class="dt">${fmt(d)}${isHol(d)?' · Feiertag':''}</div><div class="tx">${esc(x?(x.t||ST[x.s].n):(isWE(d)||isHol(d)?'':'–'))}${x&&x.m?' ✎':''}</div></div>`;
+      h+=`<div class="day ${cellClass(p,d)} ${selDaysSet.has(d)?'sel':''} ${d===focus?'focus':''}" data-d="${d}" data-tip="${dayLabel(d)}${x?': '+esc(x.t||ST[x.s].n):''}"><div class="dt">${fmt(d)}${isHol(d)?' · Feiertag':''}</div><div class="tx">${esc(x?(x.t||ST[x.s].n):(isWE(d)||isHol(d)?'':'–'))}${x&&x.m?' ✎':''}</div></div>`;
     }
   }
-  h+=`</div>
+  h+=`</div></section>
   <div class="edit-row"><b>Bearbeiten</b><span class="note">Tage anklicken (Mehrfachauswahl) oder Zeitraum:</span>
     von <input type="date" id="rFrom" min="${DAYS[0]}" max="${DAYS.at(-1)}"> bis <input type="date" id="rTo" min="${DAYS[0]}" max="${DAYS.at(-1)}">
     <label class="note"><input type="checkbox" id="rWE"> inkl. Wochenende/Feiertag</label>
@@ -360,16 +338,16 @@ function renderPersonBody(p,first){
     <input type="text" id="rTxt" style="flex:1;min-width:260px" placeholder="Bemerkung / Tätigkeit (optional), z. B. Urlaub genehmigt …">
   </div>`;
   b.innerHTML=h;
-  if(first && !RM) b.querySelectorAll('.cal .day').forEach((el,i)=>el.animate([{opacity:0,transform:'scale(.85)'},{opacity:1,transform:'none'}],{duration:380,delay:120+i*12,easing:'cubic-bezier(.34,1.4,.64,1)',fill:'backwards'}));
-  if(first) b.querySelectorAll('.stat .v[data-count]').forEach(el=>{el.dataset.v=0;countTo(el,Number(el.dataset.count),Number(el.dataset.count)%1?1:0);});
-  const upd=()=>{ b.querySelector('#selInfo').innerHTML=`<b>${selDaysSet.size}</b> Tag(e) gewählt`; };
-  b.querySelector('#mBer').onchange=e=>{p.bereich=e.target.value;save('Bereich geändert');renderPersonBody(p);};
-  b.querySelector('#mFirma').onchange=e=>{p.firma=e.target.value;save('Firma geändert');renderPersonBody(p);};
+  if(focus){ const fe=b.querySelector(`.day[data-d="${focus}"]`); if(fe) setTimeout(()=>fe.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'}),350); }
+  const upd=()=>{ b.querySelector('#selInfo').innerHTML=`<b>${selDaysSet.size}</b> Tag(e) gewählt`; b.querySelector('.edit-row').classList.toggle('live',selDaysSet.size>0||!!b.querySelector('#rFrom').value); };
+  upd(); b.querySelector('#rFrom').addEventListener('change',upd);
+  b.querySelector('#mBer').onchange=e=>{p.bereich=e.target.value;save('Bereich geändert');};
+  b.querySelector('#mFirma').onchange=e=>{p.firma=e.target.value;save('Firma geändert');};
   b.querySelectorAll('.day').forEach(el=>el.onclick=()=>{toggle(selDaysSet,el.dataset.d);el.classList.toggle('sel');upd();});
   const rng=()=>{ const f=b.querySelector('#rFrom').value,t=b.querySelector('#rTo').value; if(!f||!t) return; const we=b.querySelector('#rWE').checked; selDaysSet=new Set(DAYS.filter(d=>d>=f&&d<=t&&(we||isWorkday(d)))); b.querySelectorAll('.day').forEach(el=>el.classList.toggle('sel',selDaysSet.has(el.dataset.d))); upd(); };
   ['#rFrom','#rTo','#rWE'].forEach(s=>b.querySelector(s).onchange=rng);
-  b.querySelector('#stb').append(statusButtons((k,h)=>{ if(!selDaysSet.size){toast('Bitte zuerst Tage auswählen');return;} const changed=[...selDaysSet]; applyStatus(p,changed,k,h,b.querySelector('#rTxt').value.trim()); selDaysSet=new Set(); save('Gespeichert'); renderPersonBody(p);
-    if(!RM) changed.forEach(d=>{const el=modalBg?.querySelector(`.day[data-d="${d}"]`); el&&el.animate([{transform:'scale(.9)',filter:'brightness(1.15)'},{transform:'none',filter:'none'}],{duration:450,easing:'cubic-bezier(.34,1.56,.64,1)'});}); }));
+  b.querySelector('#stb').append(statusButtons((k,h)=>{ if(!selDaysSet.size){toast('Bitte zuerst Tage auswählen');return;} const changed=[...selDaysSet]; applyStatus(p,changed,k,h,b.querySelector('#rTxt').value.trim()); selDaysSet=new Set(); save('Gespeichert');
+    if(!RM) changed.forEach(d=>{const el=sheet.panel?.querySelector(`.day[data-d="${d}"]`); el&&el.animate([{transform:'scale(.9)',filter:'brightness(1.15)'},{transform:'none',filter:'none'}],{duration:450,easing:'cubic-bezier(.34,1.56,.64,1)'});}); }));
 }
 function toggle(set,v){ set.has(v)?set.delete(v):set.add(v); }
 
@@ -468,7 +446,7 @@ async function importJson(f){
   catch(err){ alert('Datei konnte nicht gelesen werden. Bitte eine Export-Datei dieser Seite verwenden.'); }
 }
 document.getElementById('btnReset').onclick=()=>{ if(state && confirm('Alle manuellen Änderungen verwerfen und den Stand der zuletzt geladenen PDF wiederherstellen? (Bereichs-Zuteilungen bleiben erhalten)')){ const ber={}; state.people.forEach(p=>ber[p.id]=p.bereich); state.people=structuredClone(state.orig).map(p=>({...p,bereich:ber[p.id]||p.bereich})); state.edits=0; state.changed=null; persist(); renderAll({anim:true}); toast('Zurückgesetzt'); } };
-document.getElementById('btnWipe').onclick=()=>{ if(confirm('Alle Daten (Mitarbeiter, Zuteilungen, Änderungen) aus diesem Browser löschen?')){ localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_KEY+'_ui'); F.kw.clear(); state=null; closeModal(true); showWelcome(); toast('Daten gelöscht'); } };
+document.getElementById('btnWipe').onclick=()=>{ if(confirm('Alle Daten (Mitarbeiter, Zuteilungen, Änderungen) aus diesem Browser löschen?')){ localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_KEY+'_ui'); F.kw.clear(); state=null; closeModal(true); closeSheet(); showWelcome(); toast('Daten gelöscht'); } };
 
 /* ---------- PDF laden ---------- */
 const pdfInput=document.getElementById('filePdf');
@@ -527,6 +505,226 @@ function assignBereiche(people, rules){
 function showWelcome(){ document.body.classList.add('nodata'); document.getElementById('welcome').classList.remove('hidden'); }
 function hideWelcome(){ document.body.classList.remove('nodata'); document.getElementById('welcome').classList.add('hidden'); }
 
+
+/* =====================================================================
+   DETAILFENSTER (Sheet) – gleitet rechts herein (Handy: von unten),
+   mit Zurück-Navigation. Alles mit data-open="art:wert" öffnet es.
+   ===================================================================== */
+const sheet={stack:[],bg:null,panel:null};
+function lockScroll(on){
+  const sb=innerWidth-document.documentElement.clientWidth;
+  document.documentElement.style.setProperty('--sbw',(on?sb:0)+'px');
+  document.documentElement.classList.toggle('locked',on || !!modalBg || !!sheet.bg);
+}
+function openSheet(view,push){
+  closePop();
+  if(!push) sheet.stack=[];
+  sheet.stack.push(view);
+  renderSheet(push?'push':'open');
+}
+function sheetBack(){ if(sheet.stack.length>1){ sheet.stack.pop(); renderSheet('back'); } else closeSheet(); }
+function closeSheet(){
+  if(!sheet.bg) return; const bg=sheet.bg, pn=sheet.panel; sheet.bg=null; sheet.panel=null; sheet.stack=[];
+  const done=()=>{ bg.remove(); lockScroll(false); };
+  if(RM){ done(); return; }
+  const mob=innerWidth<760;
+  pn.animate([{transform:'none'},{transform:mob?'translateY(100%)':'translateX(104%)'}],{duration:300,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'});
+  bg.animate([{opacity:1},{opacity:0}],{duration:300,fill:'forwards'}).onfinish=done;
+}
+function renderSheet(mode){
+  const fresh=!sheet.bg;
+  if(fresh){
+    sheet.bg=document.createElement('div'); sheet.bg.className='sheet-bg';
+    sheet.bg.innerHTML='<aside class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><header class="sh-head"></header><div class="sh-body"></div></aside>';
+    sheet.bg.onclick=e=>{ if(e.target===sheet.bg) closeSheet(); };
+    document.body.append(sheet.bg); sheet.panel=sheet.bg.firstElementChild; lockScroll(true);
+    if(!RM){ const mob=innerWidth<760;
+      sheet.bg.animate([{opacity:0},{opacity:1}],{duration:300,easing:'ease-out'});
+      sheet.panel.animate([{transform:mob?'translateY(100%)':'translateX(104%)'},{transform:'none'}],{duration:520,easing:'cubic-bezier(.22,1,.36,1)'}); }
+  }
+  const v=sheet.stack.at(-1); const head=sheet.panel.querySelector('.sh-head'), body=sheet.panel.querySelector('.sh-body');
+  sheet.panel.style.setProperty('--vc',v.color||'#3b6cff');
+  const crumbs=sheet.stack.slice(0,-1).map(x=>x.short||x.title);
+  head.innerHTML=`<div class="sh-top">${sheet.stack.length>1?`<button class="ib" data-act="back" aria-label="Zurück"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>`:''}
+      <span class="crumbs">${crumbs.length?esc(crumbs.join(' › '))+' ›':''}</span><span style="flex:1"></span>
+      ${(v.actions||[]).map((a,i)=>`<button class="hb" data-act="${i}">${a.label}</button>`).join('')}
+      <button class="ib" data-act="close" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="sh-title">${v.avatar?`<div class="sh-av">${esc(v.avatar)}</div>`:`<div class="sh-av ic">${v.icon||'◆'}</div>`}<div><h2>${esc(v.title)}</h2>${v.sub?`<div class="sh-sub">${v.sub}</div>`:''}</div></div>`;
+  head.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{ const a=b.dataset.act; if(a==='back') sheetBack(); else if(a==='close') closeSheet(); else v.actions[+a].onClick(); });
+  const st=body.scrollTop; body.innerHTML=''; v.render(body);
+  if(mode==='refresh') body.scrollTop=st; else body.scrollTop=0;
+  if(!RM && (mode==='push'||mode==='back')) body.animate([{opacity:0,transform:`translateX(${mode==='push'?28:-28}px)`},{opacity:1,transform:'none'}],{duration:380,easing:EASE});
+  if(!RM && mode!=='refresh') [...body.children].forEach((c,i)=>c.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:420,delay:60+i*45,easing:EASE,fill:'backwards'}));
+}
+function refreshSheet(){ if(sheet.bg && sheet.stack.length) renderSheet('refresh'); }
+
+/* ---------- Delegation: data-open ---------- */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-open]'); if(!el || e.target.closest('select,input,label.rule')) return;
+  e.preventDefault(); e.stopPropagation();
+  const [kind,...rest]=el.dataset.open.split(':'); const arg=decodeURIComponent(rest.join(':'));
+  const inSheet=!!el.closest('.sheet');
+  const v=makeView(kind,arg); if(v) openSheet(v,inSheet);
+},true);
+document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ') && e.target.matches?.('[data-open]:not(button):not(a)')){ e.preventDefault(); e.target.click(); } });
+const OPEN=(kind,arg)=>`data-open="${kind}:${encodeURIComponent(arg)}" tabindex="0"`;
+function makeView(kind,arg){
+  if(kind==='person'){ const [id,d]=arg.split('|'); return personView(id,d); }
+  if(kind==='day'){ const [d,b,f]=arg.split('|'); return dayView(d,{bereich:b||null,firma:f||null}); }
+  if(kind==='firm') return firmView(arg);
+  if(kind==='bereich') return bereichView(arg);
+  if(kind==='status') return statusView(arg);
+  if(kind==='kpi') return kpiView(arg);
+  if(kind==='week') return weekView(+arg);
+}
+
+/* ---------- Bausteine ---------- */
+const avatarHTML=p=>`<span class="av" style="--fc:${FCOL[p.firma]}">${esc(initials(p))}</span>`;
+function tiles(list){ return `<div class="tiles">${list.map(t=>`<div class="tile ${t.cls||''}" ${t.open?OPEN(...t.open):''}><div class="k">${t.k}</div><div class="v">${t.v}</div>${t.h?`<div class="h">${t.h}</div>`:''}</div>`).join('')}</div>`; }
+function section(title,html,extra=''){ return `<section class="sec2"><div class="sec2-h"><h3>${title}</h3>${extra}</div>${html}</section>`; }
+function personRow(p,days,right=''){
+  const u=absDays(p,days,['U','AB','ZA']), k=absDays(p,days,['K']);
+  return `<div class="prow" ${OPEN('person',p.id)}>${avatarHTML(p)}<div class="pr-main"><div class="pr-n">${esc(fullName(p))}</div><div class="pr-s">${esc(p.firma)} · ${esc(p.bereich)}</div></div>
+    <div class="pr-r">${right}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>`;
+}
+function peopleList(ppl,days,rightFn){ return ppl.length?`<div class="plist">${ppl.map(p=>personRow(p,days,rightFn?rightFn(p):'')).join('')}</div>`:'<div class="empty">Keine Personen</div>'; }
+function hbar(label,val,max,color,open,suffix=''){ return `<div class="hbar" ${open?OPEN(...open):''}><span class="hl">${label}</span><span class="ht"><i style="width:${max?Math.round(val/max*100):0}%;background:${color}"></i></span><b>${fmtN(val)}${suffix}</b></div>`; }
+const dayLabel=d=>`${['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][wdIdx(d)]}, ${fmtY(d)}`;
+const dayTag=d=>isHol(d)?'<span class="tag hol">Feiertag</span>':isWE(d)?'<span class="tag">Wochenende</span>':CAL[d]==='betriebsruhe'?'<span class="tag br">Brückentag</span>':'';
+const avgPresent=(ppl,days)=>{ const wd=days.filter(isWorkday); return wd.length?wd.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0)/wd.length:0; };
+
+/* ---------- Person ---------- */
+function personView(id,focus){
+  const p=state.people.find(x=>x.id===id); if(!p) return null;
+  if(focus) selDaysSet=new Set([focus]); else selDaysSet=new Set();
+  return {key:'p'+id,title:fullName(p),short:p.nach,avatar:initials(p),color:FCOL[p.firma],
+    sub:`<span ${OPEN('firm',p.firma)} class="lnk">${esc(p.firma)}</span> · Pers.-Nr. ${esc(p.pnr)} · <span ${OPEN('bereich',p.bereich)} class="lnk">${esc(p.bereich)}</span>`,
+    actions:[{label:'🖨 Blatt',onClick:()=>doPrint({mode:'single',people:[p],types:['U','AB','ZA'],days:selDays()})},
+             {label:'Entfernen',onClick:()=>{ if(confirm(`${fullName(p)} wirklich aus der Planung entfernen?`)){ state.people=state.people.filter(x=>x!==p); closeSheet(); save('Entfernt'); } }}],
+    render:body=>renderPersonBody(p,body,focus)};
+}
+/* ---------- Tag ---------- */
+function dayView(d,o={}){
+  let ppl=visible(); if(o.bereich) ppl=ppl.filter(p=>p.bereich===o.bereich); if(o.firma) ppl=ppl.filter(p=>p.firma===o.firma);
+  const i=DAYS.indexOf(d);
+  const nav=(k)=>{ const nd=DAYS[i+k]; if(!nd) return; sheet.stack[sheet.stack.length-1]=dayView(nd,o); renderSheet('push'); };
+  return {key:'d'+d,title:dayLabel(d),short:fmt(d),icon:`<b>${dObj(d).getUTCDate()}</b>`,color:'#0ea5e9',
+    sub:`KW ${isoWeek(d)} ${dayTag(d)} ${o.bereich?`· Bereich ${esc(o.bereich)}`:''} ${o.firma?`· ${esc(o.firma)}`:''} · ${ppl.length} Personen im Filter`,
+    actions:[{label:'‹ Vortag',onClick:()=>nav(-1)},{label:'Folgetag ›',onClick:()=>nav(1)}],
+    render:body=>{
+      const by={X:[],U:[],AB:[],ZA:[],K:[],S:[],'-':[]};
+      ppl.forEach(p=>{ const x=dayOf(p,d); (by[x?x.s:'-']).push(p); });
+      const pres=ppl.reduce((t,p)=>t+present(p,d),0);
+      let h=tiles([{k:'Anwesend',v:fmtN(pres),cls:'t-X'},{k:'Urlaub',v:by.U.length,cls:'t-U',open:['status','U']},{k:'Abwesend (AB)',v:by.AB.length,cls:'t-AB',open:['status','AB']},{k:'Zeitausgleich',v:by.ZA.length,cls:'t-ZA',open:['status','ZA']},{k:'Krank',v:by.K.length,cls:'t-K',open:['status','K']},{k:'Nicht geplant',v:by['-'].length}]);
+      const presP=[...by.X,...by.S, ...ppl.filter(p=>dayOf(p,d)?.h)];
+      const bs=BEREICHE.map(b=>[b,presP.filter(p=>p.bereich===b)]).filter(x=>x[1].length);
+      const mx=Math.max(1,...BEREICHE.map(b=>ppl.filter(p=>p.bereich===b).length));
+      h+=section('Anwesend nach Bereich',bs.length?bs.map(([b,l])=>hbar(`<span class="dot" style="background:${BCOL[b]}"></span>${esc(b)}`,l.reduce((t,p)=>t+present(p,d),0),mx,BCOL[b],['bereich',b])).join(''):'<div class="empty">Niemand anwesend</div>');
+      const fs=FIRMEN.map(f=>[f,ppl.filter(p=>p.firma===f)]).filter(x=>x[1].length);
+      h+=section('Anwesend nach Firma',fs.map(([f,l])=>hbar(`<span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}`,l.reduce((t,p)=>t+present(p,d),0),l.length,FCOL[f],['firm',f],` / ${l.length}`)).join(''));
+      for(const [k,title] of [['U','Urlaub'],['AB','Abwesend (AB allgemein)'],['ZA','Zeitausgleich'],['K','Krank / AU'],['S','Schulung']]) if(by[k].length) h+=section(`${title} <span class="cnt2 s-${k}">${by[k].length}</span>`,peopleList(sortPeople(by[k]),[d],p=>dayOf(p,d)?.h?'<span class="badge">½ Tag</span>':''));
+      if(by.X.length) h+=section(`Im Einsatz <span class="cnt2 s-X">${by.X.length}</span>`,peopleList(sortPeople(by.X),[d],p=>`<span class="note">${esc(dayOf(p,d)?.t||'')}</span>`));
+      if(by['-'].length && isWorkday(d)) h+=section(`Nicht geplant <span class="cnt2">${by['-'].length}</span>`,peopleList(sortPeople(by['-']),[d]));
+      body.innerHTML=h;
+    }};
+}
+/* ---------- Firma ---------- */
+function firmView(f){
+  return {key:'f'+f,title:f,short:f,icon:'🏢',color:FCOL[f],sub:'Firma',
+    actions:[{label:'Im Kalender zeigen',onClick:()=>{ F.firma=new Set([f]); closeSheet(); switchView('grid'); }}],
+    render:body=>{
+      const days=selDays(); const all=state.people.filter(p=>p.firma===f); const ppl=sortPeople(visible().filter(p=>p.firma===f));
+      const avg=avgPresent(ppl,days);
+      let h=tiles([{k:'Mitarbeiter',v:all.length,h:ppl.length!==all.length?`${ppl.length} im Filter`:'alle im Filter'},{k:'Ø anwesend / Tag',v:fmtN(avg),cls:'t-X',open:['kpi','avg']},{k:'Urlaub & frei',v:fmtN(ppl.reduce((s,p)=>s+absDays(p,days,['U','AB','ZA']),0)),h:'Arbeitstage',cls:'t-U'},{k:'Krank',v:fmtN(ppl.reduce((s,p)=>s+absDays(p,days,['K']),0)),h:'Arbeitstage',cls:'t-K'}]);
+      h+=section('Standard-Bereich',`<label class="rule big"><span>Neue Mitarbeiter dieser Firma landen automatisch in</span><select id="shRule">${BEREICHE.map(b=>`<option ${(state.rules||{})[f]===b?'selected':''}>${b}</option>`).join('')}</select></label>`);
+      h+=section('Verteilung auf Bereiche',BEREICHE.map(b=>[b,ppl.filter(p=>p.bereich===b).length]).filter(x=>x[1]).map(([b,n])=>hbar(`<span class="dot" style="background:${BCOL[b]}"></span>${esc(b)}`,n,ppl.length,BCOL[b],['bereich',b])).join('')||'<div class="empty">–</div>');
+      const kws=[...new Set(days.map(isoWeek))];
+      h+=section('Ø anwesend pro Kalenderwoche',kws.map(k=>hbar(`KW ${k}`,avgPresent(ppl,daysOfKW(k)),ppl.length,FCOL[f],['week',k],` / ${ppl.length}`)).join(''));
+      h+=section(`Mitarbeiter <span class="cnt2">${ppl.length}</span>`,peopleList(ppl,days));
+      body.innerHTML=h;
+      body.querySelector('#shRule').onchange=e=>{ const b=e.target.value; (state.rules ||= {})[f]=b; const n=state.people.filter(p=>p.firma===f&&p.bereich!==b).length;
+        if(n && confirm(`Alle ${n} Mitarbeiter von ${f}, die woanders stehen, jetzt nach „${b}“ verschieben?`)) state.people.forEach(p=>{ if(p.firma===f) p.bereich=b; });
+        save(`${f} → ${b}`); };
+    }};
+}
+/* ---------- Bereich ---------- */
+function bereichView(b){
+  return {key:'b'+b,title:b,short:b,icon:'▦',color:BCOL[b],sub:'Bereich',
+    actions:[{label:'Nur diesen Bereich',onClick:()=>{ F.bereich=new Set([b]); closeSheet(); renderAll({anim:true}); }}],
+    render:body=>{
+      const days=selDays(), wd=days.filter(isWorkday); const ppl=sortPeople(visible().filter(p=>p.bereich===b));
+      const avg=avgPresent(ppl,days);
+      let h=tiles([{k:'Zugeteilt',v:ppl.length},{k:'Ø anwesend / Tag',v:fmtN(avg),cls:'t-X',h:ppl.length?Math.round(avg/ppl.length*100)+' %':''},{k:'Urlaub & frei',v:fmtN(ppl.reduce((s,p)=>s+absDays(p,days,['U','AB','ZA']),0)),h:'Arbeitstage',cls:'t-U'},{k:'Firmen',v:new Set(ppl.map(p=>p.firma)).size}]);
+      const firms=[...new Set(ppl.map(p=>p.firma))];
+      h+=section('Firmen in diesem Bereich',firms.map(f=>hbar(`<span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}`,ppl.filter(p=>p.firma===f).length,ppl.length,FCOL[f],['firm',f])).join('')||'<div class="empty">Niemand zugeteilt</div>');
+      if(ppl.length){
+        const mx=Math.max(1,...wd.map(d=>ppl.reduce((t,p)=>t+present(p,d),0)));
+        h+=section('Anwesend pro Tag',`<div class="daychart">${wd.map(d=>{const v=ppl.reduce((t,p)=>t+present(p,d),0);return `<div class="dc" ${OPEN('day',d+'|'+b)} data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${fmtN(v)} von ${ppl.length} anwesend"><i style="height:${Math.max(3,v/mx*100)}%;background:${BCOL[b]}"></i><span>${dObj(d).getUTCDate()}</span></div>`;}).join('')}</div><div class="note">Balken antippen = Tagesdetail</div>`);
+      }
+      h+=section(`Mitarbeiter <span class="cnt2">${ppl.length}</span>`,peopleList(ppl,days));
+      body.innerHTML=h;
+    }};
+}
+/* ---------- Status ---------- */
+function statusView(code){
+  const codes=code==='FREE'?['U','AB','ZA']:[code];
+  const name=code==='FREE'?'Urlaub & frei':ST[code]?.n||code;
+  return {key:'s'+code,title:name,short:name,icon:'●',color:{U:'#16a34a',AB:'#64748b',ZA:'#2563eb',K:'#dc2626',S:'#7c3aed',X:'#db2777',FREE:'#16a34a'}[code],sub:'Im gewählten Zeitraum und Filter',
+    render:body=>{
+      const days=selDays(); const vis=visible();
+      if(code==='X'){ body.innerHTML=section('Anwesend',peopleList(sortPeople(vis.filter(p=>days.some(d=>present(p,d)>0))),days,p=>`<span class="badge s-X">${fmtN(days.filter(isWorkday).reduce((s,d)=>s+present(p,d),0))} T da</span>`)); return; }
+      const ppl=vis.map(p=>[p,absDays(p,days,codes)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+      const tot=ppl.reduce((s,x)=>s+x[1],0);
+      let h=tiles([{k:'Personen',v:ppl.length},{k:'Arbeitstage gesamt',v:fmtN(tot)},{k:'Ø pro Person',v:ppl.length?fmtN(tot/ppl.length):'0'}]);
+      h+=section('Personen',ppl.length?`<div class="plist">${ppl.map(([p,n])=>`<div class="prow tall" ${OPEN('person',p.id)}>${avatarHTML(p)}<div class="pr-main"><div class="pr-n">${esc(fullName(p))}</div><div class="pr-s">${esc(p.firma)} · ${ranges(p,days,codes).map(r=>`${fmt(r.from)}${r.to!==r.from?'–'+fmt(r.to):''}`).join(', ')}</div></div><div class="pr-r"><span class="badge s-${codes[0]}">${fmtN(n)} T</span></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>`).join('')}</div>`:'<div class="empty">Keine Einträge</div>');
+      body.innerHTML=h;
+    }};
+}
+/* ---------- Woche ---------- */
+function weekView(k){
+  return {key:'w'+k,title:`Kalenderwoche ${k}`,short:`KW ${k}`,icon:`<b>${k}</b>`,color:'#6366f1',sub:`${fmtY(daysOfKW(k)[0])} – ${fmtY(daysOfKW(k).at(-1))}`,
+    render:body=>{
+      const vis=visible(); const ds=daysOfKW(k);
+      let h=section('Tage',`<div class="plist">${ds.map(d=>{const v=vis.reduce((t,p)=>t+present(p,d),0); const fr=vis.filter(p=>{const x=dayOf(p,d);return x&&['U','AB','ZA'].includes(x.s);}).length; const kr=vis.filter(p=>dayOf(p,d)?.s==='K').length;
+        return `<div class="prow" ${OPEN('day',d)}><span class="av day ${isHol(d)?'hol':isWE(d)?'we':''}">${dObj(d).getUTCDate()}</span><div class="pr-main"><div class="pr-n">${dayLabel(d)} ${dayTag(d)}</div><div class="pr-s">${fmtN(v)} anwesend · ${fr} frei${kr?` · ${kr} krank`:''}</div></div><div class="pr-r"><span class="mini"><i style="width:${vis.length?Math.round(v/vis.length*100):0}%"></i></span></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>`;}).join('')}</div>`);
+      body.innerHTML=h;
+    }};
+}
+/* ---------- Kennzahlen ---------- */
+function kpiView(which){
+  const vis=visible(), days=selDays(), wd=days.filter(isWorkday);
+  if(which==='people') return {key:'k1',title:'Mitarbeiter',short:'Mitarbeiter',icon:'👥',color:'#3b6cff',sub:`${vis.length} im Filter · ${state.people.length} gesamt`,
+    render:body=>{ const mf=Math.max(1,...FIRMEN.map(f=>vis.filter(p=>p.firma===f).length)), mb=Math.max(1,...BEREICHE.map(b=>vis.filter(p=>p.bereich===b).length));
+      body.innerHTML=section('Nach Firma',FIRMEN.map(f=>hbar(`<span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}`,vis.filter(p=>p.firma===f).length,mf,FCOL[f],['firm',f])).join(''))
+        +section('Nach Bereich',BEREICHE.map(b=>hbar(`<span class="dot" style="background:${BCOL[b]}"></span>${esc(b)}`,vis.filter(p=>p.bereich===b).length,mb,BCOL[b],['bereich',b])).join(''))
+        +section('Alle Personen',peopleList(sortPeople(vis),days)); }};
+  if(which==='avg') return {key:'k2',title:'Anwesenheit pro Tag',short:'Anwesenheit',icon:'📈',color:'#0ea5e9',sub:`${wd.length} Arbeitstage · ${vis.length} Personen im Filter`,
+    render:body=>{ const per=wd.map(d=>vis.reduce((t,p)=>t+present(p,d),0)); const mx=Math.max(1,...per);
+      const best=wd[per.indexOf(Math.max(...per))], worst=wd[per.indexOf(Math.min(...per))];
+      body.innerHTML=tiles([{k:'Ø pro Tag',v:fmtN(per.reduce((a,b)=>a+b,0)/(per.length||1)),cls:'t-X'},{k:'Höchster Tag',v:fmtN(Math.max(...per)),h:best?dayLabel(best):'',open:best?['day',best]:null},{k:'Niedrigster Tag',v:fmtN(Math.min(...per)),h:worst?dayLabel(worst):'',open:worst?['day',worst]:null}])
+        +section('Alle Arbeitstage',`<div class="daychart tall">${wd.map((d,i)=>`<div class="dc" ${OPEN('day',d)} data-tip="${dayLabel(d)}: ${fmtN(per[i])} anwesend"><i style="height:${Math.max(3,per[i]/mx*100)}%"></i><span>${dObj(d).getUTCDate()}</span></div>`).join('')}</div>`)
+        +section('Pro Woche',[...new Set(wd.map(isoWeek))].map(k=>hbar(`KW ${k}`,avgPresent(vis,daysOfKW(k)),vis.length,'#0ea5e9',['week',k],` / ${vis.length}`)).join('')); }};
+  if(which==='free') return statusView('FREE');
+  if(which==='range') return {key:'k4',title:'Zeitraum',short:'Zeitraum',icon:'📅',color:'#6366f1',sub:`${fmtY(days[0])} – ${fmtY(days.at(-1))}`,
+    render:body=>{ const kws=[...new Set(days.map(isoWeek))];
+      body.innerHTML=tiles([{k:'Arbeitstage',v:wd.length},{k:'Feiertage',v:days.filter(isHol).length,cls:'t-K'},{k:'Brückentage',v:days.filter(d=>CAL[d]==='betriebsruhe').length,cls:'t-U'},{k:'Wochen',v:kws.length}])
+        +section('Kalender',`<div class="mcal">${WD.map(w=>`<b>${w}</b>`).join('')}${kws.map(k=>daysOfKW(k).map(d=>`<div class="mc ${isHol(d)?'hol':isWE(d)?'we':CAL[d]==='betriebsruhe'?'br':''} ${days.includes(d)?'':'off'}" ${OPEN('day',d)} data-tip="${dayLabel(d)}"><span>${dObj(d).getUTCDate()}</span><small>${fmtN(vis.reduce((t,p)=>t+present(p,d),0))}</small></div>`).join('')).join('')}</div><div class="note">Zahl = anwesende Personen · antippen = Tagesdetail</div>`)
+        +section('Wochen',kws.map(k=>hbar(`KW ${k}`,avgPresent(vis,daysOfKW(k)),vis.length,'#6366f1',['week',k],` / ${vis.length}`)).join('')); }};
+}
+
+/* ---------- Tooltip ---------- */
+let tipEl=null;
+document.addEventListener('pointerover',e=>{
+  if(e.pointerType==='touch') return;
+  const t=e.target.closest?.('[data-tip]'); if(!t){ if(tipEl) tipEl.style.opacity=0; return; }
+  if(!tipEl){ tipEl=document.createElement('div'); tipEl.className='tip'; document.body.append(tipEl); }
+  tipEl.textContent=t.dataset.tip; const r=t.getBoundingClientRect();
+  tipEl.style.opacity=1; const w=tipEl.offsetWidth;
+  tipEl.style.left=Math.min(innerWidth-w-8,Math.max(8,r.left+r.width/2-w/2))+'px';
+  tipEl.style.top=(r.top-tipEl.offsetHeight-8<4? r.bottom+8 : r.top-tipEl.offsetHeight-8)+'px';
+});
+addEventListener('scroll',()=>{ if(tipEl) tipEl.style.opacity=0; },true);
+
 /* ---------- misc ---------- */
 function toast(m){
   document.querySelectorAll('.toast').forEach(t=>t.remove());
@@ -556,6 +754,23 @@ function renderAll(o={}){
   closePop(); syncFilters(); renderKPIs();
   document.getElementById('editInfo').textContent = state.changed ? `${state.edits} manuelle Änderung(en), zuletzt ${new Date(state.changed).toLocaleString('de-DE')}` : 'keine manuellen Änderungen';
   if(view==='board') renderBoard(o.anim); else if(view==='grid') renderGrid(o.anim); else renderFirms(o.anim);
+  renderTbInfo();
+}
+function renderTbInfo(){
+  const el=document.getElementById('tbInfo'); if(!el) return;
+  const t=[]; const vis=visible();
+  t.push(`<span class="ti">${vis.length} Personen</span>`);
+  if(F.kw.size) t.push(`<span class="ti">KW ${[...F.kw].join(', ')}</span>`);
+  if(F.firma.size) t.push(`<span class="ti">${F.firma.size} Firma${F.firma.size>1?'en':''}</span>`);
+  if(F.bereich.size) t.push(`<span class="ti">${[...F.bereich].map(esc).join(', ')}</span>`);
+  if(F.q) t.push(`<span class="ti">„${esc(F.q)}“</span>`);
+  el.innerHTML=t.join('');
+}
+{ const tb=document.getElementById('tabbar');
+  const io=new IntersectionObserver(([e])=>tb.classList.toggle('stuck',e.intersectionRatio<1),{threshold:[1],rootMargin:'-1px 0px 0px 0px'});
+  io.observe(tb);
+  document.getElementById('tbTop').onclick=()=>document.querySelector('.filters')?.scrollIntoView({behavior:'smooth',block:'start'});
+  document.getElementById('tbPrint').onclick=()=>document.getElementById('btnPrint').click();
 }
 if(state){ applyData(); renderAll({anim:'view'}); } else showWelcome();
 requestAnimationFrame(moveInd);
