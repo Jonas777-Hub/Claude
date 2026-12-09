@@ -498,10 +498,12 @@ function ranges(p,days,types){
     const x=dayOf(p,d); const hit=x&&types.includes(x.s);
     if(hit && countDay(d)){
       const lbl=(x.h?'½ ':'')+ST[x.s].n;
-      if(cur && cur.lbl===lbl && cur.open){ cur.to=d; cur.n+= x.h?0.5:1; }
-      else { cur={from:d,to:d,lbl,t:x.s,n:x.h?0.5:1,open:true}; out.push(cur); }
+      const w=isWorkday(d)?(x.h?0.5:1):0;
+      if(cur && cur.t===x.s && cur.open){ cur.to=d; cur.n+= x.h?0.5:1; cur.wd+=w; if(cur.lbl!==lbl && !(isClosed(d)&&x.h)) cur.lbl=ST[x.s].n; }
+      else { cur={from:d,to:d,lbl:isClosed(d)&&x.h?ST[x.s].n:lbl,t:x.s,n:x.h?0.5:1,wd:w,open:true}; out.push(cur); }
     } else if(isWorkday(d) && cur) cur.open=false;
   }
+  out.forEach(r=>r.kt=Math.round((dObj(r.to)-dObj(r.from))/864e5)+1);
   return out;
 }
 function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
@@ -518,18 +520,18 @@ function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
     for(const f of fs){ const l=people.filter(p=>p.firma===f);
       h+=`<div class="ppage${l.length>16?' dense':''}${l.length>26?' xdense':''}" style="--fc:${FCOL[f]||'#334'}"><div class="phead"><div><div class="eyebrow">Urlaubs- / Abwesenheitsliste</div><h1>${esc(f)}</h1></div>
         <div class="pmeta"><div><span>Zeitraum</span>${span}</div><div><span>Kalenderwochen</span>KW ${kws.join(', ')}</div><div><span>Stand</span>${today} · ${l.length} Mitarbeiter</div></div></div>
-        <div class="plegend">Aufgenommen: ${types.map(t=>tl[t]).join(' · ')}${days.some(isClosed)?` · <b>Betrieb geschlossen: ${days.filter(isClosed).map(d=>WD[wdIdx(d)]+' '+fmt(d)).join(' und ')}</b> (alle daheim)`:''}</div>
-        <table class="ptab"><thead><tr><th class="c0">#</th><th class="c1">Mitarbeiter</th><th class="c2">Eingetragen (Arbeitstage)</th><th class="c3">Tage</th><th class="c4">Unterschrift Mitarbeiter</th></tr></thead><tbody>`;
-      l.forEach((p,i)=>{ const r=ranges(p,days,types); const tot=r.reduce((s,x)=>s+x.n,0);
-        h+=`<tr class="${r.length?'has':'empty'}"><td class="c0">${i+1}</td><td class="c1"><b>${esc(fullName(p))}</b><small>Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</small></td><td class="c2">${r.length?r.map(x=>`<div class="rg"><span class="ptg ${x.t}">${x.lbl.startsWith('½')?'½ ':''}${tl[x.t]}</span><span class="rd">${WD[wdIdx(x.from)]} ${fmt(x.from)}${x.to!==x.from?' – '+WD[wdIdx(x.to)]+' '+fmt(x.to):''}</span><em>${fmtN(x.n)} T</em></div>`).join(''):'<span class="none">– keine Einträge –</span>'}</td><td class="c3">${tot?fmtN(tot):'–'}</td><td class="c4"></td></tr>`; });
+        <div class="plegend"><b>Kalendertage</b> = alle Tage von–bis · <b>Arbeitstage</b> = davon Tage, an denen gearbeitet werden müsste<br>Aufgenommen: ${types.map(t=>tl[t]).join(' · ')}${days.some(isClosed)?` · <b>Betrieb geschlossen: ${days.filter(isClosed).map(d=>WD[wdIdx(d)]+' '+fmt(d)).join(' und ')}</b> (alle daheim)`:''}</div>
+        <table class="ptab"><thead><tr><th class="c0">#</th><th class="c1">Mitarbeiter</th><th class="c2">Eingetragen</th><th class="c3">Kalender&shy;tage</th><th class="c3 c3b">Arbeits&shy;tage</th><th class="c4">Unterschrift Mitarbeiter</th></tr></thead><tbody>`;
+      l.forEach((p,i)=>{ const r=ranges(p,days,types); const kt=r.reduce((s,x)=>s+x.kt,0), at=r.reduce((s,x)=>s+x.wd,0);
+        h+=`<tr class="${r.length?'has':'empty'}"><td class="c0">${i+1}</td><td class="c1"><b>${esc(fullName(p))}</b><small>Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</small></td><td class="c2">${r.length?r.map(x=>`<div class="prg"><span class="ptg ${x.t}">${x.lbl.startsWith('½')?'½ ':''}${({ZA:'Zeitausgl.'})[x.t]||tl[x.t]}</span><span class="rd">${WD[wdIdx(x.from)]} ${fmt(x.from)}${x.to!==x.from?' – '+WD[wdIdx(x.to)]+' '+fmt(x.to):''}</span>${r.length>1?`<em>${x.kt} T · ${fmtN(x.wd)} AT</em>`:''}</div>`).join(''):'<span class="none">– keine Einträge –</span>'}</td><td class="c3">${r.length?kt:'–'}</td><td class="c3 c3b">${r.length?fmtN(at):'–'}</td><td class="c4"></td></tr>`; });
       h+=`</tbody></table><p class="pnote">Bitte Einträge prüfen und mit Unterschrift bestätigen. Abweichungen sofort beim Teamleiter melden.</p>${foot(f)}</div>`; }
   } else {
-    for(const p of people){ const r=ranges(p,days,types); const tot=r.reduce((s,x)=>s+x.n,0);
+    for(const p of people){ const r=ranges(p,days,types); const kt=r.reduce((s,x)=>s+x.kt,0), at=r.reduce((s,x)=>s+x.wd,0);
       h+=`<div class="pslip ppage" style="--fc:${FCOL[p.firma]||'#334'}"><div class="phead"><div><div class="eyebrow">Urlaubs- / Abwesenheitsbestätigung</div><h1>${esc(fullName(p))}</h1></div>
         <div class="pmeta"><div><span>Firma</span>${esc(p.firma)}</div><div><span>Pers.-Nr. · Bereich</span>${esc(p.pnr)} · ${esc(p.bereich)}</div><div><span>Zeitraum</span>${span}</div></div></div>
-      <table class="ptab"><thead><tr><th>Von</th><th>Bis</th><th>Art</th><th>Arbeitstage</th></tr></thead><tbody>
-      ${r.length?r.map(x=>`<tr><td>${WD[wdIdx(x.from)]} ${fmtY(x.from)}</td><td>${WD[wdIdx(x.to)]} ${fmtY(x.to)}</td><td>${esc(x.lbl)}</td><td>${fmtN(x.n)}</td></tr>`).join(''):'<tr><td colspan="4">Keine Einträge im Zeitraum</td></tr>'}
-      <tr class="sum"><td colspan="3"><b>Summe</b></td><td><b>${fmtN(tot)}</b></td></tr></tbody></table>
+      <table class="ptab"><thead><tr><th>Von</th><th>Bis</th><th>Art</th><th>Kalendertage</th><th>Arbeitstage</th></tr></thead><tbody>
+      ${r.length?r.map(x=>`<tr><td>${WD[wdIdx(x.from)]} ${fmtY(x.from)}</td><td>${WD[wdIdx(x.to)]} ${fmtY(x.to)}</td><td>${esc(x.lbl)}</td><td>${x.kt}</td><td><b>${fmtN(x.wd)}</b></td></tr>`).join(''):'<tr><td colspan="5">Keine Einträge im Zeitraum</td></tr>'}
+      <tr class="sum"><td colspan="3"><b>Summe</b></td><td><b>${kt}</b></td><td><b>${fmtN(at)}</b></td></tr></tbody></table>
       <div class="pcal"><div class="h"></div>${WD.map(w=>`<div class="h">${w}</div>`).join('')}
       ${kws.map(k=>`<div class="h">KW ${k}</div>`+daysOfKW(k).map(d=>{const x=dayOf(p,d);const show=x&&types.includes(x.s);return `<div class="${show?'s-'+x.s+(x.h?' half':''):isHol(d)?'hol':isWE(d)?'we':isClosed(d)?'cl':''}">${fmt(d)}<br>${show?esc((x.h?'½ ':'')+ST[x.s].sh):isHol(d)?'Feiertag':isClosed(d)?'geschlossen':''}</div>`;}).join('')).join('')}</div>
       <p class="chk">☐ Die Angaben sind korrekt &nbsp;&nbsp;&nbsp; ☐ Abweichung (bitte notieren): ______________________________________</p>
@@ -788,26 +790,33 @@ const getProg=()=>{ try{ return JSON.parse(localStorage.getItem(PROG_KEY))||{}; 
 const setProg=pr=>{ try{ localStorage.setItem(PROG_KEY,JSON.stringify(pr)); }catch(e){ toast('Speichern fehlgeschlagen'); } };
 const hpd=()=>getProg().hpd||10;
 const progKey=k=>{ const d=daysOfKW(k)[0]; return dObj(d).getUTCFullYear()+(isoWeek(d)===1&&dObj(d).getUTCMonth()===11?1:0)+'-'+k; };
-function capacity(b,k){ const ppl=active().filter(p=>p.bereich===b); const wd=daysOfKW(k).filter(d=>DAYS.includes(d)&&isWorkday(d));
-  const pt=wd.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0); return {pt,h:pt*hpd(),wd:wd.length,n:ppl.length}; }
+const npSet=()=>new Set(getProg().np||[]);
+function capacity(b,k){ const np=npSet(); const ppl=active().filter(p=>p.bereich===b&&!np.has(pkey(p))); const wd=daysOfKW(k).filter(d=>DAYS.includes(d)&&isWorkday(d));
+  const ph=getProg().ph||{}; const hOf=p=>ph[pkey(p)]??hpd();
+  const pt=wd.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0);
+  const h=wd.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d)*hOf(p),0),0);
+  return {pt,h:Math.round(h*10)/10,wd:wd.length,n:ppl.length,cust:ppl.some(p=>ph[pkey(p)]!=null)}; }
 function loadVerdict(soll,c){
   if(soll==null||soll==='') return {cls:'none',t:'kein Programm',d:''};
   const diff=c.h-soll; const per=c.wd?c.wd*hpd():0; const ppl=per?Math.abs(diff)/per:0;
   const r=c.h?soll/c.h:Infinity;
-  if(r>1.05) return {cls:'over',t:'Überlast',d:`${fmtN(-diff)} h zu viel Arbeit · ≈ ${fmtN(Math.round(ppl*10)/10)} Person${ppl>1.05?'en':''} fehlen`};
-  if(r<0.95) return {cls:'under',t:'Unterlast',d:`${fmtN(diff)} h Luft · ≈ ${fmtN(Math.round(ppl*10)/10)} Person${ppl>1.05?'en':''} zu viel`};
+  if(r>1.05) return {cls:'over',t:'Überlast',d:`${fmtN(-diff)} h zu viel Arbeit · ≈ ${fmtN(Math.round(ppl*10)/10)} Person${Math.abs(ppl-1)<0.05?'':'en'} fehlen`};
+  if(r<0.95) return {cls:'under',t:'Unterlast',d:`${fmtN(diff)} h Luft · ≈ ${fmtN(Math.round(ppl*10)/10)} Person${Math.abs(ppl-1)<0.05?'':'en'} zu viel`};
   return {cls:'ok',t:'passt',d:`${diff>=0?'+':''}${fmtN(diff)} h`};
 }
 function progSection(b){
   const pr=getProg(); const mine=pr[b]||{}; const sel=F.kw.size?[...F.kw]:KWS;
   const rows=KWS.map(k=>{ const c=capacity(b,k); const e=mine[progKey(k)]; const soll=e?.soll; const v=loadVerdict(soll,c); const pct=soll&&c.h?Math.round(soll/c.h*100):null;
     return `<tr class="${sel.includes(k)?'':'dim'}" data-k="${k}"><td><b>KW ${k}</b><small>${c.wd} AT</small></td>
-      <td>${fmtN(c.h)} h<small>${fmtN(c.pt)} Pers.-Tage × ${hpd()} h</small></td>
+      <td>${fmtN(c.h)} h<small>${fmtN(c.pt)} Pers.-Tage × ${c.cust?'eigene Std.':hpd()+' h'}${c.n?'':' · niemand in der Kapazität'}</small></td>
       <td><input type="text" inputmode="decimal" class="psoll" data-k="${k}" value="${soll!=null?String(soll).replace('.',','):''}" placeholder="Soll h"></td>
       <td><span class="ld ${v.cls}">${v.t}${pct!=null?` · ${pct} %`:''}</span><small>${v.d}</small></td></tr>`; }).join('');
   return `<section class="sec2 prog"><div class="sec2-h"><h3>📋 Wochenprogramm & Auslastung</h3><span class="note">Kapazität = anwesende Mitarbeiter × <input type="text" inputmode="decimal" id="pHpd" value="${hpd()}" class="phpd"> h pro Tag</span></div>
     <div class="pup"><label class="btn primary" for="pFile">📷 Wochenprogramm hochladen</label><input type="file" id="pFile" accept="image/*" hidden><span class="note">Screenshot vom Wochenprogramm – die Stunden werden direkt im Browser ausgelesen (nichts wird hochgeladen). Danach prüfen und ggf. korrigieren.</span></div>
     <div id="pOcr"></div>
+    ${(()=>{ const all=sortPeople(active().filter(p=>p.bereich===b)).sort((x,y)=>rank(y)-rank(x)); const np=npSet(); const out=all.filter(p=>np.has(pkey(p))).length;
+      return `<details class="pnp" ${out||getProg().npOpen?'open':''}><summary><b>Mitarbeiter in der Kapazität: ${all.length-out} von ${all.length}</b>${out?` <span class="ld under">${out} nicht am Produkt</span>`:''} <span class="note">– Haken raus = arbeitet nicht am Produkt (z. B. Vorbereitung) · rechts: Stunden pro Tag aktiv am Produkt (leer = Standard)</span></summary>
+      <div class="pnpl">${all.map(p=>`<label class="pk-row"><input type="checkbox" class="pnpc" value="${esc(pkey(p))}" ${np.has(pkey(p))?'':'checked'}><span class="pk-nm">${esc(fullName(p))}</span><span class="note">${esc(p.firma)}${p.ts?' · Teamsprecher':''}${p.tl?' · Teamleiter':''}</span><span class="phw" data-tip="Stunden pro Tag aktiv am Produkt"><input type="text" inputmode="decimal" class="phi" data-k="${esc(pkey(p))}" value="${(getProg().ph||{})[pkey(p)]!=null?String(getProg().ph[pkey(p)]).replace('.',','):''}" placeholder="${hpd()}" ${np.has(pkey(p))?'disabled':''}> h/Tag</span></label>`).join('')||'<div class="empty">Niemand zugeteilt</div>'}</div></details>`; })()}
     <div class="ptw"><table class="ptbl"><thead><tr><th>Woche</th><th>Kapazität</th><th>Soll (Programm)</th><th>Ergebnis</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 function progSave(b,k,val){
@@ -819,6 +828,9 @@ function progSave(b,k,val){
 function progWire(body,b){
   const re=()=>refreshSheet();
   body.querySelectorAll('.psoll').forEach(i=>{ i.onfocus=()=>{ body.dataset.pk=i.dataset.k; }; i.onchange=()=>{ progSave(b,Number(i.dataset.k),i.value.trim()); re(); }; });
+  body.querySelectorAll('.pnpc').forEach(c=>c.onchange=()=>{ const pr=getProg(); const np=new Set(pr.np||[]); c.checked?np.delete(c.value):np.add(c.value); pr.np=[...np]; pr.npOpen=true; setProg(pr); re(); });
+  body.querySelectorAll('.phi').forEach(i=>{ i.onclick=e=>e.preventDefault(); i.onchange=()=>{ const pr=getProg(); pr.ph=pr.ph||{}; const v=i.value.trim(); const n=parseFloat(v.replace(',','.'));
+    if(v===''||isNaN(n)) delete pr.ph[i.dataset.k]; else if(n>=0&&n<=24) pr.ph[i.dataset.k]=n; pr.npOpen=true; setProg(pr); re(); }; });
   const hp=body.querySelector('#pHpd'); hp.onchange=()=>{ const n=parseFloat(hp.value.replace(',','.')); if(n>0&&n<=24){ const pr=getProg(); pr.hpd=n; setProg(pr); } re(); };
   body.querySelector('#pFile').onchange=e=>{ const f=e.target.files[0]; if(f) progOCR(f,b,body); };
 }

@@ -618,6 +618,13 @@ table.grid thead th.cl{background:#475569;color:#fff}
 .pup label.btn{cursor:pointer}
 .pup .note{flex:1;min-width:220px}
 .ptw{overflow-x:auto}
+.pnp{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:10px}
+.pnp summary{cursor:pointer;font-size:13px;line-height:1.6}
+.pnpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 10px;margin-top:6px}
+.pnpl .pk-row .note{margin-left:auto}
+.phw{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);flex:none;white-space:nowrap}
+.pk-row input.phi{width:46px;height:auto;flex:none;padding:4px 6px;font:inherit;font-weight:700;text-align:center;font-size:12.5px}
+.pk-row input.phi:disabled{opacity:.4}
 .ptbl{width:100%;border-collapse:collapse;font-size:13px}
 .ptbl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
 .ptbl td{padding:8px;border-bottom:1px solid var(--line2);vertical-align:middle}
@@ -694,29 +701,35 @@ table.grid thead th.cl{background:#475569;color:#fff}
 #printArea .pmeta{display:grid;grid-template-columns:auto auto auto;gap:1mm 6mm;font-size:9pt;text-align:left}
 #printArea .pmeta span{display:block;font-size:7pt;text-transform:uppercase;letter-spacing:.1em;color:#777}
 #printArea .plegend{font-size:8.5pt;color:#555;margin:0 0 3mm}
-#printArea .ptab{border-collapse:separate;border-spacing:0;width:100%;border:1px solid #c9ccd3;border-radius:2mm;overflow:hidden}
+#printArea .ptab{table-layout:fixed;border-collapse:separate;border-spacing:0;width:100%;border:1px solid #c9ccd3;border-radius:2mm;overflow:hidden}
 #printArea .ptab th{background:#f1f2f5;color:#333;font-size:8pt;text-transform:uppercase;letter-spacing:.08em;font-weight:700;border:none;border-bottom:1px solid #c9ccd3;padding:2.2mm 2.5mm}
 #printArea .ptab td{border:none;border-bottom:1px solid #e1e3e8;padding:2.4mm 2.5mm;font-size:9.5pt;vertical-align:middle}
 #printArea .ptab tr:last-child td{border-bottom:none}
 #printArea .ptab tbody tr:nth-child(even) td{background:#fafbfc}
 #printArea .ptab tr{page-break-inside:avoid;break-inside:avoid}
-#printArea .ptab .c0{width:7mm;color:#888;text-align:center}
-#printArea .ptab .c1{width:30%}
+#printArea .ptab .c0{width:8mm;color:#888;text-align:center}
+#printArea .ptab .c1{width:44mm}
 #printArea .ptab .c1 small{display:block;color:#777;font-size:7.5pt;margin-top:.4mm}
-#printArea .ptab .c3{width:12mm;text-align:center;font-weight:700}
-#printArea .ptab td.c4{width:44mm;border-left:1px solid #e1e3e8;height:11mm}
-#printArea .ptab .rg{display:flex;align-items:center;gap:2.5mm;margin:.5mm 0;white-space:nowrap}
-#printArea .ptab .rg em{color:#777;font-style:normal;font-size:8.5pt}
-#printArea .ptg{flex:none;width:22mm;text-align:center;font-size:7.5pt;font-weight:700;padding:.4mm 0;border-radius:1mm;background:#e8eaee;color:#333}
+#printArea .ptab .c3{width:15mm;text-align:center;font-weight:600;color:#555}
+#printArea .ptab .c3.c3b{font-weight:800;color:#111}
+#printArea .ptab th.c3{font-size:7pt;letter-spacing:.04em;hyphens:manual}
+#printArea .ptab .c4{width:34mm}
+#printArea .ptab td.c4{width:34mm;border-left:1px solid #e1e3e8;height:11mm}
+#printArea .ptab .prg{display:flex;align-items:center;gap:2mm;margin:.3mm 0;white-space:nowrap;line-height:1.25}
+#printArea .ptab .prg em{color:#777;font-style:normal;font-size:7.5pt;margin-left:auto}
+#printArea .ptab td.c2{overflow:hidden}
+#printArea .ptg{flex:none;width:16mm;text-align:center;font-size:7.5pt;font-weight:700;padding:.4mm 0;border-radius:1mm;background:#e8eaee;color:#333}
 #printArea .ptg.U{background:#fde3a7;color:#8a4b00}#printArea .ptg.AB{background:#fde3a7;color:#8a4b00}#printArea .ptg.ZA{background:#dbeafe;color:#1e40af}#printArea .ptg.K{background:#fee2e2;color:#991b1b}
-#printArea .ptab .rd{min-width:34mm}
+#printArea .ptab .rd{font-size:9pt}
 #printArea .dense .ptab td{padding:.6mm 2.5mm;font-size:8.8pt;line-height:1.15}
 #printArea .dense .ptab td.c4{height:7mm}
 #printArea .dense .ptab .c1 small{font-size:7pt;margin-top:0}
 #printArea .dense .ptab th{padding:1.5mm 2.5mm}
 #printArea .dense .phead{padding-bottom:3mm}
-#printArea .dense .pfoot{margin-top:9mm}
-#printArea .dense .pfoot .flab{margin-bottom:6mm}
+#printArea .dense .pfoot{margin-top:6mm}
+#printArea .dense .pfoot .flab{margin-bottom:5mm}
+#printArea .dense .plegend{font-size:7.8pt;margin-bottom:2mm}
+#printArea .dense .pnote{margin-top:2mm}
 #printArea .xdense .ptab td{padding:.4mm 2.5mm;font-size:8.3pt}
 #printArea .xdense .ptab td.c4{height:6mm}
 #printArea .ptab thead{display:table-header-group}
