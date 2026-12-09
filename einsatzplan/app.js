@@ -800,9 +800,9 @@ function loadVerdict(soll,c){
   if(soll==null||soll==='') return {cls:'none',t:'kein Programm',d:''};
   const diff=c.h-soll; const per=c.wd?c.wd*hpd():0; const ppl=per?Math.abs(diff)/per:0;
   const r=c.h?soll/c.h:Infinity;
-  if(r>1.05) return {cls:'over',t:'Überlast',d:`${fmtN(-diff)} h zu viel Arbeit · ≈ ${fmtN(Math.round(ppl*10)/10)} Person${Math.abs(ppl-1)<0.05?'':'en'} fehlen`};
-  if(r<0.95) return {cls:'under',t:'Unterlast',d:`${fmtN(diff)} h Luft · ≈ ${fmtN(Math.round(ppl*10)/10)} Person${Math.abs(ppl-1)<0.05?'':'en'} zu viel`};
-  return {cls:'ok',t:'passt',d:`${diff>=0?'+':''}${fmtN(diff)} h`};
+  if(r>1.05) return {cls:'over',t:'Überlast – schaffen wir nicht',d:`${fmtN(-diff)} h zu viel Arbeit · ≈ ${fmtN(Math.round(ppl*10)/10)} Person${Math.abs(ppl-1)<0.05?'':'en'} fehlen`};
+  if(r<0.95) return {cls:'under',t:'Unterlast – schaffen wir',d:`${fmtN(diff)} h Luft · ≈ ${fmtN(Math.round(ppl*10)/10)} Person${Math.abs(ppl-1)<0.05?'':'en'} zu viel`};
+  return {cls:'ok',t:'passt – schaffen wir',d:`${diff>=0?'+':''}${fmtN(diff)} h`};
 }
 function progSection(b){
   const pr=getProg(); const mine=pr[b]||{}; const sel=F.kw.size?[...F.kw]:KWS;
@@ -810,9 +810,9 @@ function progSection(b){
     return `<tr class="${sel.includes(k)?'':'dim'}" data-k="${k}"><td><b>KW ${k}</b><small>${c.wd} AT</small></td>
       <td>${fmtN(c.h)} h<small>${fmtN(c.pt)} Pers.-Tage × ${c.cust?'eigene Std.':hpd()+' h'}${c.n?'':' · niemand in der Kapazität'}</small></td>
       <td><input type="text" inputmode="decimal" class="psoll" data-k="${k}" value="${soll!=null?String(soll).replace('.',','):''}" placeholder="Soll h"></td>
-      <td><span class="ld ${v.cls}">${v.t}${pct!=null?` · ${pct} %`:''}</span><small>${v.d}</small></td></tr>`; }).join('');
+      <td><span class="ld ${v.cls}">${v.t}${pct!=null?` · ${pct} %`:''}</span><small>${v.d}</small>${e?.rows?`<div class="pacts"><button class="lnk" data-proj="${k}">📄 ${e.rows.length} Vorgänge</button><button class="lnk del" data-pdel="${k}">🗑 löschen</button></div>`:e?`<div class="pacts"><button class="lnk del" data-pdel="${k}">🗑 löschen</button></div>`:''}</td></tr>`; }).join('');
   return `<section class="sec2 prog"><div class="sec2-h"><h3>📋 Wochenprogramm & Auslastung</h3><span class="note">Kapazität = anwesende Mitarbeiter × <input type="text" inputmode="decimal" id="pHpd" value="${hpd()}" class="phpd"> h pro Tag</span></div>
-    <div class="pup"><label class="btn primary" for="pFile">📷 Wochenprogramm hochladen</label><input type="file" id="pFile" accept="image/*" hidden><span class="note">Screenshot vom Wochenprogramm – die Stunden werden direkt im Browser ausgelesen (nichts wird hochgeladen). Danach prüfen und ggf. korrigieren.</span></div>
+    <div class="pup"><label class="btn primary" for="pFile">📷 Wochenprogramm hochladen</label><input type="file" id="pFile" accept="image/*" multiple hidden>${Object.keys(mine).some(k=>/^\d{4}-\d+$/.test(k))?'<button class="btn small" id="pDelAll">🗑 Wochenprogramm löschen</button>':''}<span class="note">Ein oder mehrere Screenshots der Steuertafel (auch mehrere auf einmal). Die Plan-Stunden werden direkt im Browser ausgelesen – nichts wird hochgeladen.</span></div>
     <div id="pOcr"></div>
     ${(()=>{ const all=sortPeople(active().filter(p=>p.bereich===b)).sort((x,y)=>rank(y)-rank(x)); const np=npSet(); const out=all.filter(p=>np.has(pkey(p))).length;
       return `<details class="pnp" ${out||getProg().npOpen?'open':''}><summary><b>Mitarbeiter in der Kapazität: ${all.length-out} von ${all.length}</b>${out?` <span class="ld under">${out} nicht am Produkt</span>`:''} <span class="note">– Haken raus = arbeitet nicht am Produkt (z. B. Vorbereitung) · rechts: Stunden pro Tag aktiv am Produkt (leer = Standard)</span></summary>
@@ -832,7 +832,10 @@ function progWire(body,b){
   body.querySelectorAll('.phi').forEach(i=>{ i.onclick=e=>e.preventDefault(); i.onchange=()=>{ const pr=getProg(); pr.ph=pr.ph||{}; const v=i.value.trim(); const n=parseFloat(v.replace(',','.'));
     if(v===''||isNaN(n)) delete pr.ph[i.dataset.k]; else if(n>=0&&n<=24) pr.ph[i.dataset.k]=n; pr.npOpen=true; setProg(pr); re(); }; });
   const hp=body.querySelector('#pHpd'); hp.onchange=()=>{ const n=parseFloat(hp.value.replace(',','.')); if(n>0&&n<=24){ const pr=getProg(); pr.hpd=n; setProg(pr); } re(); };
-  body.querySelector('#pFile').onchange=e=>{ const f=e.target.files[0]; if(f) progOCR(f,b,body); };
+  body.querySelector('#pFile').onchange=e=>{ const fs=[...e.target.files]; if(fs.length) progUpload(fs,b,body); };
+  body.querySelector('#pDelAll')?.addEventListener('click',()=>{ if(!confirm(`Wochenprogramm für ${b} komplett löschen (alle Wochen)?`)) return; const pr=getProg(); pr[b]={}; setProg(pr); toast('Wochenprogramm gelöscht'); re(); });
+  body.querySelectorAll('[data-pdel]').forEach(x=>x.onclick=()=>{ const k=Number(x.dataset.pdel); if(!confirm(`Wochenprogramm KW ${k} für ${b} löschen?`)) return; progSave(b,k,''); toast(`KW ${k} gelöscht`); re(); });
+  body.querySelectorAll('[data-proj]').forEach(x=>x.onclick=()=>openSheet(projView(b,Number(x.dataset.proj)),true));
 }
 let tessP=null;
 function loadTess(){ if(window.Tesseract) return Promise.resolve(); if(tessP) return tessP;
@@ -856,31 +859,133 @@ function parseProg(text){
   const kwsIn=[...text.matchAll(/\bKW\s*[:.]?\s*(\d{1,2})\b/gi)].map(m=>Number(m[1]));
   return {byKW,total,how,kwsIn:[...new Set(kwsIn)],nums:[...new Map(nums.map(n=>[n.v,n])).values()].sort((a,b)=>b.u-a.u).slice(0,40)};
 }
-async function progOCR(file,b,body){
-  const box=body.querySelector('#pOcr'); const url=URL.createObjectURL(file);
-  box.innerHTML=`<div class="pocr"><img src="${url}" alt="Wochenprogramm"><div class="pinfo"><div class="pst"><span class="spin"></span> Texterkennung läuft … <span id="pPct"></span></div></div></div>`;
+/* --- Steuertafel (SAP) aus Screenshots lesen --- */
+const ppNum=t=>parseFloat(String(t).replace(/\s/g,'').replace(',','.'));
+const keyOfYW=yw=>`20${yw.slice(0,2)}-${Number(yw.slice(2,4))}`;
+function stapRowsFromWords(words,lines){
+  const W=words.filter(w=>w.t&&w.t.trim()&&w.x1>w.x0);
+  if(!W.length) return [];
+  const sl=lines.filter(l=>l.x1-l.x0>200).map(l=>(l.y1-l.y0)/(l.x1-l.x0)).sort((a,b)=>a-b);
+  const slope=sl.length?sl[Math.floor(sl.length/2)]:0;
+  const hs=W.map(w=>w.y1-w.y0).sort((a,b)=>a-b); const h=hs[Math.floor(hs.length/2)]||12;
+  const pts=W.map(w=>({...w,yy:(w.y0+w.y1)/2-((w.x0+w.x1)/2)*slope})).sort((a,b)=>a.yy-b.yy);
+  const rows=[]; let cur=[], last=null;
+  for(const w of pts){ if(last!=null&&w.yy-last>h*0.55){ rows.push(cur); cur=[]; } cur.push(w); last=cur.reduce((s,x)=>s+x.yy,0)/cur.length; }
+  if(cur.length) rows.push(cur);
+  return rows.map(r=>({y:r[0].yy,t:r.sort((a,b)=>a.x0-b.x0).map(w=>w.t).join(' ')}));
+}
+function parseStapRow(t){
+  const o={};
+  const L=t.match(/(\S+)\s+[|(\[]?(\d{7})[|)\]]?\s+\W?(\d{4})\b(.*)$/);
+  if(L){ let psp=L[1].replace(/^[^A-Za-z0-9]+/,'').replace(/[^A-Za-z0-9]+$/,''); if(!/\d/.test(psp)||psp.length<5) psp='';
+    o.psp=psp; o.auftr=L[2]; o.vrg=L[3]; const rest=L[4];
+    const kt=rest.match(/(\((?:VM|UM|WM|END|NL)\)[^]*?)(?=\s+1\d{7}\b|\s+[A-Z][A-Z1!]?\/|$)/); if(kt) o.kurz=kt[1].replace(/\s+/g,' ').trim().slice(0,60);
+    const bz=rest.match(/\b([A-Z]{1,2})[\/!|1]([A-Z]{1,3}\d{0,3})\b/); if(bz) o.bez=bz[1]+'/'+bz[2];
+    if(bz){ let an=rest.slice(rest.indexOf(bz[0])+bz[0].length); an=an.split(/P[il1]?[ae]?n\s*abge|Pkan|Pbin/)[0]; an=an.replace(/^[\s\[\]|{(\d?]{0,5}(?=[+A-Za-z])/,'').replace(/[\[|{(]+\s*\S?\s*$/,'').replace(/\s+/g,' ').trim(); if(an) o.anm=an.slice(0,40); }
+  }
+  const T=t.match(/(\d{4}[.,]\d{1,2})\D{0,6}?(\d{1,3},\d)\D{0,6}?(2\d)(\d{2})[.,]([1-7])\b/)||(L?t.match(/()(\d{1,3},\d)\s*\W?\s*(2\d)(\d{2})[.,]([1-7])\b/):null);
+  if(T&&Number(T[4])>=1&&Number(T[4])<=53){ o.plan=ppNum(T[2]); o.end=`${T[3]}${T[4]}.${T[5]}`; }
+  if(!L&&!o.plan){ const S=t.match(/^\W*(\d{1,3},\d)\W{0,4}(2\d)(\d{2})[.,]([1-7])\W*$/)||(t.replace(/[^\w,.]/g,'').length<26?t.match(/(\d{1,3},\d)\W{0,4}(2\d)(\d{2})[.,]([1-7])\b/):null);
+    if(S&&Number(S[3])>=1&&Number(S[3])<=53) return {total:ppNum(S[1]),day:`${S[2]}${S[3]}.${S[4]}`}; }
+  if(o.plan!=null&&o.plan>200) delete o.plan;
+  return (L||o.plan!=null)?o:null;
+}
+function parseStap(rows){
+  const ops=[], days={};
+  for(const r of rows){ const x=parseStapRow(r.t); if(!x) continue; if(x.total!=null){ days[x.day]=x.total; continue; } ops.push(x); }
+  return {ops,days};
+}
+function stapWeekSums(ops,days){
+  const byKey={};
+  const add=(k,field,v)=>{ byKey[k]=byKey[k]||{rows:[],days:{}}; if(field==='row') byKey[k].rows.push(v); else byKey[k].days[field]=v; };
+  for(const [d,v] of Object.entries(days)) add(keyOfYW(d),d,v);
+  for(const o of ops) if(o.end) add(keyOfYW(o.end),'row',o);
+  return byKey;
+}
+function stapSoll(e){
+  const byDay={}, touched=new Set(); for(const r of e.rows||[]){ if(r.end&&(r.off||r.ed)) touched.add(r.end); if(r.end&&r.plan!=null&&!r.off) byDay[r.end]=(byDay[r.end]||0)+r.plan; }
+  const ds=new Set([...Object.keys(byDay),...Object.keys(e.days||{})]);
+  let s=0; for(const d of ds) s+= (e.days&&e.days[d]!=null&&!touched.has(d))?e.days[d]:byDay[d]||0;
+  return Math.round(s*10)/10;
+}
+async function ocrImage(worker,file,onp){
+  const url=URL.createObjectURL(file); const im=new Image(); im.src=url; await im.decode();
+  const f=Math.min(3,Math.max(1,4200/im.width)); const c=document.createElement('canvas'); c.width=Math.round(im.width*f); c.height=Math.round(im.height*f);
+  const x=c.getContext('2d'); x.filter='grayscale(1) contrast(1.25)'; x.imageSmoothingQuality='high'; x.drawImage(im,0,0,c.width,c.height);
+  const r=await worker.recognize(c,{},{blocks:true,text:true});
+  const words=[], lines=[];
+  for(const bl of r.data.blocks||[]) for(const pa of bl.paragraphs||[]) for(const li of pa.lines||[]){ lines.push(li.baseline); for(const w of li.words||[]) words.push({t:w.text,x0:w.bbox.x0,x1:w.bbox.x1,y0:w.bbox.y0,y1:w.bbox.y1}); }
+  return {url,text:r.data.text||'',words,lines};
+}
+async function progUpload(files,b,body){
+  const box=body.querySelector('#pOcr');
+  box.innerHTML=`<div class="pocr"><div class="pinfo"><div class="pst"><span class="spin"></span> Lese ${files.length} Bild${files.length>1?'er':''} … <span id="pPct"></span></div></div></div>`;
+  let worker;
   try{
     await loadTess();
-    const base=new URL('./vendor/tess/',location.href).href;
-    const worker=await Tesseract.createWorker('deu',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base.replace(/\/$/,''),workerBlobURL:false,
-      logger:m=>{ const el=box.querySelector('#pPct'); if(el&&m.progress!=null) el.textContent=Math.round(m.progress*100)+' %'; }});
+    const base=new URL('./vendor/tess/',location.href).href; let cur=0;
+    worker=await Tesseract.createWorker('deu',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base.replace(/\/$/,''),workerBlobURL:false,
+      logger:m=>{ const el=document.querySelector('.sh-body #pPct'); if(el&&m.status==='recognizing text') el.textContent=`Bild ${cur+1}/${files.length} · ${Math.round(m.progress*100)} %`; }});
     await worker.setParameters({preserve_interword_spaces:'1'});
-    let {data}=await worker.recognize(file); let r=parseProg(data.text||'');
-    if(r.total==null&&!Object.keys(r.byKW).length){ await worker.setParameters({tessedit_pageseg_mode:'11'}); const d2=(await worker.recognize(file)).data; const r2=parseProg(d2.text||''); if(r2.total!=null||Object.keys(r2.byKW).length||r2.nums.length>r.nums.length){ data=d2; r=r2; } }
-    await worker.terminate();
-    const target=Number(body.dataset.pk)||(r.kwsIn.find(k=>KWS.includes(k)))||(F.kw.size===1?[...F.kw][0]:KWS.find(k=>daysOfKW(k).some(d=>d>=todayISO()))||KWS[0]);
-    const filled=[];
-    for(const [k,v] of Object.entries(r.byKW)) if(KWS.includes(Number(k))){ progSave(b,Number(k),String(v)); filled.push(`KW ${k}: ${fmtN(v)} h`); }
-    if(!filled.length&&r.total!=null){ progSave(b,target,String(r.total)); filled.push(`KW ${target}: ${fmtN(r.total)} h (${r.how})`); }
-    const pinfo=`<div class="pst ${filled.length?'ok':'warn'}">${filled.length?'✓ Übernommen: '+filled.join(' · '):'Keine Wochensumme eindeutig erkannt – bitte Zahl unten antippen oder eintippen.'}</div>
-      <div class="note">Erkannte Zahlen – antippen, um sie für <select id="pTgt">${KWS.map(k=>`<option value="${k}" ${k===target?'selected':''}>KW ${k}</option>`).join('')}</select> zu übernehmen:</div>
-      <div class="pnums">${r.nums.map(n=>`<button class="chip" data-v="${n.v}" data-tip="${esc(n.line)}">${fmtN(n.v)}${n.u?' h':''}</button>`).join('')||'<span class="note">keine</span>'}</div>
-      <details><summary>Erkannter Text</summary><pre>${esc(data.text||'')}</pre></details>`;
-    renderSheet('refresh');
-    const nb=document.querySelector('.sh-body #pOcr'); if(!nb) return;
-    nb.innerHTML=`<div class="pocr"><img src="${url}" alt="Wochenprogramm"><div class="pinfo">${pinfo}</div></div>`;
-    nb.querySelectorAll('.pnums [data-v]').forEach(c=>c.onclick=()=>{ const k=Number(nb.querySelector('#pTgt').value); progSave(b,k,c.dataset.v); const keep=nb.innerHTML; renderSheet('refresh'); const nb2=document.querySelector('.sh-body #pOcr'); if(nb2){ nb2.innerHTML=keep; nb2.querySelector('#pTgt').value=k; nb2.querySelectorAll('.pnums [data-v]').forEach(x=>x.onclick=c.onclick); } toast(`KW ${k}: ${fmtN(Number(c.dataset.v))} h übernommen`); });
-  }catch(err){ box.innerHTML=`<div class="pst warn">Texterkennung fehlgeschlagen (${esc(err.message||String(err))}). Bitte die Stunden unten eintippen.</div>`; }
+    const allOps=[], allDays={}, texts=[], urls=[]; const seen=new Set();
+    for(cur=0;cur<files.length;cur++){
+      const o=await ocrImage(worker,files[cur]); urls.push(o.url); texts.push(o.text);
+      const {ops,days}=parseStap(stapRowsFromWords(o.words,o.lines));
+      Object.assign(allDays,days);
+      for(const op of ops){ const k=op.auftr&&op.vrg?op.auftr+'|'+op.vrg+'|'+(op.bez||''):null; if(k){ if(seen.has(k)) continue; seen.add(k); } allOps.push(op); }
+    }
+    const ok=allOps.some(o=>o.end)||Object.keys(allDays).length;
+    if(!ok&&parseProg(texts.join('\n')).total==null){ await worker.setParameters({tessedit_pageseg_mode:'11'}); for(const f of files) texts.push((await worker.recognize(f)).data.text||''); }
+    await worker.terminate(); worker=null;
+    const shots=`<div class="pshots">${urls.map(u=>`<img src="${u}" alt="Screenshot">`).join('')}</div>`;
+    if(!ok){
+      // kein Steuertafel-Format erkannt → einfache Zahlensuche
+      const r=parseProg(texts.join('\n')); const target=Number(body.dataset.pk)||(r.kwsIn.find(k=>KWS.includes(k)))||(F.kw.size===1?[...F.kw][0]:KWS.find(k=>daysOfKW(k).some(d=>d>=todayISO()))||KWS[0]);
+      if(r.total!=null) progSave(b,target,String(r.total));
+      renderSheet('refresh'); const nb=document.querySelector('.sh-body #pOcr'); if(!nb) return;
+      nb.innerHTML=`<div class="pocr">${shots}<div class="pinfo"><div class="pst ${r.total!=null?'ok':'warn'}">${r.total!=null?`✓ KW ${target}: ${fmtN(r.total)} h übernommen (${r.how})`:'Keine Steuertafel erkannt – bitte Stunden unten eintippen.'}</div><details><summary>Erkannter Text</summary><pre>${esc(texts.join('\n---\n'))}</pre></details></div></div>`;
+      return;
+    }
+    const wk=stapWeekSums(allOps,allDays);
+    const loose=allOps.filter(o=>!o.end);
+    const pr=getProg(); pr[b]=pr[b]||{}; const done=[];
+    for(const [key,e] of Object.entries(wk)){
+      const ent={rows:e.rows.map(({psp,auftr,vrg,kurz,anm,bez,plan,end})=>({psp,auftr,vrg,kurz,anm,bez,plan,end})),days:e.days,src:'stap',at:new Date().toISOString()};
+      ent.soll=stapSoll(ent); pr[b][key]=ent; done.push([key,ent]);
+    }
+    if(loose.length&&done.length){ const [,ent]=done.sort((a,b)=>b[1].rows.length-a[1].rows.length)[0]; loose.forEach(o=>ent.rows.push({...o,plan:o.plan??null,end:null})); }
+    setProg(pr);
+    renderSheet('refresh'); const nb=document.querySelector('.sh-body #pOcr'); if(!nb) return;
+    const kwOf=key=>Number(key.split('-')[1]);
+    const res=done.sort().map(([key,ent])=>{ const k=kwOf(key); const c=KWS.includes(k)?capacity(b,k):null; const v=c?loadVerdict(ent.soll,c):null;
+      return `<div class="pres ${v?v.cls:''}"><b>KW ${k}: ${fmtN(ent.soll)} h</b> laut Steuertafel${c?` · Kapazität ${fmtN(c.h)} h → <span class="ld ${v.cls}">${v.t}</span>`:' · KW nicht im Einsatzplan'}<button class="lnk" data-proj2="${k}">📄 ${ent.rows.length} Vorgänge</button></div>`; }).join('');
+    const nPlan=allOps.filter(o=>o.plan!=null).length, nDays=Object.keys(allDays).length;
+    const bad=allOps.length&&nPlan<allOps.length*0.7&&!nDays;
+    nb.innerHTML=`<div class="pocr">${shots}<div class="pinfo">${res}${bad?`<div class="pst warn">⚠ Bild schlecht lesbar – nur bei ${nPlan} von ${allOps.length} Vorgängen wurden Plan-Stunden erkannt. Bitte echte Screenshots verwenden (am PC: Windows-Taste + Umschalt + S), keine Handyfotos vom Bildschirm.</div>`:''}<div class="note">${allOps.length} Vorgänge erkannt (${nPlan} mit Plan-Stunden) · ${nDays} Tagessummen (gelbe Zeilen)${loose.length?` · ${loose.length} ohne Datum`:''}. Bitte in „Vorgänge“ prüfen und ggf. korrigieren.</div>
+      <details><summary>Erkannter Text</summary><pre>${esc(texts.join('\n---\n'))}</pre></details></div></div>`;
+    nb.querySelectorAll('[data-proj2]').forEach(x=>x.onclick=()=>openSheet(projView(b,Number(x.dataset.proj2)),true));
+  }catch(err){ try{ worker&&await worker.terminate(); }catch(e){} box.innerHTML=`<div class="pst warn">Texterkennung fehlgeschlagen (${esc(err.message||String(err))}). Bitte die Stunden unten eintippen.</div>`; }
+}
+function projView(b,k){
+  return {key:'pj'+b+k,title:`Wochenprogramm KW ${k}`,short:`KW ${k}`,icon:'📄',color:BCOL[b],sub:`${b} · Vorgänge aus der Steuertafel`,
+    actions:[{label:'🗑 Wochenprogramm löschen',onClick:()=>{ if(!confirm(`Wochenprogramm KW ${k} für ${b} löschen?`)) return; progSave(b,k,''); closeSheet(); toast(`KW ${k} gelöscht`); }}],
+    render:body=>{
+      const pr=getProg(); const e=pr[b]?.[progKey(k)];
+      if(!e||!e.rows){ body.innerHTML='<div class="empty">Kein Wochenprogramm für diese Woche.</div>'; return; }
+      const c=capacity(b,k); const v=loadVerdict(e.soll,c);
+      const ds=[...new Set([...e.rows.map(r=>r.end||'—'),...Object.keys(e.days||{})])].sort();
+      const dayName=d=>{ if(d==='—') return 'ohne Datum'; const n=Number(d.split('.')[1]); return `${['','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][n]||''} (${d})`; };
+      let h=tiles([{k:'Soll laut Steuertafel',v:fmtN(e.soll)+' h'},{k:'Kapazität',v:fmtN(c.h)+' h',cls:'t-X'},{k:'Ergebnis',v:`<span class="ld ${v.cls}">${v.t}</span>`,h:v.d},{k:'Vorgänge',v:e.rows.length}]);
+      h+=ds.map(d=>{ const rs=e.rows.map((r,i)=>[r,i]).filter(([r])=>(r.end||'—')===d); const sum=rs.reduce((s,[r])=>s+(r.off?0:(r.plan||0)),0); const tot=e.days?.[d];
+        return `<section class="sec2"><div class="sec2-h"><h3>${dayName(d)} <span class="cnt2">${rs.length}</span></h3><span class="note">${tot!=null&&!rs.some(([r])=>r.off||r.ed)?`Tagessumme <b>${fmtN(tot)} h</b> (gelbe Zeile)${Math.abs(tot-sum)>0.05?` · Zeilen ergeben ${fmtN(sum)} h`:''}`:`Summe <b>${fmtN(sum)} h</b>${tot!=null?` (geändert, gelbe Zeile war ${fmtN(tot)} h)`:''}`}</span></div>
+          <div class="ptw"><table class="ptbl pjt"><thead><tr><th>PSP-Element</th><th>Vorgang</th><th>Kurztext</th><th>Anmerkung</th><th>E-Plan h</th><th></th></tr></thead><tbody>
+          ${rs.map(([r,i])=>`<tr class="${r.off?'off':''}"><td><b>${esc(r.psp||'?')}</b><small>${esc(r.auftr||'')}</small></td><td>${esc(r.vrg||'')}</td><td>${esc(r.kurz||'')}</td><td>${esc(r.anm||'')}</td><td><input type="text" inputmode="decimal" class="pjh" data-i="${i}" value="${r.plan!=null?String(r.plan).replace('.',','):''}"></td><td><button class="lnk del" data-pjx="${i}" title="Zeile ${r.off?'wieder mitzählen':'nicht mitzählen'}">${r.off?'↺':'✕'}</button></td></tr>`).join('')||'<tr><td colspan="6" class="note">Nur Tagessumme erkannt</td></tr>'}
+          </tbody></table></div></section>`; }).join('');
+      body.innerHTML=h;
+      const save=()=>{ e.soll=stapSoll(e); setProg(pr); refreshSheet(); };
+      body.querySelectorAll('.pjh').forEach(i=>i.onchange=()=>{ const n=ppNum(i.value); e.rows[i.dataset.i].plan=isNaN(n)?null:n; e.rows[i.dataset.i].ed=true; save(); });
+      body.querySelectorAll('[data-pjx]').forEach(x=>x.onclick=()=>{ const r=e.rows[x.dataset.pjx]; r.off=!r.off; save(); });
+    }};
 }
 /* ---------- Status ---------- */
 function statusView(code){
