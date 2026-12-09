@@ -771,6 +771,68 @@ table.grid thead th.cl{background:#475569;color:#fff}
 #printArea .sig{margin-top:12mm;display:flex;gap:16mm}
 #printArea .sig div{flex:1;border-top:1px solid #000;padding-top:1mm;font-size:9pt}
 #printArea .chk{font-size:10pt;margin-top:6mm}
+
+/* Mindestbesetzung */
+.minb{margin-top:8px;font-size:12px;font-weight:700;border-radius:8px;padding:4px 8px;display:inline-block}
+.minb.bad{background:#fee2e2;color:#991b1b}.minb.ok{background:#d1fae5;color:#065f46}
+.minlist{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.chip.mind{background:#fee2e2;color:#991b1b;border-color:#fecaca}
+.note.ok{color:#059669;font-weight:600}
+.daychart.hasmin{position:relative}
+.minline{position:absolute;left:0;right:0;bottom:calc(var(--minh) * .8 + 18px);border-top:2px dashed #ef4444;z-index:1;pointer-events:none}
+.minline span{position:absolute;right:0;top:-17px;font-size:10px;font-weight:700;color:#ef4444;background:var(--panel);padding:0 4px;border-radius:4px}
+/* Verlauf */
+.pvl{margin:12px 0;border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.pvl summary{cursor:pointer}
+.pchart{display:flex;align-items:flex-end;gap:6px;height:130px;margin-top:12px}
+.pcg{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;gap:4px;min-width:16px}
+.pcbars{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:2px}
+.pcbars i{width:42%;max-width:22px;border-radius:4px 4px 1px 1px;transform-origin:bottom;animation:rise .8s var(--ease) both}
+.pcg>span{font-size:10.5px;color:var(--muted)}
+.pchart i.cap,.pclg i.cap{background:color-mix(in srgb,var(--muted) 35%,transparent)}
+i.soll.over{background:#ef4444}i.soll.ok{background:#10b981}i.soll.under{background:#3b82f6}i.soll.none{background:transparent}
+.pclg{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:11.5px;color:var(--muted)}
+.pclg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+/* Heute */
+.td-head{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:12px}
+.td-t{flex:1;text-align:center}.td-d{font-size:20px;font-weight:800;letter-spacing:-.01em}
+.td-tiles{margin-bottom:14px}
+.td-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.td-card{padding:12px 14px;border-top:4px solid var(--bc)}
+.td-card.low{box-shadow:0 0 0 2px #ef4444 inset}
+.td-ch{display:flex;justify-content:space-between;align-items:baseline;cursor:pointer}
+.td-ch b{font-size:16px}.td-n{font-size:22px;font-weight:800}.td-n small{font-size:13px;color:var(--muted);font-weight:600}
+.td-card .bar{height:6px;border-radius:9px;background:var(--track);margin:6px 0 8px;overflow:hidden}
+.td-card .bar i{display:block;height:100%;background:var(--bc);border-radius:9px}
+.td-st{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.td-aw{display:flex;flex-direction:column;gap:4px}
+.td-p{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:5px 8px;border-radius:8px;background:var(--soft);cursor:pointer;font-size:13.5px}
+@media (max-width:760px){
+  .seg button{padding:8px 11px}
+  .td-grid{grid-template-columns:1fr}
+  .td-d{font-size:17px}
+  .td-tiles .tile .v{font-size:22px}
+  .brand .gbtn{padding:7px 11px;font-size:13px}
+  body.vt .kpis{display:none}
+  body.vt .filters,body.vt .legend{display:none}
+  body.vt .hero{padding-bottom:72px}
+}
+/* Backup-Hinweis */
+.upd.bak{top:auto;bottom:18px}
+.upd.bak .btn.ghost{color:inherit}
+/* Wochenbericht */
+#printArea .rep h2{font-size:11pt;margin:5mm 0 2mm;letter-spacing:.01em}
+#printArea .rep h2 small{font-weight:500;color:#666}
+#printArea .rtab{table-layout:auto}
+#printArea .rtab td,#printArea .rtab th{padding:1.6mm 2.2mm;font-size:9pt}
+#printArea .rtab .n{white-space:nowrap}
+#printArea .rtab small{color:#666;font-size:7.5pt}
+#printArea .rtab .c{text-align:center}
+#printArea .rtab td.lo{background:#fee2e2!important;color:#991b1b;font-weight:800}
+#printArea .rtab td.zu,#printArea .rtab td.hol{color:#888;background:#f1f2f5!important}
+#printArea .rbad{color:#991b1b;font-weight:700}#printArea .rok{color:#065f46;font-weight:700}
+#printArea .rvd{font-weight:700;font-size:8.5pt;padding:.4mm 2mm;border-radius:1mm;white-space:nowrap}
+#printArea .rvd.over{background:#fee2e2;color:#991b1b}#printArea .rvd.under{background:#dbeafe;color:#1e40af}#printArea .rvd.ok{background:#d1fae5;color:#065f46}#printArea .rvd.none{color:#888}
 </style>
 <script>try{const s=JSON.parse(localStorage.getItem("einsatzplan_v2_look")||"{}");const d=document.documentElement;if(s.theme){d.dataset.theme=s.theme;const L={gold:"lux dark",smaragd:"lux dark",bordeaux:"lux dark serif",onyx:"lux dark",champagner:"lux serif",graphit:"dark"}[s.theme];if(L)d.classList.add(...L.split(" "));}if(s.big)d.classList.add("big");if(s.nomotion)d.classList.add("nomotion");}catch(e){}</script>
 </head>
@@ -787,8 +849,9 @@ table.grid thead th.cl{background:#475569;color:#fff}
     <div class="sp"></div>
     <button class="gbtn rv" style="--d:.42s" id="btnPdf">📄 Neue PDF laden</button>
     <button class="gbtn primary rv hasdata" style="--d:.45s" id="btnPrint">🖨 Urlaubsliste drucken</button>
+    <button class="gbtn rv hasdata" style="--d:.48s" id="btnReport" title="Wochenbericht drucken oder als PDF speichern">📊 Wochenbericht</button>
     <button class="gbtn rv hasdata" style="--d:.5s" id="btnAdd">+ Mitarbeiter</button>
-    <button class="gbtn rv hasdata" style="--d:.55s" id="btnExport" title="Stand als Datei sichern (z. B. für einen anderen PC)">Export</button>
+    <button class="gbtn rv hasdata" style="--d:.55s" id="btnExport" title="Alles als Sicherungsdatei speichern (auch für einen anderen PC)">💾 Sichern</button>
     <button class="gbtn rv" style="--d:.6s" id="btnImport" title="Gesicherten Stand laden">Import</button>
     <button class="gbtn rv hasdata" style="--d:.65s" id="btnReset" title="Manuelle Änderungen verwerfen">Zurücksetzen</button>
     <input type="file" id="fileImport" accept=".json,application/json" class="hidden">
@@ -828,6 +891,7 @@ table.grid thead th.cl{background:#475569;color:#fff}
 
   <div class="tabbar" id="tabbar">
     <div class="seg" id="seg"><span class="ind"></span>
+      <button data-v="today">Heute</button>
       <button class="on" data-v="board">Bereiche</button>
       <button data-v="grid">Kalender</button>
       <button data-v="firms">Firmen</button>
@@ -840,6 +904,7 @@ table.grid thead th.cl{background:#475569;color:#fff}
   <div class="legend rv" style="--d:.9s" id="legend"></div>
 
   <main id="views" class="rv" style="--d:.95s">
+    <section id="v-today" class="hidden"><div id="today"></div></section>
     <section id="v-board">
       <div class="hint">Karten per Drag &amp; Drop zwischen den Bereichen verschieben · Spaltenkopf anklicken = Aufschlüsselung pro Firma und Tag · Name anklicken = Detailansicht</div>
       <div class="board" id="board"></div>

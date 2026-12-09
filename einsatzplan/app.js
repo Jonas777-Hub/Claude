@@ -247,6 +247,7 @@ function renderBoard(anim){
     col.innerHTML=`<div class="colhead"><h3>${esc(b)}<span class="cnt">${ppl.length}</span></h3>
       <div class="avail big" data-tip="Ø ${fmtN(avg)} von ${ppl.length} anwesend pro Arbeitstag (${wl})"><div class="pv"><b>${ppl.length?pct+' %':'–'}</b><span>anwesend<br><small>${wl} · Ø ${fmtN(avg)}/${ppl.length}</small></span></div><div class="bar"><i style="width:0"></i></div></div>
       <div class="firms">${Object.entries(byF).map(([f,n])=>`<span class="fpill" ${OPEN('firm',f)} data-tip="${esc(f)}: ${n} in ${esc(b)} – antippen für Details"><span class="dot" style="background:${FCOL[f]||'#999'}"></span>${esc(f)} <b>${n}</b></span>`).join('')||'<span class="note">niemand</span>'}</div>
+      ${minBadge(b,wdays)}
       ${tls.length?`<div class="tlh">${tls.map(p=>`<span class="tlchip${p.ts?' ts':''}" ${OPEN('person',p.id)} data-tip="${p.ts?'Teamsprecher (eigenes Personal)':'Teamleiter (Externe)'}"><svg viewBox="0 0 24 24"><path d="${p.ts?'M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z':'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z'}"/></svg>${esc(fullName(p))}</span>`).join('')}</div>`:''}
       </div><div class="cards"></div>`;
     col.querySelector('.colhead').dataset.open='bereich:'+encodeURIComponent(b); col.querySelector('.colhead').tabIndex=0;
@@ -543,9 +544,10 @@ function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
 /* ---------- export / import / reset ---------- */
 document.getElementById('btnExport').onclick=()=>{
   if(!state) return;
-  const blob=new Blob([JSON.stringify({version:2,exported:new Date().toISOString(),data:state.data,people:state.people,orig:state.orig,rules:state.rules,roster:getRoster(),edits:state.edits,changed:state.changed})],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({version:2,exported:new Date().toISOString(),data:state.data,people:state.people,orig:state.orig,rules:state.rules,roster:getRoster(),extra:extraData(),edits:state.edits,changed:state.changed})],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='einsatzplan_'+new Date().toISOString().slice(0,10)+'.json'; a.click();
-  toast('Export erstellt');
+  setBak({t:new Date().toISOString(),snooze:0}); document.querySelector('.bak')?.remove();
+  toast('Sicherung erstellt – Datei gut aufheben (z. B. USB-Stick oder Netzlaufwerk)');
 };
 document.getElementById('btnImport').onclick=()=>document.getElementById('fileImport').click();
 document.getElementById('fileImport').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importJson(f); };
@@ -553,6 +555,7 @@ async function importJson(f){
   try{ const d=JSON.parse(await f.text()); if(!Array.isArray(d.people)||!d.data) throw 0;
     state={data:d.data, people:d.people, orig:d.orig||structuredClone(d.people), rules:d.rules||{}, edits:d.edits||0, changed:d.changed||null};
     if(typeof d.roster==='string') setRoster(d.roster);
+    restoreExtra(d.extra); applyLook(getLook());
     persist(); hideWelcome(); applyData(); renderAll({anim:'view'}); toast('Import erfolgreich'); }
   catch(err){ alert('Datei konnte nicht gelesen werden. Bitte eine Export-Datei dieser Seite verwenden.'); }
 }
@@ -776,12 +779,12 @@ function bereichView(b){
       const firms=[...new Set(ppl.map(p=>p.firma))];
       h+=section('Firmen in diesem Bereich',firms.map(f=>hbar(`<span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}`,ppl.filter(p=>p.firma===f).length,ppl.length,FCOL[f],['firm',f])).join('')||'<div class="empty">Niemand zugeteilt</div>');
       if(ppl.length){
-        const mx=Math.max(1,...wd.map(d=>ppl.reduce((t,p)=>t+present(p,d),0)));
-        h+=section('Anwesend pro Tag',`<div class="daychart">${wd.map(d=>{const v=ppl.reduce((t,p)=>t+present(p,d),0);return `<div class="dc" ${OPEN('day',d+'|'+b)} data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${fmtN(v)} von ${ppl.length} anwesend"><i style="height:${Math.max(3,v/mx*100)}%;background:${BCOL[b]}"></i><span>${dObj(d).getUTCDate()}</span></div>`;}).join('')}</div><div class="note">Balken antippen = Tagesdetail</div>`);
+        const mn=minOf(b); const mx=Math.max(1,mn,...wd.map(d=>ppl.reduce((t,p)=>t+present(p,d),0)));
+        h+=section('Anwesend pro Tag',`<div class="daychart${mn?' hasmin':''}" style="--minh:${mn/mx*100}%">${mn?`<div class="minline" data-tip="Mindestbesetzung ${mn}"><span>Min. ${mn}</span></div>`:''}${wd.map(d=>{const v=ppl.reduce((t,p)=>t+present(p,d),0); const lo=mn&&presB(b,d)<mn; return `<div class="dc${lo?' lo':''}" ${OPEN('day',d+'|'+b)} data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${fmtN(v)} von ${ppl.length} anwesend${lo?' – unter Mindestbesetzung':''}"><i style="height:${Math.max(3,v/mx*100)}%;background:${lo?'#ef4444':BCOL[b]}"></i><span>${dObj(d).getUTCDate()}</span></div>`;}).join('')}</div><div class="note">Balken antippen = Tagesdetail${mn?' · rot = unter Mindestbesetzung':''}</div>`);
       }
       h+=section(`Mitarbeiter <span class="cnt2">${ppl.length}</span>`,peopleList(ppl,days));
-      body.innerHTML=progSection(b)+h;
-      progWire(body,b);
+      body.innerHTML=progSection(b)+minSection(b)+h;
+      progWire(body,b); minWire(body,b);
     }};
 }
 /* ---------- Wochenprogramm: Soll-Stunden vs. Kapazität (Personen × Stunden/Tag) ---------- */
@@ -828,6 +831,7 @@ function progSection(b){
     ${(()=>{ const all=sortPeople(active().filter(p=>p.bereich===b)).sort((x,y)=>rank(y)-rank(x)); const np=npSet(); const out=all.filter(p=>np.has(pkey(p))).length;
       return `<details class="pnp" ${out||getProg().npOpen?'open':''}><summary><b>Mitarbeiter in der Kapazität: ${all.length-out} von ${all.length}</b>${out?` <span class="ld under">${out} nicht am Produkt</span>`:''} <span class="note">– Haken raus = arbeitet nicht am Produkt (z. B. Vorbereitung) · rechts: Stunden pro Tag aktiv am Produkt (leer = Standard)</span></summary>
       <div class="pnpl">${all.map(p=>`<label class="pk-row"><input type="checkbox" class="pnpc" value="${esc(pkey(p))}" ${np.has(pkey(p))?'':'checked'}><span class="pk-nm">${esc(fullName(p))}</span><span class="note">${esc(p.firma)}${p.ts?' · Teamsprecher':''}${p.tl?' · Teamleiter':''}</span><span class="phw" data-tip="Stunden pro Tag aktiv am Produkt"><input type="text" inputmode="decimal" class="phi" data-k="${esc(pkey(p))}" value="${(getProg().ph||{})[pkey(p)]!=null?String(getProg().ph[pkey(p)]).replace('.',','):''}" placeholder="${hpd()}" ${np.has(pkey(p))?'disabled':''}> h/Tag</span></label>`).join('')||'<div class="empty">Niemand zugeteilt</div>'}</div></details>`; })()}
+    <details class="pvl" ${getProg().chartClosed?'':'open'}><summary><b>📈 Verlauf: Soll gegen Kapazität</b> <span class="note">– so siehst du früh, wann es eng wird</span></summary>${progChart(b)}</details>
     <div class="ptw"><table class="ptbl"><thead><tr><th>Woche</th><th>Kapazität</th><th>Soll (Programm)</th><th>Ergebnis</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 function progSave(b,k,val){
@@ -844,6 +848,7 @@ function progWire(body,b){
     if(v===''||isNaN(n)) delete pr.ph[i.dataset.k]; else if(n>=0&&n<=24) pr.ph[i.dataset.k]=n; pr.npOpen=true; setProg(pr); re(); }; });
   const hp=body.querySelector('#pHpd'); hp.onchange=()=>{ const n=parseFloat(hp.value.replace(',','.')); if(n>0&&n<=24){ const pr=getProg(); pr.hpd=n; setProg(pr); } re(); };
   body.querySelector('#pFile').onchange=e=>{ const fs=[...e.target.files]; if(fs.length) progUpload(fs,b,body); };
+  body.querySelector('.pvl')?.addEventListener('toggle',e=>{ const pr=getProg(); pr.chartClosed=!e.target.open; setProg(pr); });
   body.querySelectorAll('[data-pm]').forEach(x=>x.onclick=()=>{ const pr=getProg(); pr.whole=x.dataset.pm==='whole'; setProg(pr); re(); });
   body.querySelector('#pDelAll')?.addEventListener('click',()=>{ if(!confirm(`Wochenprogramm für ${b} komplett löschen (alle Wochen)?`)) return; const pr=getProg(); pr[b]={}; setProg(pr); toast('Wochenprogramm gelöscht'); re(); });
   body.querySelectorAll('[data-pdel]').forEach(x=>x.onclick=()=>{ const k=Number(x.dataset.pdel); if(!confirm(`Wochenprogramm KW ${k} für ${b} löschen?`)) return; progSave(b,k,''); toast(`KW ${k} gelöscht`); re(); });
@@ -1285,16 +1290,18 @@ function settingsView(){
       body.innerHTML=ROSTER_HTML()+section('Design',`<div class="themes">${th}</div>`)
         +section('Auf anderes Gerät übertragen',`<div class="optrow"><span>Handy ↔ PC<span class="note">Abteilungsliste, Änderungen und Design per QR-Code oder Link mitnehmen – ohne Cloud.</span></span><button class="btn primary" id="xOpen">QR-Code zeigen</button></div>`)
         +section('Darstellung',sw('big',l.big,'Größere Schrift','Alles etwas größer – angenehmer am Tablet oder mit Abstand')+sw('nomotion',l.nomotion,'Animationen aus','Ruhiger und schneller auf älteren Geräten'))
-        +section('Daten',`<div class="optrow"><span>Gespeichert nur in diesem Browser<span class="note">Kein Server, keine Cloud. Zum Übertragen „Export“ / „Import“ benutzen.</span></span></div>`)
+        +section('Daten & Sicherung',`<div class="optrow"><span>Gespeichert nur in diesem Browser<span class="note">Kein Server, keine Cloud. ${bakTxt()} – die Sicherungsdatei enthält alles (Mitarbeiter, Bereiche, Abteilungsliste, Wochenprogramme, Mindestbesetzung, Design).</span></span><button class="btn primary small" id="bakNow">💾 Jetzt sichern</button></div>`)
         +section('Version',`<div class="optrow"><span>Seite aktuell halten<span class="note" id="verInfo">${VER.cur?`Version ${VER.cur.v.slice(0,7)} · ${new Date(VER.cur.t).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}`:'Lokale Version'}</span></span><button class="btn small" id="verChk">Nach Update suchen</button></div>`);
       body.querySelector('#verChk').onclick=async e=>{ const b=e.currentTarget; b.textContent='Prüfe …'; const v=await fetchVersion();
         if(v&&VER.cur&&v.v!==VER.cur.v){ VER.seen=null; showUpdate(v); b.textContent='Update gefunden ↑'; } else { b.textContent='Ist aktuell ✓'; } };
       rosterSection(body);
+      body.querySelector('#bakNow').onclick=()=>{ document.getElementById('btnExport').click(); refreshSheet(); };
       body.querySelector('#xOpen').onclick=()=>openSheet(transferView(),true);
       body.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>setLook({theme:b.dataset.th}));
       body.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>setLook({[b.dataset.opt]:!getLook()[b.dataset.opt]}));
     }};
 }
+document.getElementById('btnReport').onclick=reportDialog;
 document.getElementById('btnSettings').onclick=()=>openSheet(settingsView());
 applyLook(getLook());
 receiveTransfer();
@@ -1344,8 +1351,8 @@ let view='board';
 function moveInd(){ const on=document.querySelector('#seg button.on'), ind=document.querySelector('#seg .ind'); ind.style.left=on.offsetLeft+'px'; ind.style.width=on.offsetWidth+'px'; }
 function switchView(v){
   const old=view; view=v;
-  document.querySelectorAll('#seg button').forEach(t=>t.classList.toggle('on',t.dataset.v===v)); moveInd();
-  const show=()=>{ ['board','grid','firms'].forEach(x=>document.getElementById('v-'+x).classList.toggle('hidden',x!==v)); renderAll({anim:'view'}); enter(document.getElementById('v-'+v),{y:18,dur:520}); };
+  document.querySelectorAll('#seg button').forEach(t=>t.classList.toggle('on',t.dataset.v===v)); moveInd(); document.body.classList.toggle('vt',v==='today');
+  const show=()=>{ ['today','board','grid','firms'].forEach(x=>document.getElementById('v-'+x).classList.toggle('hidden',x!==v)); renderAll({anim:'view'}); enter(document.getElementById('v-'+v),{y:18,dur:520}); };
   const cur=document.getElementById('v-'+old);
   if(RM||old===v){ show(); return; }
   cur.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-8px)'}],{duration:160,easing:'ease-in',fill:'forwards'}).onfinish=a=>{ show(); cur.getAnimations().forEach(x=>x.cancel()); };
@@ -1359,7 +1366,7 @@ function renderAll(o={}){
   if(!state) return;
   closePop(); syncFilters(); renderKPIs();
   document.getElementById('editInfo').textContent = state.changed ? `${state.edits} manuelle Änderung(en), zuletzt ${new Date(state.changed).toLocaleString('de-DE')}` : 'keine manuellen Änderungen';
-  if(view==='board') renderBoard(o.anim); else if(view==='grid') renderGrid(o.anim); else renderFirms(o.anim);
+  if(view==='today') renderToday(o.anim); else if(view==='board') renderBoard(o.anim); else if(view==='grid') renderGrid(o.anim); else renderFirms(o.anim);
   renderTbInfo();
 }
 function renderTbInfo(){
@@ -1376,8 +1383,120 @@ function renderTbInfo(){
 { const tb=document.getElementById('tabbar');
   const io=new IntersectionObserver(([e])=>tb.classList.toggle('stuck',e.intersectionRatio<1),{threshold:[1],rootMargin:'-1px 0px 0px 0px'});
   io.observe(tb);
-  document.getElementById('tbTop').onclick=()=>document.querySelector('.filters')?.scrollIntoView({behavior:'smooth',block:'start'});
+  document.getElementById('tbTop').onclick=()=>{ if(document.body.classList.contains('vt')&&matchMedia('(max-width:760px)').matches) switchView('board'); setTimeout(()=>document.querySelector('.filters')?.scrollIntoView({behavior:'smooth',block:'start'}),50); };
   document.getElementById('tbPrint').onclick=()=>document.getElementById('btnPrint').click();
 }
+/* ---------- Mindestbesetzung pro Bereich ---------- */
+const MIN_KEY=LS_KEY+'_min';
+const getMin=()=>{ try{ return JSON.parse(localStorage.getItem(MIN_KEY))||{}; }catch(e){ return {}; } };
+const minOf=b=>getMin()[b]||0;
+function setMin(b,n){ const m=getMin(); if(n>0) m[b]=n; else delete m[b]; try{ localStorage.setItem(MIN_KEY,JSON.stringify(m)); }catch(e){} }
+const presB=(b,d)=>active().filter(p=>p.bereich===b).reduce((t,p)=>t+present(p,d),0);
+function shortDays(b,days){ const m=minOf(b); if(!m) return []; return days.filter(isWorkday).map(d=>({d,v:presB(b,d),m})).filter(x=>x.v<m); }
+const shortTxt=sd=>sd.slice(0,8).map(x=>`${WD[wdIdx(x.d)]} ${fmt(x.d)}: ${fmtN(x.v)}`).join(' · ')+(sd.length>8?` · +${sd.length-8} weitere`:'');
+function minBadge(b,days){ const m=minOf(b); if(!m) return ''; const sd=shortDays(b,days);
+  return `<div class="minb ${sd.length?'bad':'ok'}" data-tip="${sd.length?esc('Unter Mindestbesetzung – '+shortTxt(sd)):'An allen Arbeitstagen mindestens '+m+' Personen da'}">${sd.length?`⚠ ${sd.length} Tag${sd.length>1?'e':''} unter Minimum (${m})`:`✓ Mindestbesetzung ${m} erfüllt`}</div>`; }
+function minSection(b){ const m=minOf(b); const wd=selDays().filter(isWorkday); const sd=shortDays(b,wd);
+  return section('👥 Mindestbesetzung',`<div class="optrow"><span>Mindestens so viele Personen müssen pro Arbeitstag in „${esc(b)}“ da sein<span class="note">Leer = keine Warnung. Zählt alle Mitarbeiter des Bereichs (½ Tag = 0,5), egal welcher Filter aktiv ist.</span></span><span><input type="text" inputmode="numeric" id="bMin" class="phpd" value="${m||''}" placeholder="–"> Pers.</span></div>
+    ${m?(sd.length?`<div class="minlist">${sd.map(x=>`<button class="chip mind" ${OPEN('day',x.d+'|'+b)}><b>${WD[wdIdx(x.d)]} ${fmt(x.d)}</b> ${fmtN(x.v)} / ${m}</button>`).join('')}</div><div class="note">${sd.length} Arbeitstag${sd.length>1?'e':''} im gewählten Zeitraum unter Minimum – antippen für Tagesdetail</div>`:`<div class="note ok">✓ Im gewählten Zeitraum an allen Arbeitstagen erfüllt.</div>`):''}`); }
+function minWire(body,b){ const i=body.querySelector('#bMin'); if(!i) return; i.onchange=()=>{ const n=parseFloat(i.value.replace(',','.')); setMin(b,n>0?n:0); refreshSheet(); renderAll(); }; }
+
+/* ---------- Verlauf: Soll vs. Kapazität über die Wochen ---------- */
+function progChart(b){ const mine=getProg()[b]||{};
+  const data=KWS.map(k=>{ const c=capFor(b,k); const s=mine[progKey(k)]?.soll; return {k,c:c.h,s:s??null,v:loadVerdict(s,c),rm:restMode(k)}; });
+  const mx=Math.max(1,...data.map(x=>Math.max(x.c,x.s||0)));
+  const any=data.some(x=>x.s!=null);
+  return `<div class="pchart">${data.map(x=>`<div class="pcg" data-tip="KW ${x.k}: Kapazität ${fmtN(x.c)} h${x.rm?' (ab heute)':''}${x.s!=null?` · Soll ${fmtN(x.s)} h · ${x.v.t}`:' · kein Programm'}"><div class="pcbars"><i class="cap" style="height:${x.c/mx*100}%"></i><i class="soll ${x.v.cls}" style="height:${x.s!=null?Math.max(2,x.s/mx*100):0}%"></i></div><span>${x.k}</span></div>`).join('')}</div>
+    <div class="pclg"><span><i class="cap"></i>Kapazität</span><span><i class="soll over"></i>Soll – Überlast</span><span><i class="soll ok"></i>passt</span><span><i class="soll under"></i>Unterlast</span>${any?'':'<span class="note">– noch kein Wochenprogramm hochgeladen</span>'}</div>`; }
+
+/* ---------- Heute (auch fürs Handy) ---------- */
+let tDay=null;
+const ABS=['U','AB','ZA','K'];
+function renderToday(anim){
+  const el=document.getElementById('today'); const t=todayISO();
+  if(!tDay||!DAYS.includes(tDay)) tDay=DAYS.includes(t)?t:(DAYS.find(d=>d>=t&&isWorkday(d))||DAYS.find(isWorkday)||DAYS[0]);
+  const d=tDay, i=DAYS.indexOf(d), k=isoWeek(d);
+  const vis=visible(); const pres=vis.reduce((s,p)=>s+present(p,d),0);
+  const awayOf=p=>{ if(closedFor(p,d)) return {s:'cl',l:'zu'}; const x=dayOf(p,d); if(!x) return null; if(ABS.includes(x.s)) return {s:x.s,l:(x.h?'½ ':'')+ST[x.s].n}; if(x.h) return {s:'U',l:'½ Tag frei'}; return null; };
+  const away=vis.filter(awayOf);
+  const bs=(F.bereich.size?BEREICHE.filter(b=>F.bereich.has(b)):BEREICHE);
+  const lowB=bs.filter(b=>minOf(b)&&isWorkday(d)&&presB(b,d)<minOf(b));
+  const pr=getProg();
+  let rsTot=0; bs.forEach(b=>{ const e=pr[b]?.[progKey(k)]; if(e&&isCurKW(k)) rsTot+=backlog(e); });
+  const head=`<div class="td-head panel"><button class="btn small" data-td="-1" ${i>0?'':'disabled'}>‹</button><div class="td-t"><div class="td-d">${dayLabel(d)}</div><div class="note">KW ${k} ${dayTag(d)} ${d===t?'<span class="tag br">heute</span>':`<button class="lnk" data-td="0">→ heute</button>`}</div></div><button class="btn small" data-td="1" ${i<DAYS.length-1?'':'disabled'}>›</button></div>`;
+  const kp=`<div class="tiles td-tiles"><div class="tile t-X" ${OPEN('day',d)}><div class="k">Anwesend</div><div class="v">${fmtN(pres)}</div><div class="h">von ${vis.length}${vis.length?` · ${Math.round(pres/vis.length*100)} %`:''}</div></div>
+    <div class="tile t-U"><div class="k">Fehlen</div><div class="v">${away.length}</div><div class="h">Urlaub, AB, ZA, krank</div></div>
+    <div class="tile ${lowB.length?'t-K':''}"><div class="k">Unter Minimum</div><div class="v">${lowB.length}</div><div class="h">${lowB.length?lowB.map(esc).join(', '):'alle Bereiche ok'}</div></div>
+    <div class="tile"><div class="k">Rückstand</div><div class="v">${rsTot?fmtN(rsTot)+' h':'–'}</div><div class="h">${isCurKW(k)?'laut Steuertafel':'nur in der laufenden Woche'}</div></div></div>`;
+  const cards=bs.map(b=>{ const all=active().filter(p=>p.bereich===b); const ppl=vis.filter(p=>p.bereich===b); if(!all.length) return '';
+    const pb=presB(b,d), m=minOf(b), low=m&&isWorkday(d)&&pb<m;
+    const e=pr[b]?.[progKey(k)]; const c=capFor(b,k); const v=e?loadVerdict(e.soll,c):null; const rs=e&&isCurKW(k)?backlog(e):0;
+    const aw=sortPeople(ppl.filter(awayOf));
+    return `<div class="td-card panel${low?' low':''}" style="--bc:${BCOL[b]}"><div class="td-ch" ${OPEN('bereich',b)}><b>${esc(b)}</b><span class="td-n">${fmtN(pb)}<small> / ${all.length}</small></span></div>
+      <div class="bar"><i style="width:${all.length?Math.round(pb/all.length*100):0}%"></i></div>
+      <div class="td-st">${m?`<span class="ld ${low?'over':'ok'}">${low?`⚠ unter Minimum ${m}`:`✓ Minimum ${m}`}</span>`:''}${v?`<span class="ld ${v.cls}" data-open="bereich:${encodeURIComponent(b)}">KW ${k}: ${v.t.replace(' – ',' · ')}</span>`:''}${rs?`<span class="ld over">Rückstand ${fmtN(rs)} h</span>`:''}</div>
+      ${aw.length?`<div class="td-aw">${aw.map(p=>{ const a=awayOf(p); return `<div class="td-p" ${OPEN('person',p.id)}><span class="nm">${esc(fullName(p))}</span><span class="badge ${a.s==='cl'?'':'s-'+a.s}">${esc(a.l)}</span></div>`; }).join('')}</div>`:'<div class="note">Alle da 👍</div>'}</div>`; }).join('');
+  el.innerHTML=head+kp+`<div class="td-grid">${cards}</div>`;
+  el.querySelectorAll('[data-td]').forEach(x=>x.onclick=()=>{ const n=Number(x.dataset.td); tDay=n===0?null:DAYS[Math.max(0,Math.min(DAYS.length-1,i+n))]; renderToday(); });
+  if(anim==='view') enter(el);
+}
+
+/* ---------- Wochenbericht (Druck / PDF) ---------- */
+function reportDialog(){
+  if(!state){ toast('Bitte zuerst eine PDF laden'); return; }
+  const cur=isoWeek(todayISO()); const pre=F.kw.size?[...F.kw]:[KWS.includes(cur)?cur:KWS[0]];
+  const bg=openModalShell(`<header><div class="avatar">📊</div><div><h2>Wochenbericht</h2><div class="note">Anwesenheit, Mindestbesetzung, Wochenprogramm und Abwesenheiten – eine Seite pro Woche</div></div><span style="flex:1"></span><button class="gbtn" id="rc">✕</button></header><div class="body">
+    <p><b>Wochen</b></p><div class="pfirms">${KWS.map(k=>`<label class="pfr"><span><input type="checkbox" class="rk" value="${k}" ${pre.includes(k)?'checked':''}> <b>KW ${k}</b> <span class="note">${fmt(daysOfKW(k)[0])} – ${fmt(daysOfKW(k).at(-1))}</span></span></label>`).join('')}</div>
+    <p class="note">Tipp: Im Druckfenster als Drucker „Als PDF speichern“ wählen – dann kannst du den Bericht per Mail verschicken.</p>
+    <button class="btn primary" id="rgo">Drucken / als PDF</button></div>`,'min(520px,100%)');
+  bg.querySelector('#rc').onclick=()=>closeModal();
+  bg.querySelector('#rgo').onclick=()=>{ const ks=[...bg.querySelectorAll('.rk:checked')].map(x=>Number(x.value)); if(!ks.length){ toast('Bitte mindestens eine Woche wählen'); return; } closeModal(true); doReport(ks); };
+}
+function doReport(ks){
+  const pa=document.getElementById('printArea'); const today=new Date().toLocaleDateString('de-DE'); const pr=getProg();
+  const tl={U:'Urlaub',AB:'Abwesend',ZA:'Zeitausgl.',K:'Krank'};
+  let h='';
+  for(const k of ks){ const days=daysOfKW(k), wd=days.filter(isWorkday), cd=days.filter(d=>wdIdx(d)<5);
+    const rows=BEREICHE.map(b=>{ const all=active().filter(p=>p.bereich===b); if(!all.length) return '';
+      const avg=wd.length?wd.reduce((s,d)=>s+presB(b,d),0)/wd.length:0; const m=minOf(b); const sd=shortDays(b,wd);
+      const e=pr[b]?.[progKey(k)]; const c=capFor(b,k); const v=loadVerdict(e?.soll,c); const rs=e&&isCurKW(k)?backlog(e):0;
+      return `<tr><td><b>${esc(b)}</b></td><td class="n">${all.length}</td><td class="n">${fmtN(Math.round(avg*10)/10)} <small>(${all.length?Math.round(avg/all.length*100):0} %)</small></td><td>${m?(sd.length?`<span class="rbad">${sd.length} Tag${sd.length>1?'e':''} unter ${m}</span>`:`<span class="rok">✓ ${m}</span>`):'–'}</td><td class="n">${fmtN(c.h)} h${restMode(k)?'<small> ab heute</small>':''}</td><td class="n">${e?fmtN(e.soll)+' h':'–'}${rs?`<small> davon Rückst. ${fmtN(rs)}</small>`:''}</td><td><span class="rvd ${v.cls}">${e?v.t:'kein Programm'}</span></td></tr>`; }).join('');
+    const drow=BEREICHE.filter(b=>active().some(p=>p.bereich===b)).map(b=>`<tr><td><b>${esc(b)}</b></td>${cd.map(d=>{ if(isClosed(d)) return '<td class="c zu">zu</td>'; if(!isWorkday(d)) return `<td class="c hol">${isHol(d)?'F':'–'}</td>`; const v=presB(b,d), m=minOf(b); return `<td class="c${m&&v<m?' lo':''}">${fmtN(v)}</td>`; }).join('')}<td class="c">${minOf(b)||'–'}</td></tr>`).join('');
+    const ab=sortPeople(active()).map(p=>({p,r:ranges(p,days,ABS)})).filter(x=>x.r.length);
+    h+=`<div class="ppage rep" style="--fc:#334155"><div class="phead"><div><div class="eyebrow">Wochenbericht</div><h1>KW ${k}</h1></div>
+      <div class="pmeta"><div><span>Zeitraum</span>${fmtY(days[0])} – ${fmtY(days.at(-1))}</div><div><span>Arbeitstage</span>${wd.length}</div><div><span>Stand</span>${today} · ${active().length} Mitarbeiter</div></div></div>
+      <h2>Bereiche & Auslastung</h2><table class="ptab rtab"><thead><tr><th>Bereich</th><th>Pers.</th><th>Ø anwesend</th><th>Mindestbes.</th><th>Kapazität</th><th>Soll</th><th>Ergebnis</th></tr></thead><tbody>${rows}</tbody></table>
+      <h2>Anwesend pro Tag</h2><table class="ptab rtab"><thead><tr><th>Bereich</th>${cd.map(d=>`<th class="c">${WD[wdIdx(d)]} ${fmt(d)}</th>`).join('')}<th class="c">Min.</th></tr></thead><tbody>${drow}</tbody></table>
+      <h2>Abwesenheiten <small>(${ab.length} Personen)</small></h2>${ab.length?`<table class="ptab rtab"><thead><tr><th>Mitarbeiter</th><th>Firma</th><th>Bereich</th><th>Abwesend</th><th class="c">AT</th></tr></thead><tbody>${ab.map(({p,r})=>`<tr><td><b>${esc(fullName(p))}</b></td><td>${esc(p.firma)}</td><td>${esc(p.bereich)}</td><td>${r.map(x=>`<span class="ptg ${x.t}">${x.lbl.startsWith('½')?'½ ':''}${tl[x.t]}</span> ${WD[wdIdx(x.from)]} ${fmt(x.from)}${x.to!==x.from?' – '+WD[wdIdx(x.to)]+' '+fmt(x.to):''}`).join('<br>')}</td><td class="c"><b>${fmtN(r.reduce((s,x)=>s+x.wd,0))}</b></td></tr>`).join('')}</tbody></table>`:'<p class="none">Keine Abwesenheiten in dieser Woche.</p>'}
+      ${days.some(isClosed)?`<p class="pnote">Betrieb geschlossen: ${days.filter(isClosed).map(d=>WD[wdIdx(d)]+' '+fmt(d)).join(', ')}</p>`:''}
+      <p class="pnote">Kapazität = anwesende Mitarbeiter × Stunden pro Tag (ohne Personen, die nicht am Produkt arbeiten). Rot = Mindestbesetzung unterschritten.</p></div>`; }
+  pa.innerHTML=h; window.print();
+}
+
+/* ---------- Sicherung / Backup-Erinnerung ---------- */
+const BAK_KEY=LS_KEY+'_bak';
+const EXTRA=['_prog','_print','_look','_min','_ui'];
+const getBak=()=>{ try{ return JSON.parse(localStorage.getItem(BAK_KEY))||{}; }catch(e){ return {}; } };
+const setBak=p=>{ try{ localStorage.setItem(BAK_KEY,JSON.stringify({...getBak(),...p})); }catch(e){} };
+function extraData(){ const o={}; for(const k of EXTRA){ const v=localStorage.getItem(LS_KEY+k); if(v!=null) o[k]=v; } return o; }
+function restoreExtra(x){ if(!x||typeof x!=='object') return; for(const k of EXTRA) if(typeof x[k]==='string'){ try{ JSON.parse(x[k]); localStorage.setItem(LS_KEY+k,x[k]); }catch(e){} } }
+function bakAge(){ const t=getBak().t; return t?Math.floor((Date.now()-Date.parse(t))/864e5):null; }
+const bakTxt=()=>{ const a=bakAge(); return a==null?'noch nie gesichert':a===0?'heute gesichert':`zuletzt vor ${a} Tag${a>1?'en':''} gesichert`; };
+function backupCheck(){
+  if(!state) return; const b=getBak(); const now=Date.now();
+  if(!b.first){ setBak({first:new Date().toISOString()}); return; }
+  if(b.snooze&&now<b.snooze) return;
+  const age=bakAge(); const due=age==null?(now-Date.parse(b.first))/864e5>=3:age>=14;
+  if(!due||document.querySelector('.bak')) return;
+  const el=document.createElement('div'); el.className='upd bak';
+  el.innerHTML=`<span class="upd-t"><b>💾 Daten sichern?</b><small>Alles liegt nur in diesem Browser (${bakTxt()}). Eine Sicherungsdatei schützt vor Verlust, z. B. wenn der Browser-Verlauf gelöscht wird.</small></span><button class="btn primary small" id="bakGo">Jetzt sichern</button><button class="btn small ghost" id="bakNo">Später</button>`;
+  document.body.append(el);
+  const close=()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),400); };
+  el.querySelector('#bakGo').onclick=()=>{ document.getElementById('btnExport').click(); close(); };
+  el.querySelector('#bakNo').onclick=()=>{ setBak({snooze:now+3*864e5}); close(); };
+}
+
 if(state){ if(state.people.some(p=>!BEREICHE.includes(p.bereich))||Object.values(state.rules||{}).some(b=>!BEREICHE.includes(b))){ assignBereiche(state.people,state.rules||={}); persist(); } applyData(); renderAll({anim:'view'}); } else showWelcome();
+if(state&&matchMedia('(max-width:760px)').matches) switchView('today');
 requestAnimationFrame(moveInd);
+setTimeout(backupCheck,2500);
