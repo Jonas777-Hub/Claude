@@ -67,6 +67,25 @@ const initials = p => ((p.vor||' ')[0]+(p.nach||' ')[0]).toUpperCase();
 const selDays = () => F.kw.size ? DAYS.filter(d=>F.kw.has(isoWeek(d))) : DAYS;
 const dayOf = (p,d) => p.days[d] || null;
 function present(p,d){ const x=dayOf(p,d); if(!x) return 0; if(x.s==='X'||x.s==='S') return 1; if(x.h) return 0.5; return 0; }
+// Nächster Urlaub ab heute (bzw. aktueller Urlaub): {from,to,in,now}
+const todayISO=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+function nextVacation(p){
+  const t=todayISO(); const ds=DAYS.filter(d=>d>=t); const isU=d=>['U','AB'].includes(dayOf(p,d)?.s);
+  const i=ds.findIndex(isU); if(i<0) return null;
+  let j=i; for(let k=i+1;k<ds.length;k++){ if(isU(ds[k])) j=k; else if(isWorkday(ds[k])) break; }
+  // Urlaub, der schon vor heute begonnen hat?
+  let from=ds[i]; if(i===0||!ds.slice(0,i).some(isWorkday)){ for(let k=DAYS.indexOf(ds[i])-1;k>=0;k--){ const d=DAYS[k]; if(isU(d)) from=d; else if(isWorkday(d)) break; } }
+  const n=Math.round((dObj(ds[i])-dObj(t))/864e5);
+  return {from, start:ds[i], to:ds[j], in:n, now:ds[i]===t||from<t, ab:dayOf(p,ds[i]).s==='AB'};
+}
+function vacBadge(p,long){
+  const v=nextVacation(p); if(!v) return long?'<span class="badge nu none">kein Urlaub geplant</span>':'';
+  const bis=`${WD[wdIdx(v.to)]} ${fmt(v.to)}`;
+  const art=v.ab?'abwesend (AB)':'Urlaub';
+  if(v.now) return `<span class="badge nu now" data-tip="${v.ab?'Abwesend':'Im Urlaub'} bis ${bis}">🌴 ${v.ab?'abwesend':'im Urlaub'}${long?' bis '+bis:''}</span>`;
+  const txt=v.in===1?'morgen':`in ${v.in} T`;
+  return `<span class="badge nu ${v.in<=7?'soon':''}" data-tip="Nächster ${art==='Urlaub'?'Urlaub':'freier Zeitraum – '+art}: ${WD[wdIdx(v.start)]} ${fmt(v.start)} – ${bis} (in ${v.in} Tag${v.in===1?'':'en'})">✈ ${long?'Urlaub ':''}${txt}${long?` · ab ${WD[wdIdx(v.start)]} ${fmt(v.start)}`:''}</span>`;
+}
 function absDays(p,days,types){ let n=0; for(const d of days){ if(!isWorkday(d)) continue; const x=dayOf(p,d); if(x && types.includes(x.s)) n+= x.h?0.5:1; } return n; }
 function matches(p){
   if(F.q){ const q=F.q.toLowerCase(); if(!(fullName(p).toLowerCase().includes(q) || (p.vor+' '+p.nach).toLowerCase().includes(q) || String(p.pnr).includes(q))) return false; }
@@ -188,7 +207,7 @@ function renderBoard(anim){
     for(const p of ppl){
       const c=document.createElement('div'); c.className='card'+(p.ts?' ts':p.tl?' tl':''); c.draggable=true; c.dataset.key=p.id; c.dataset.open='person:'+encodeURIComponent(p.id); c.tabIndex=0; c.style.setProperty('--fc',FCOL[p.firma]||'#999');
       const u=absDays(p,days,['U','AB','ZA']), k=absDays(p,days,['K']);
-      c.innerHTML=`<div class="top">${avatarHTML(p)}<span class="nm">${esc(fullName(p))}</span>${p.ts?'<span class="badge tsb">Teamsprecher</span>':''}${p.tl?'<span class="badge tlb">Teamleiter</span>':''}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div>
+      c.innerHTML=`<div class="top">${avatarHTML(p)}<span class="nm">${esc(fullName(p))}</span>${p.ts?'<span class="badge tsb">Teamsprecher</span>':''}${p.tl?'<span class="badge tlb">Teamleiter</span>':''}${vacBadge(p)}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div>
         <div class="fm">${esc(p.firma)} · ${esc(p.pnr)}</div>
         <div class="strip">${days.map(d=>`<i class="${cellClass(p,d)}" data-open="person:${encodeURIComponent(p.id+'|'+d)}" data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${esc(dayOf(p,d)?.t||(isHol(d)?'Feiertag':isWE(d)?'Wochenende':'nicht geplant'))}"></i>`).join('')}</div>`;
       c.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',p.id);e.dataTransfer.effectAllowed='move';requestAnimationFrame(()=>c.classList.add('dragging'));});
@@ -322,6 +341,7 @@ function renderPersonBody(p,b,focus){
   if(k) tl.push({k:'Krank',v:fmtN(k),h:'Arbeitstage',cls:'t-K'});
   if(info.urlaub!=null) tl.push({k:'Resturlaub lt. PDF',v:fmtN(info.urlaub),h:'Tage'});
   if(info.zk!=null) tl.push({k:'Stand Zeitkonto',v:fmtN(info.zk),h:'Stunden'});
+  { const v=nextVacation(p); tl.unshift(v?(v.now?{k:v.ab?'Nächste Abwesenheit':'Nächster Urlaub',v:'jetzt',h:`${v.ab?'abwesend':'im Urlaub'} bis ${WD[wdIdx(v.to)]} ${fmt(v.to)}`,cls:'t-U'}:{k:v.ab?'Nächste Abwesenheit':'Nächster Urlaub',v:v.in===1?'morgen':`in ${v.in} T`,h:`${WD[wdIdx(v.start)]} ${fmt(v.start)} – ${WD[wdIdx(v.to)]} ${fmt(v.to)}${v.ab?' · AB':''}`,cls:v.ab?'t-AB':'t-U'}):{k:'Nächster Urlaub',v:'–',h:'keiner im Plan'}); }
   let h=tiles(tl);
   h+=section('Zuordnung',`<div class="selrow"><label>Bereich <select id="mBer">${BEREICHE.map(x=>`<option ${x===p.bereich?'selected':''}>${x}</option>`).join('')}</select></label>
     <label>Firma <select id="mFirma">${FIRMEN.map(x=>`<option ${x===p.firma?'selected':''}>${x}</option>`).join('')}</select></label>
@@ -601,7 +621,7 @@ function section(title,html,extra=''){ return `<section class="sec2"><div class=
 function personRow(p,days,right=''){
   const u=absDays(p,days,['U','AB','ZA']), k=absDays(p,days,['K']);
   return `<div class="prow" ${OPEN('person',p.id)}>${avatarHTML(p)}<div class="pr-main"><div class="pr-n">${esc(fullName(p))}</div><div class="pr-s">${esc(p.firma)} · ${esc(p.bereich)}</div></div>
-    <div class="pr-r">${right}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>`;
+    <div class="pr-r">${right}${vacBadge(p)}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>`;
 }
 function peopleList(ppl,days,rightFn){ return ppl.length?`<div class="plist">${ppl.map(p=>personRow(p,days,rightFn?rightFn(p):'')).join('')}</div>`:'<div class="empty">Keine Personen</div>'; }
 function hbar(label,val,max,color,open,suffix=''){ return `<div class="hbar" ${open?OPEN(...open):''}><span class="hl">${label}</span><span class="ht"><i style="width:${max?Math.round(val/max*100):0}%;background:${color}"></i></span><b>${fmtN(val)}${suffix}</b></div>`; }
