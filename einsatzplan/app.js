@@ -778,8 +778,97 @@ function bereichView(b){
         h+=section('Anwesend pro Tag',`<div class="daychart">${wd.map(d=>{const v=ppl.reduce((t,p)=>t+present(p,d),0);return `<div class="dc" ${OPEN('day',d+'|'+b)} data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${fmtN(v)} von ${ppl.length} anwesend"><i style="height:${Math.max(3,v/mx*100)}%;background:${BCOL[b]}"></i><span>${dObj(d).getUTCDate()}</span></div>`;}).join('')}</div><div class="note">Balken antippen = Tagesdetail</div>`);
       }
       h+=section(`Mitarbeiter <span class="cnt2">${ppl.length}</span>`,peopleList(ppl,days));
-      body.innerHTML=h;
+      body.innerHTML=progSection(b)+h;
+      progWire(body,b);
     }};
+}
+/* ---------- Wochenprogramm: Soll-Stunden vs. Kapazität (Personen × Stunden/Tag) ---------- */
+const PROG_KEY=LS_KEY+'_prog';
+const getProg=()=>{ try{ return JSON.parse(localStorage.getItem(PROG_KEY))||{}; }catch(e){ return {}; } };
+const setProg=pr=>{ try{ localStorage.setItem(PROG_KEY,JSON.stringify(pr)); }catch(e){ toast('Speichern fehlgeschlagen'); } };
+const hpd=()=>getProg().hpd||10;
+const progKey=k=>{ const d=daysOfKW(k)[0]; return dObj(d).getUTCFullYear()+(isoWeek(d)===1&&dObj(d).getUTCMonth()===11?1:0)+'-'+k; };
+function capacity(b,k){ const ppl=active().filter(p=>p.bereich===b); const wd=daysOfKW(k).filter(d=>DAYS.includes(d)&&isWorkday(d));
+  const pt=wd.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0); return {pt,h:pt*hpd(),wd:wd.length,n:ppl.length}; }
+function loadVerdict(soll,c){
+  if(soll==null||soll==='') return {cls:'none',t:'kein Programm',d:''};
+  const diff=c.h-soll; const per=c.wd?c.wd*hpd():0; const ppl=per?Math.abs(diff)/per:0;
+  const r=c.h?soll/c.h:Infinity;
+  if(r>1.05) return {cls:'over',t:'Überlast',d:`${fmtN(-diff)} h zu viel Arbeit · ≈ ${fmtN(Math.round(ppl*10)/10)} Person${ppl>1.05?'en':''} fehlen`};
+  if(r<0.95) return {cls:'under',t:'Unterlast',d:`${fmtN(diff)} h Luft · ≈ ${fmtN(Math.round(ppl*10)/10)} Person${ppl>1.05?'en':''} zu viel`};
+  return {cls:'ok',t:'passt',d:`${diff>=0?'+':''}${fmtN(diff)} h`};
+}
+function progSection(b){
+  const pr=getProg(); const mine=pr[b]||{}; const sel=F.kw.size?[...F.kw]:KWS;
+  const rows=KWS.map(k=>{ const c=capacity(b,k); const e=mine[progKey(k)]; const soll=e?.soll; const v=loadVerdict(soll,c); const pct=soll&&c.h?Math.round(soll/c.h*100):null;
+    return `<tr class="${sel.includes(k)?'':'dim'}" data-k="${k}"><td><b>KW ${k}</b><small>${c.wd} AT</small></td>
+      <td>${fmtN(c.h)} h<small>${fmtN(c.pt)} Pers.-Tage × ${hpd()} h</small></td>
+      <td><input type="text" inputmode="decimal" class="psoll" data-k="${k}" value="${soll!=null?String(soll).replace('.',','):''}" placeholder="Soll h"></td>
+      <td><span class="ld ${v.cls}">${v.t}${pct!=null?` · ${pct} %`:''}</span><small>${v.d}</small></td></tr>`; }).join('');
+  return `<section class="sec2 prog"><div class="sec2-h"><h3>📋 Wochenprogramm & Auslastung</h3><span class="note">Kapazität = anwesende Mitarbeiter × <input type="text" inputmode="decimal" id="pHpd" value="${hpd()}" class="phpd"> h pro Tag</span></div>
+    <div class="pup"><label class="btn primary" for="pFile">📷 Wochenprogramm hochladen</label><input type="file" id="pFile" accept="image/*" hidden><span class="note">Screenshot vom Wochenprogramm – die Stunden werden direkt im Browser ausgelesen (nichts wird hochgeladen). Danach prüfen und ggf. korrigieren.</span></div>
+    <div id="pOcr"></div>
+    <div class="ptw"><table class="ptbl"><thead><tr><th>Woche</th><th>Kapazität</th><th>Soll (Programm)</th><th>Ergebnis</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+}
+function progSave(b,k,val){
+  const pr=getProg(); pr[b]=pr[b]||{}; const key=progKey(k);
+  const sv=String(val).trim(); const n=sv.includes(',')?parseFloat(sv.replace(/\./g,'').replace(',','.')):parseFloat(sv);
+  if(val===''||isNaN(n)) delete pr[b][key]; else pr[b][key]={soll:n,at:new Date().toISOString()};
+  setProg(pr);
+}
+function progWire(body,b){
+  const re=()=>refreshSheet();
+  body.querySelectorAll('.psoll').forEach(i=>{ i.onfocus=()=>{ body.dataset.pk=i.dataset.k; }; i.onchange=()=>{ progSave(b,Number(i.dataset.k),i.value.trim()); re(); }; });
+  const hp=body.querySelector('#pHpd'); hp.onchange=()=>{ const n=parseFloat(hp.value.replace(',','.')); if(n>0&&n<=24){ const pr=getProg(); pr.hpd=n; setProg(pr); } re(); };
+  body.querySelector('#pFile').onchange=e=>{ const f=e.target.files[0]; if(f) progOCR(f,b,body); };
+}
+let tessP=null;
+function loadTess(){ if(window.Tesseract) return Promise.resolve(); if(tessP) return tessP;
+  tessP=new Promise((res,rej)=>{ const sc=document.createElement('script'); sc.src='./vendor/tess/tesseract.min.js'; sc.onload=res; sc.onerror=()=>{ tessP=null; rej(new Error('OCR konnte nicht geladen werden')); }; document.head.append(sc); }); return tessP; }
+function parseProg(text){
+  const num=t=>parseFloat(t.replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));
+  const lines=text.split(/\n/).map(l=>l.trim()).filter(Boolean);
+  const nums=[]; const byKW={};
+  const NRE=/(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)\s*(h|std\.?|stunden)?/gi;
+  for(const l of lines){
+    const kw=l.match(/\bKW\s*[:.]?\s*(\d{1,2})\b/i);
+    const ns=[...l.replaceAll(/\bKW\s*[:.]?\s*\d{1,2}\b/gi,' ').replaceAll(/\d{1,2}\.\d{1,2}\.(\d{2,4})?/g,' ').matchAll(NRE)].map(m=>({v:num(m[1]),u:!!m[2],line:l})).filter(x=>x.v>0&&x.v<100000);
+    nums.push(...ns);
+    if(kw&&ns.length){ const best=ns.filter(x=>x.u).at(-1)||ns.at(-1); byKW[Number(kw[1])]=best.v; }
+  }
+  const sum=lines.filter(l=>/summe|gesamt|total|soll/i.test(l)&&/\d/.test(l)).at(-1);
+  let total=null, how='Summe';
+  if(sum){ const ns=[...sum.matchAll(NRE)].map(m=>num(m[1])).filter(v=>v>0); total=ns.at(-1)??null; }
+  if(total==null){ const li=lines.findLastIndex(l=>/^\W*(summe|gesamt|total)\b/i.test(l)); if(li>=0) for(const l of lines.slice(li+1,li+4)){ const m=[...l.matchAll(NRE)].map(m=>num(m[1])).filter(v=>v>0); if(m.length){ total=m.at(-1); break; } } }
+  if(total==null){ const hs=nums.filter(n=>n.u).map(n=>n.v); if(hs.length>1){ const mx=Math.max(...hs), rest=hs.reduce((a,b)=>a+b,0)-mx; if(Math.abs(rest-mx)<=mx*0.01){ total=mx; } else { total=Math.round(hs.reduce((a,b)=>a+b,0)*10)/10; how='alle Stunden-Werte addiert'; } } else if(hs.length===1){ total=hs[0]; how='Stunden-Wert'; } }
+  const kwsIn=[...text.matchAll(/\bKW\s*[:.]?\s*(\d{1,2})\b/gi)].map(m=>Number(m[1]));
+  return {byKW,total,how,kwsIn:[...new Set(kwsIn)],nums:[...new Map(nums.map(n=>[n.v,n])).values()].sort((a,b)=>b.u-a.u).slice(0,40)};
+}
+async function progOCR(file,b,body){
+  const box=body.querySelector('#pOcr'); const url=URL.createObjectURL(file);
+  box.innerHTML=`<div class="pocr"><img src="${url}" alt="Wochenprogramm"><div class="pinfo"><div class="pst"><span class="spin"></span> Texterkennung läuft … <span id="pPct"></span></div></div></div>`;
+  try{
+    await loadTess();
+    const base=new URL('./vendor/tess/',location.href).href;
+    const worker=await Tesseract.createWorker('deu',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base.replace(/\/$/,''),workerBlobURL:false,
+      logger:m=>{ const el=box.querySelector('#pPct'); if(el&&m.progress!=null) el.textContent=Math.round(m.progress*100)+' %'; }});
+    await worker.setParameters({preserve_interword_spaces:'1'});
+    let {data}=await worker.recognize(file); let r=parseProg(data.text||'');
+    if(r.total==null&&!Object.keys(r.byKW).length){ await worker.setParameters({tessedit_pageseg_mode:'11'}); const d2=(await worker.recognize(file)).data; const r2=parseProg(d2.text||''); if(r2.total!=null||Object.keys(r2.byKW).length||r2.nums.length>r.nums.length){ data=d2; r=r2; } }
+    await worker.terminate();
+    const target=Number(body.dataset.pk)||(r.kwsIn.find(k=>KWS.includes(k)))||(F.kw.size===1?[...F.kw][0]:KWS.find(k=>daysOfKW(k).some(d=>d>=todayISO()))||KWS[0]);
+    const filled=[];
+    for(const [k,v] of Object.entries(r.byKW)) if(KWS.includes(Number(k))){ progSave(b,Number(k),String(v)); filled.push(`KW ${k}: ${fmtN(v)} h`); }
+    if(!filled.length&&r.total!=null){ progSave(b,target,String(r.total)); filled.push(`KW ${target}: ${fmtN(r.total)} h (${r.how})`); }
+    const pinfo=`<div class="pst ${filled.length?'ok':'warn'}">${filled.length?'✓ Übernommen: '+filled.join(' · '):'Keine Wochensumme eindeutig erkannt – bitte Zahl unten antippen oder eintippen.'}</div>
+      <div class="note">Erkannte Zahlen – antippen, um sie für <select id="pTgt">${KWS.map(k=>`<option value="${k}" ${k===target?'selected':''}>KW ${k}</option>`).join('')}</select> zu übernehmen:</div>
+      <div class="pnums">${r.nums.map(n=>`<button class="chip" data-v="${n.v}" data-tip="${esc(n.line)}">${fmtN(n.v)}${n.u?' h':''}</button>`).join('')||'<span class="note">keine</span>'}</div>
+      <details><summary>Erkannter Text</summary><pre>${esc(data.text||'')}</pre></details>`;
+    renderSheet('refresh');
+    const nb=document.querySelector('.sh-body #pOcr'); if(!nb) return;
+    nb.innerHTML=`<div class="pocr"><img src="${url}" alt="Wochenprogramm"><div class="pinfo">${pinfo}</div></div>`;
+    nb.querySelectorAll('.pnums [data-v]').forEach(c=>c.onclick=()=>{ const k=Number(nb.querySelector('#pTgt').value); progSave(b,k,c.dataset.v); const keep=nb.innerHTML; renderSheet('refresh'); const nb2=document.querySelector('.sh-body #pOcr'); if(nb2){ nb2.innerHTML=keep; nb2.querySelector('#pTgt').value=k; nb2.querySelectorAll('.pnums [data-v]').forEach(x=>x.onclick=c.onclick); } toast(`KW ${k}: ${fmtN(Number(c.dataset.v))} h übernommen`); });
+  }catch(err){ box.innerHTML=`<div class="pst warn">Texterkennung fehlgeschlagen (${esc(err.message||String(err))}). Bitte die Stunden unten eintippen.</div>`; }
 }
 /* ---------- Status ---------- */
 function statusView(code){
