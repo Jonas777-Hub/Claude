@@ -44,7 +44,7 @@ jobs:
         run: |
           mkdir -p dist/einsatzplan/vendor
           cp einsatzplan/index.html einsatzplan/app.js einsatzplan/parser.js dist/einsatzplan/
-          cp einsatzplan/vendor/*.mjs dist/einsatzplan/vendor/
+          cp einsatzplan/vendor/*.mjs einsatzplan/vendor/*.js dist/einsatzplan/vendor/
       - name: Einsatzplan-Version (für die Anzeige „Neue Version verfügbar")
         run: |
           V=$(cat einsatzplan/index.html einsatzplan/app.js einsatzplan/parser.js | sha256sum | cut -c1-12)
