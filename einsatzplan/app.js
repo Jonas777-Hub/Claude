@@ -788,7 +788,8 @@ const getProg=()=>{ try{ return JSON.parse(localStorage.getItem(PROG_KEY))||{}; 
 const setProg=pr=>{ try{ localStorage.setItem(PROG_KEY,JSON.stringify(pr)); }catch(e){ toast('Speichern fehlgeschlagen'); } };
 const hpd=()=>getProg().hpd||10;
 const progKey=k=>{ const d=daysOfKW(k)[0]; return dObj(d).getUTCFullYear()+(isoWeek(d)===1&&dObj(d).getUTCMonth()===11?1:0)+'-'+k; };
-function capacity(b,k){ const ppl=active().filter(p=>p.bereich===b); const wd=daysOfKW(k).filter(d=>DAYS.includes(d)&&isWorkday(d));
+const npSet=()=>new Set(getProg().np||[]);
+function capacity(b,k){ const np=npSet(); const ppl=active().filter(p=>p.bereich===b&&!np.has(pkey(p))); const wd=daysOfKW(k).filter(d=>DAYS.includes(d)&&isWorkday(d));
   const pt=wd.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0); return {pt,h:pt*hpd(),wd:wd.length,n:ppl.length}; }
 function loadVerdict(soll,c){
   if(soll==null||soll==='') return {cls:'none',t:'kein Programm',d:''};
@@ -802,12 +803,15 @@ function progSection(b){
   const pr=getProg(); const mine=pr[b]||{}; const sel=F.kw.size?[...F.kw]:KWS;
   const rows=KWS.map(k=>{ const c=capacity(b,k); const e=mine[progKey(k)]; const soll=e?.soll; const v=loadVerdict(soll,c); const pct=soll&&c.h?Math.round(soll/c.h*100):null;
     return `<tr class="${sel.includes(k)?'':'dim'}" data-k="${k}"><td><b>KW ${k}</b><small>${c.wd} AT</small></td>
-      <td>${fmtN(c.h)} h<small>${fmtN(c.pt)} Pers.-Tage × ${hpd()} h</small></td>
+      <td>${fmtN(c.h)} h<small>${fmtN(c.pt)} Pers.-Tage × ${hpd()} h${c.n?'':' · niemand in der Kapazität'}</small></td>
       <td><input type="text" inputmode="decimal" class="psoll" data-k="${k}" value="${soll!=null?String(soll).replace('.',','):''}" placeholder="Soll h"></td>
       <td><span class="ld ${v.cls}">${v.t}${pct!=null?` · ${pct} %`:''}</span><small>${v.d}</small></td></tr>`; }).join('');
   return `<section class="sec2 prog"><div class="sec2-h"><h3>📋 Wochenprogramm & Auslastung</h3><span class="note">Kapazität = anwesende Mitarbeiter × <input type="text" inputmode="decimal" id="pHpd" value="${hpd()}" class="phpd"> h pro Tag</span></div>
     <div class="pup"><label class="btn primary" for="pFile">📷 Wochenprogramm hochladen</label><input type="file" id="pFile" accept="image/*" hidden><span class="note">Screenshot vom Wochenprogramm – die Stunden werden direkt im Browser ausgelesen (nichts wird hochgeladen). Danach prüfen und ggf. korrigieren.</span></div>
     <div id="pOcr"></div>
+    ${(()=>{ const all=sortPeople(active().filter(p=>p.bereich===b)).sort((x,y)=>rank(y)-rank(x)); const np=npSet(); const out=all.filter(p=>np.has(pkey(p))).length;
+      return `<details class="pnp" ${out||getProg().npOpen?'open':''}><summary><b>Mitarbeiter in der Kapazität: ${all.length-out} von ${all.length}</b>${out?` <span class="ld under">${out} nicht am Produkt</span>`:''} <span class="note">– Haken raus bei allen, die nicht direkt am Produkt mitarbeiten (z. B. Vorbereitung)</span></summary>
+      <div class="pnpl">${all.map(p=>`<label class="pk-row"><input type="checkbox" class="pnpc" value="${esc(pkey(p))}" ${np.has(pkey(p))?'':'checked'}><span class="pk-nm">${esc(fullName(p))}</span><span class="note">${esc(p.firma)}${p.ts?' · Teamsprecher':''}${p.tl?' · Teamleiter':''}</span></label>`).join('')||'<div class="empty">Niemand zugeteilt</div>'}</div></details>`; })()}
     <div class="ptw"><table class="ptbl"><thead><tr><th>Woche</th><th>Kapazität</th><th>Soll (Programm)</th><th>Ergebnis</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 function progSave(b,k,val){
@@ -819,6 +823,7 @@ function progSave(b,k,val){
 function progWire(body,b){
   const re=()=>refreshSheet();
   body.querySelectorAll('.psoll').forEach(i=>{ i.onfocus=()=>{ body.dataset.pk=i.dataset.k; }; i.onchange=()=>{ progSave(b,Number(i.dataset.k),i.value.trim()); re(); }; });
+  body.querySelectorAll('.pnpc').forEach(c=>c.onchange=()=>{ const pr=getProg(); const np=new Set(pr.np||[]); c.checked?np.delete(c.value):np.add(c.value); pr.np=[...np]; pr.npOpen=true; setProg(pr); re(); });
   const hp=body.querySelector('#pHpd'); hp.onchange=()=>{ const n=parseFloat(hp.value.replace(',','.')); if(n>0&&n<=24){ const pr=getProg(); pr.hpd=n; setProg(pr); } re(); };
   body.querySelector('#pFile').onchange=e=>{ const f=e.target.files[0]; if(f) progOCR(f,b,body); };
 }
