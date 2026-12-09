@@ -139,7 +139,7 @@ function syncFilters(){
 }
 function legendHTML(){
   return Object.entries(ST).map(([k,v])=>`<span class="lg" data-open="status:${k}" tabindex="0" data-tip="Antippen: alle mit „${v.n}“"><i class="sw s-${k}"></i>${v.n}</span>`).join('')+
-    `<span><i class="sw half s-U"></i>½ Tag</span><span><i class="sw hol"></i>Feiertag</span><span><i class="sw" style="background:#eaf7ee"></i>Brückentag</span>`;
+    `<span><i class="sw half s-U"></i>½ Tag</span><span><i class="sw hol"></i>Feiertag</span><span><i class="sw" style="background:var(--brbg)"></i>Brückentag</span>`;
 }
 
 /* ---------- KPIs ---------- */
@@ -232,7 +232,7 @@ function renderGrid(anim){
 function statusButtons(onPick){
   const w=document.createElement('div'); w.className='stbtns';
   const opts=[...Object.keys(ST).map(k=>[k,ST[k].n,false]),['U','½ Urlaub',true],['AB','½ abwesend',true],['ZA','½ Zeitausgl.',true],['','leer / nicht geplant',false]];
-  for(const [k,n,h] of opts){ const b=document.createElement('button'); b.className=k?'s-'+k:''; if(!k) b.style.background='#fff'; b.textContent=n; b.onclick=e=>{e.stopPropagation();onPick(k,h);}; w.append(b); }
+  for(const [k,n,h] of opts){ const b=document.createElement('button'); b.className=k?'s-'+k:''; if(!k) b.style.background='var(--panel)'; b.textContent=n; b.onclick=e=>{e.stopPropagation();onPick(k,h);}; w.append(b); }
   return w;
 }
 function applyStatus(p,days,k,h,txt){
@@ -724,6 +724,44 @@ document.addEventListener('pointerover',e=>{
   tipEl.style.top=(r.top-tipEl.offsetHeight-8<4? r.bottom+8 : r.top-tipEl.offsetHeight-8)+'px';
 });
 addEventListener('scroll',()=>{ if(tipEl) tipEl.style.opacity=0; },true);
+
+
+/* ---------- Einstellungen / Designs ---------- */
+const LOOK_KEY='einsatzplan_v2_look';
+const THEMES=[
+  {id:'',      n:'Nachtblau', d:'Klar & hell, blauer Kopf (Standard)', bg:'#f3f5fa',hero:'linear-gradient(125deg,#070d24,#18307e)',pan:'#fff',line:'#e5e8f0',acc:'#3b6cff',meta:'#0b1430'},
+  {id:'gold',  n:'Gold Noir', d:'Schwarz mit Gold – edel & dunkel',   bg:'#0a0a0a',hero:'radial-gradient(120% 140% at 85% -20%,#3a2c12,#0a0a0a)',pan:'#141413',line:'#3a3222',acc:'#d4af5a',meta:'#0a0a0a'},
+  {id:'graphit',n:'Graphit',  d:'Dunkel & sachlich, ruhig für die Augen',bg:'#0f1115',hero:'linear-gradient(135deg,#0b0d11,#1d2330)',pan:'#171a20',line:'#2a303a',acc:'#6d8bff',meta:'#0f1115'},
+  {id:'aurora',n:'Aurora',    d:'Hell mit Violett-Pink-Verlauf',      bg:'#f6f4fb',hero:'linear-gradient(125deg,#1a0b33,#6d1a63)',pan:'#fff',line:'#e7e1f2',acc:'#7c3aed',meta:'#1a0b33'},
+  {id:'alpin', n:'Alpin',     d:'Hell mit Petrol & Grün',             bg:'#f2f6f5',hero:'linear-gradient(125deg,#04211d,#0f5a55)',pan:'#fff',line:'#dbe7e3',acc:'#0f9d7a',meta:'#04211d'},
+];
+function getLook(){ try{ return JSON.parse(localStorage.getItem(LOOK_KEY)||'{}'); }catch{ return {}; } }
+function applyLook(l,anim){
+  const d=document.documentElement;
+  const go=()=>{ if(l.theme) d.dataset.theme=l.theme; else delete d.dataset.theme;
+    d.classList.toggle('big',!!l.big); d.classList.toggle('nomotion',!!l.nomotion);
+    const t=THEMES.find(t=>t.id===(l.theme||''))||THEMES[0]; document.querySelector('meta[name=theme-color]')?.setAttribute('content',t.meta);
+    requestAnimationFrame(()=>{ try{moveInd();}catch{} }); };
+  if(anim && document.startViewTransition && !RM && !l.nomotion) document.startViewTransition(go); else go();
+}
+function setLook(patch){ const l={...getLook(),...patch}; localStorage.setItem(LOOK_KEY,JSON.stringify(l)); applyLook(l,true); setTimeout(refreshSheet,30); }
+function settingsView(){
+  return {key:'settings',title:'Einstellungen',short:'Einstellungen',icon:'⚙︎',color:'var(--accent)',sub:'Design & Darstellung · wird in diesem Browser gespeichert',
+    render:body=>{
+      const l=getLook();
+      const th=THEMES.map(t=>`<button class="th ${(l.theme||'')===t.id?'on':''}" data-th="${t.id}" style="--pbg:${t.bg};--phero:${t.hero};--ppan:${t.pan};--pline:${t.line};--pacc:${t.acc}">
+        <div class="pv"><div class="ph"><i></i><b></b></div><div class="pb"><span></span><span></span><span></span></div></div>
+        <div class="nm">${t.n}</div><div class="ds">${t.d}</div></button>`).join('');
+      const sw=(k,on,t,n)=>`<div class="optrow"><span>${t}<span class="note">${n}</span></span><button class="sw2 ${on?'on':''}" data-opt="${k}" role="switch" aria-checked="${!!on}" aria-label="${t}"></button></div>`;
+      body.innerHTML=section('Design',`<div class="themes">${th}</div>`)
+        +section('Darstellung',sw('big',l.big,'Größere Schrift','Alles etwas größer – angenehmer am Tablet oder mit Abstand')+sw('nomotion',l.nomotion,'Animationen aus','Ruhiger und schneller auf älteren Geräten'))
+        +section('Daten',`<div class="optrow"><span>Gespeichert nur in diesem Browser<span class="note">Kein Server, keine Cloud. Zum Übertragen „Export“ / „Import“ benutzen.</span></span></div>`);
+      body.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>setLook({theme:b.dataset.th}));
+      body.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>setLook({[b.dataset.opt]:!getLook()[b.dataset.opt]}));
+    }};
+}
+document.getElementById('btnSettings').onclick=()=>openSheet(settingsView());
+applyLook(getLook());
 
 /* ---------- misc ---------- */
 function toast(m){
