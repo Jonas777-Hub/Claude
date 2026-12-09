@@ -29,7 +29,11 @@ const fmt = s => { const d=dObj(s); return String(d.getUTCDate()).padStart(2,'0'
 const fmtY = s => fmt(s)+dObj(s).getUTCFullYear();
 const isWE = s => wdIdx(s)>=5;
 const isHol = s => CAL[s]==='feiertag';
-const isWorkday = s => !isWE(s) && !isHol(s);
+/* 24.12. und 31.12.: Betrieb geschlossen – eigenes Personal ½ Tag Urlaub, Externe bleiben daheim */
+const isClosed = s => /-12-(24|31)$/.test(s) && !isWE(s) && !isHol(s);
+const isWorkday = s => !isWE(s) && !isHol(s) && !isClosed(s);
+const countDay = s => isWorkday(s) || isClosed(s);
+const CLOSED_TXT='Betrieb geschlossen – alle daheim';
 const daysOfKW = kw => DAYS.filter(d=>isoWeek(d)===kw);
 
 /* ---------- state ---------- */
@@ -69,7 +73,7 @@ const fullName = p => p.nach+', '+p.vor;
 const initials = p => ((p.vor||' ')[0]+(p.nach||' ')[0]).toUpperCase();
 const selDays = () => F.kw.size ? DAYS.filter(d=>F.kw.has(isoWeek(d))) : DAYS;
 const dayOf = (p,d) => p.days[d] || null;
-function present(p,d){ const x=dayOf(p,d); if(!x) return 0; if(x.s==='X'||x.s==='S') return 1; if(x.h) return 0.5; return 0; }
+function present(p,d){ if(isClosed(d)) return 0; const x=dayOf(p,d); if(!x) return 0; if(x.s==='X'||x.s==='S') return 1; if(x.h) return 0.5; return 0; }
 // Nächster Urlaub ab heute (bzw. aktueller Urlaub): {from,to,in,now}
 const todayISO=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 function nextVacation(p){
@@ -89,7 +93,7 @@ function vacBadge(p,long){
   const txt=v.in===1?'morgen':`in ${v.in} T`;
   return `<span class="badge nu ${v.in<=7?'soon':''}" data-tip="Nächster ${art==='Urlaub'?'Urlaub':'freier Zeitraum – '+art}: ${WD[wdIdx(v.start)]} ${fmt(v.start)} – ${bis} (in ${v.in} Tag${v.in===1?'':'en'})">✈ ${long?'Urlaub ':''}${txt}${long?` · ab ${WD[wdIdx(v.start)]} ${fmt(v.start)}`:''}</span>`;
 }
-function absDays(p,days,types){ let n=0; for(const d of days){ if(!isWorkday(d)) continue; const x=dayOf(p,d); if(x && types.includes(x.s)) n+= x.h?0.5:1; } return n; }
+function absDays(p,days,types){ let n=0; for(const d of days){ if(!countDay(d)) continue; const x=dayOf(p,d); if(x && types.includes(x.s)) n+= x.h?0.5:1; } return n; }
 function matches(p){
   if(F.q){ const q=F.q.toLowerCase(); if(!(fullName(p).toLowerCase().includes(q) || (p.vor+' '+p.nach).toLowerCase().includes(q) || String(p.pnr).includes(q))) return false; }
   if(F.firma.size && !F.firma.has(p.firma)) return false;
@@ -105,8 +109,10 @@ function matches(p){
 }
 const visible = () => state.people.filter(p=>!p.ex && matches(p));
 const active = () => state.people.filter(p=>!p.ex);
-function cellClass(p,d){ const x=dayOf(p,d); if(x) return 's-'+x.s+(x.h?' half':''); if(isHol(d)) return 'hol'; if(isWE(d)) return 'we'; return ''; }
-function cellText(p,d){ const x=dayOf(p,d); if(!x) return isHol(d)?'F':''; if(x.h) return '½'; return ST[x.s].sh; }
+const closedFor=(p,d)=>{ if(!isClosed(d)) return false; const x=dayOf(p,d); return !x||x.s==='X'||x.s==='S'; };
+const dayTip=(p,d)=>{ const x=dayOf(p,d); if(closedFor(p,d)) return CLOSED_TXT; const t=x?(x.t||ST[x.s].n):(isHol(d)?'Feiertag':isWE(d)?'Wochenende':'nicht geplant'); return isClosed(d)?t+' · Betrieb geschlossen':t; };
+function cellClass(p,d){ if(closedFor(p,d)) return 'cl'; const x=dayOf(p,d); if(x) return 's-'+x.s+(x.h?' half':''); if(isHol(d)) return 'hol'; if(isWE(d)) return 'we'; return ''; }
+function cellText(p,d){ if(closedFor(p,d)) return 'zu'; const x=dayOf(p,d); if(!x) return isHol(d)?'F':''; if(x.h) return '½'; return ST[x.s].sh; }
 function sortPeople(a){ return a.sort((x,y)=>FIRMEN.indexOf(x.firma)-FIRMEN.indexOf(y.firma) || x.nach.localeCompare(y.nach,'de') || x.vor.localeCompare(y.vor,'de')); }
 const rank = p => (p.ts?2:0)+(p.tl?1:0);
 const fmtN = n => (Math.round(n*10)/10)%1 ? (Math.round(n*10)/10).toFixed(1).replace('.',',') : String(Math.round(n));
@@ -200,7 +206,7 @@ function pickView(){
 document.addEventListener('click',e=>{ if(e.target.closest('[data-pick]')){ e.preventDefault(); openSheet(pickView()); } });
 function legendHTML(){
   return Object.entries(ST).map(([k,v])=>`<span class="lg" data-open="status:${k}" tabindex="0" data-tip="Antippen: alle mit „${v.n}“"><i class="sw s-${k}"></i>${v.n}</span>`).join('')+
-    `<span><i class="sw half s-U"></i>½ Tag</span><span><i class="sw hol"></i>Feiertag</span><span><i class="sw" style="background:var(--brbg)"></i>Brückentag</span>`;
+    `<span><i class="sw half s-U"></i>½ Tag</span><span><i class="sw hol"></i>Feiertag</span><span data-tip="24.12. und 31.12.: niemand arbeitet – Externe daheim, eigenes Personal ½ Tag Urlaub"><i class="sw cl"></i>Betrieb geschlossen</span><span><i class="sw" style="background:var(--brbg)"></i>Brückentag</span>`;
 }
 
 /* ---------- KPIs ---------- */
@@ -251,7 +257,7 @@ function renderBoard(anim){
       const u=absDays(p,days,['U','AB','ZA']), k=absDays(p,days,['K']);
       c.innerHTML=`<div class="top">${avatarHTML(p)}<span class="nm">${esc(fullName(p))}</span>${p.ts?'<span class="badge tsb">Teamsprecher</span>':''}${p.tl?'<span class="badge tlb">Teamleiter</span>':''}${vacBadge(p)}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div>
         <div class="fm">${esc(p.firma)} · ${esc(p.pnr)}</div>
-        <div class="strip">${days.map(d=>`<i class="${cellClass(p,d)}" data-open="person:${encodeURIComponent(p.id+'|'+d)}" data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${esc(dayOf(p,d)?.t||(isHol(d)?'Feiertag':isWE(d)?'Wochenende':'nicht geplant'))}"></i>`).join('')}</div>`;
+        <div class="strip">${days.map(d=>`<i class="${cellClass(p,d)}" data-open="person:${encodeURIComponent(p.id+'|'+d)}" data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${esc(dayTip(p,d))}"></i>`).join('')}</div>`;
       c.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',p.id);e.dataTransfer.effectAllowed='move';requestAnimationFrame(()=>c.classList.add('dragging'));});
       c.addEventListener('dragend',()=>c.classList.remove('dragging'));
       cards.append(c);
@@ -283,12 +289,12 @@ function renderGrid(anim){
   const t=document.getElementById('grid'); const days=selDays(); const vis=sortPeople(visible());
   const kws=[...new Set(days.map(isoWeek))];
   let h='<thead><tr><th class="nmcol">Mitarbeiter</th>'+kws.map(k=>`<th class="kw" colspan="${days.filter(d=>isoWeek(d)===k).length}">KW ${k}</th>`).join('')+'</tr><tr><th class="nmcol note">'+vis.length+' Personen<button class="pkbtn '+(F.pp.size?'on':'')+'" data-pick data-tip="Mitarbeiter filtern">☑ '+(F.pp.size?F.pp.size+' gewählt':'Filtern')+'</button></th>';
-  h+=days.map((d,i)=>`<th class="d ${isHol(d)?'hol':isWE(d)?'we':CAL[d]==='betriebsruhe'?'br':''} ${i===0||wdIdx(d)===0?'wk':''}" data-open="day:${d}" data-tip="${dayLabel(d)} – antippen für Tagesdetail">${WD[wdIdx(d)]}<br>${dObj(d).getUTCDate()}.${dObj(d).getUTCMonth()+1}</th>`).join('')+'</tr></thead><tbody>';
+  h+=days.map((d,i)=>`<th class="d ${isHol(d)?'hol':isWE(d)?'we':isClosed(d)?'cl':CAL[d]==='betriebsruhe'?'br':''} ${i===0||wdIdx(d)===0?'wk':''}" data-open="day:${d}" data-tip="${dayLabel(d)}${isClosed(d)?' – '+CLOSED_TXT:''} – antippen für Tagesdetail">${WD[wdIdx(d)]}<br>${dObj(d).getUTCDate()}.${dObj(d).getUTCMonth()+1}</th>`).join('')+'</tr></thead><tbody>';
   let lastF=null;
   for(const p of vis){
     if(p.firma!==lastF){ lastF=p.firma; const n=vis.filter(x=>x.firma===p.firma).length; h+=`<tr class="grp"><td colspan="${days.length+1}" ${OPEN('firm',p.firma)}><span class="dot" style="background:${FCOL[p.firma]}"></span> ${esc(p.firma)} <span class="note">(${n})</span></td></tr>`; }
     h+=`<tr data-key="${esc(p.id)}"><td class="nmcol"><a href="#" ${OPEN('person',p.id)}>${esc(fullName(p))}</a> <span class="note">· ${esc(p.bereich)}</span></td>`;
-    h+=days.map((d,i)=>`<td class="c ${cellClass(p,d)} ${i===0||wdIdx(d)===0?'wk':''}" data-p="${esc(p.id)}" data-d="${d}" data-tip="${esc(fullName(p))} · ${WD[wdIdx(d)]} ${fmt(d)}${dayOf(p,d)?' · '+esc(dayOf(p,d).t||ST[dayOf(p,d).s].n):''}">${cellText(p,d)}</td>`).join('')+'</tr>';
+    h+=days.map((d,i)=>`<td class="c ${cellClass(p,d)} ${i===0||wdIdx(d)===0?'wk':''}" data-p="${esc(p.id)}" data-d="${d}" data-tip="${esc(fullName(p))} · ${WD[wdIdx(d)]} ${fmt(d)}${dayOf(p,d)||isClosed(d)?' · '+esc(dayTip(p,d)):''}">${cellText(p,d)}</td>`).join('')+'</tr>';
   }
   h+='</tbody><tfoot><tr><td class="nmcol">Anwesend</td>'+days.map((d,i)=>`<td class="${i===0||wdIdx(d)===0?'wk':''}" data-open="day:${d}">${isWorkday(d)||vis.some(p=>present(p,d))?fmtN(vis.reduce((t,p)=>t+present(p,d),0)):''}</td>`).join('')+'</tr></tfoot>';
   t.innerHTML=h;
@@ -396,7 +402,7 @@ function renderPersonBody(p,b,focus){
     h+=`<div class="kwl">KW ${kw}</div>`;
     for(const d of daysOfKW(kw)){
       const x=dayOf(p,d);
-      h+=`<div class="day ${cellClass(p,d)} ${selDaysSet.has(d)?'sel':''} ${d===focus?'focus':''}" data-d="${d}" data-tip="${dayLabel(d)}${x?': '+esc(x.t||ST[x.s].n):''}"><div class="dt">${fmt(d)}${isHol(d)?' · Feiertag':''}</div><div class="tx">${esc(x?(x.t||ST[x.s].n):(isWE(d)||isHol(d)?'':'–'))}${x&&x.m?' ✎':''}</div></div>`;
+      h+=`<div class="day ${cellClass(p,d)} ${selDaysSet.has(d)?'sel':''} ${d===focus?'focus':''}" data-d="${d}" data-tip="${dayLabel(d)}: ${esc(dayTip(p,d))}"><div class="dt">${fmt(d)}${isHol(d)?' · Feiertag':isClosed(d)?' · geschlossen':''}</div><div class="tx">${esc(closedFor(p,d)?'Betrieb zu – daheim':x?(x.t||ST[x.s].n):(isWE(d)||isHol(d)?'':'–'))}${x&&x.m?' ✎':''}</div></div>`;
     }
   }
   h+=`</div></section>
@@ -495,7 +501,7 @@ function ranges(p,days,types){
   const out=[]; let cur=null;
   for(const d of days){
     const x=dayOf(p,d); const hit=x&&types.includes(x.s);
-    if(hit && isWorkday(d)){
+    if(hit && countDay(d)){
       const lbl=(x.h?'½ ':'')+ST[x.s].n;
       if(cur && cur.lbl===lbl && cur.open){ cur.to=d; cur.n+= x.h?0.5:1; }
       else { cur={from:d,to:d,lbl,t:x.s,n:x.h?0.5:1,open:true}; out.push(cur); }
@@ -517,7 +523,7 @@ function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
     for(const f of fs){ const l=people.filter(p=>p.firma===f);
       h+=`<div class="ppage" style="--fc:${FCOL[f]||'#334'}"><div class="phead"><div><div class="eyebrow">Urlaubs- / Abwesenheitsliste</div><h1>${esc(f)}</h1></div>
         <div class="pmeta"><div><span>Zeitraum</span>${span}</div><div><span>Kalenderwochen</span>KW ${kws.join(', ')}</div><div><span>Stand</span>${today} · ${l.length} Mitarbeiter</div></div></div>
-        <div class="plegend">Aufgenommen: ${types.map(t=>tl[t]).join(' · ')}</div>
+        <div class="plegend">Aufgenommen: ${types.map(t=>tl[t]).join(' · ')}${days.some(isClosed)?` · <b>Betrieb geschlossen: ${days.filter(isClosed).map(d=>WD[wdIdx(d)]+' '+fmt(d)).join(' und ')}</b> (alle daheim)`:''}</div>
         <table class="ptab"><thead><tr><th class="c0">#</th><th class="c1">Mitarbeiter</th><th class="c2">Eingetragen (Arbeitstage)</th><th class="c3">Tage</th><th class="c4">Unterschrift Mitarbeiter</th></tr></thead><tbody>`;
       l.forEach((p,i)=>{ const r=ranges(p,days,types); const tot=r.reduce((s,x)=>s+x.n,0);
         h+=`<tr><td class="c0">${i+1}</td><td class="c1"><b>${esc(fullName(p))}</b><small>Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</small></td><td class="c2">${r.length?r.map(x=>`<div class="rg"><span class="ptg ${x.t}">${x.lbl.startsWith('½')?'½ ':''}${tl[x.t]}</span><span class="rd">${WD[wdIdx(x.from)]} ${fmt(x.from)}${x.to!==x.from?' – '+WD[wdIdx(x.to)]+' '+fmt(x.to):''}</span><em>${fmtN(x.n)} T</em></div>`).join(''):'<span class="none">– keine Einträge –</span>'}</td><td class="c3">${tot?fmtN(tot):'–'}</td><td class="c4"></td></tr>`; });
@@ -530,7 +536,7 @@ function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
       ${r.length?r.map(x=>`<tr><td>${WD[wdIdx(x.from)]} ${fmtY(x.from)}</td><td>${WD[wdIdx(x.to)]} ${fmtY(x.to)}</td><td>${esc(x.lbl)}</td><td>${fmtN(x.n)}</td></tr>`).join(''):'<tr><td colspan="4">Keine Einträge im Zeitraum</td></tr>'}
       <tr class="sum"><td colspan="3"><b>Summe</b></td><td><b>${fmtN(tot)}</b></td></tr></tbody></table>
       <div class="pcal"><div class="h"></div>${WD.map(w=>`<div class="h">${w}</div>`).join('')}
-      ${kws.map(k=>`<div class="h">KW ${k}</div>`+daysOfKW(k).map(d=>{const x=dayOf(p,d);const show=x&&types.includes(x.s);return `<div class="${show?'s-'+x.s+(x.h?' half':''):isHol(d)?'hol':isWE(d)?'we':''}">${fmt(d)}<br>${show?esc((x.h?'½ ':'')+ST[x.s].sh):isHol(d)?'Feiertag':''}</div>`;}).join('')).join('')}</div>
+      ${kws.map(k=>`<div class="h">KW ${k}</div>`+daysOfKW(k).map(d=>{const x=dayOf(p,d);const show=x&&types.includes(x.s);return `<div class="${show?'s-'+x.s+(x.h?' half':''):isHol(d)?'hol':isWE(d)?'we':isClosed(d)?'cl':''}">${fmt(d)}<br>${show?esc((x.h?'½ ':'')+ST[x.s].sh):isHol(d)?'Feiertag':isClosed(d)?'geschlossen':''}</div>`;}).join('')).join('')}</div>
       <p class="chk">☐ Die Angaben sind korrekt &nbsp;&nbsp;&nbsp; ☐ Abweichung (bitte notieren): ______________________________________</p>
       <div class="sig"><div>Unterschrift Mitarbeiter</div></div>${foot(p.firma)}</div>`; }
   }
@@ -702,7 +708,7 @@ function personRow(p,days,right=''){
 function peopleList(ppl,days,rightFn){ return ppl.length?`<div class="plist">${ppl.map(p=>personRow(p,days,rightFn?rightFn(p):'')).join('')}</div>`:'<div class="empty">Keine Personen</div>'; }
 function hbar(label,val,max,color,open,suffix=''){ return `<div class="hbar" ${open?OPEN(...open):''}><span class="hl">${label}</span><span class="ht"><i style="width:${max?Math.round(val/max*100):0}%;background:${color}"></i></span><b>${fmtN(val)}${suffix}</b></div>`; }
 const dayLabel=d=>`${['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][wdIdx(d)]}, ${fmtY(d)}`;
-const dayTag=d=>isHol(d)?'<span class="tag hol">Feiertag</span>':isWE(d)?'<span class="tag">Wochenende</span>':CAL[d]==='betriebsruhe'?'<span class="tag br">Brückentag</span>':'';
+const dayTag=d=>isHol(d)?'<span class="tag hol">Feiertag</span>':isWE(d)?'<span class="tag">Wochenende</span>':isClosed(d)?'<span class="tag cl">Betrieb geschlossen</span>':CAL[d]==='betriebsruhe'?'<span class="tag br">Brückentag</span>':'';
 const avgPresent=(ppl,days)=>{ const wd=days.filter(isWorkday); return wd.length?wd.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0)/wd.length:0; };
 
 /* ---------- Person ---------- */
@@ -731,10 +737,13 @@ function dayView(d,o={}){
       const presP=[...by.X,...by.S, ...ppl.filter(p=>dayOf(p,d)?.h)];
       const bs=BEREICHE.map(b=>[b,presP.filter(p=>p.bereich===b)]).filter(x=>x[1].length);
       const mx=Math.max(1,...BEREICHE.map(b=>ppl.filter(p=>p.bereich===b).length));
-      h+=section('Anwesend nach Bereich',bs.length?bs.map(([b,l])=>hbar(`<span class="dot" style="background:${BCOL[b]}"></span>${esc(b)}`,l.reduce((t,p)=>t+present(p,d),0),mx,BCOL[b],['bereich',b])).join(''):'<div class="empty">Niemand anwesend</div>');
+      if(!isClosed(d)) h+=section('Anwesend nach Bereich',bs.length?bs.map(([b,l])=>hbar(`<span class="dot" style="background:${BCOL[b]}"></span>${esc(b)}`,l.reduce((t,p)=>t+present(p,d),0),mx,BCOL[b],['bereich',b])).join(''):'<div class="empty">Niemand anwesend</div>');
       const fs=FIRMEN.map(f=>[f,ppl.filter(p=>p.firma===f)]).filter(x=>x[1].length);
-      h+=section('Anwesend nach Firma',fs.map(([f,l])=>hbar(`<span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}`,l.reduce((t,p)=>t+present(p,d),0),l.length,FCOL[f],['firm',f],` / ${l.length}`)).join(''));
+      if(!isClosed(d)) h+=section('Anwesend nach Firma',fs.map(([f,l])=>hbar(`<span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}`,l.reduce((t,p)=>t+present(p,d),0),l.length,FCOL[f],['firm',f],` / ${l.length}`)).join(''));
       for(const [k,title] of [['U','Urlaub'],['AB','Abwesend (AB allgemein)'],['ZA','Zeitausgleich'],['K','Krank / AU'],['S','Schulung']]) if(by[k].length) h+=section(`${title} <span class="cnt2 s-${k}">${by[k].length}</span>`,peopleList(sortPeople(by[k]),[d],p=>dayOf(p,d)?.h?'<span class="badge">½ Tag</span>':''));
+      if(isClosed(d)){ h=`<div class="clnote"><b>🔒 Betrieb geschlossen</b><span>An diesem Tag wird nicht gearbeitet. Eigenes Personal hat ½ Tag Urlaub, alle Externen bleiben daheim.</span></div>`+h;
+        const home=ppl.filter(p=>closedFor(p,d)); if(home.length) h+=section(`Daheim – Betrieb geschlossen <span class="cnt2">${home.length}</span>`,peopleList(sortPeople(home),[d]));
+        body.innerHTML=h; return; }
       if(by.X.length) h+=section(`Im Einsatz <span class="cnt2 s-X">${by.X.length}</span>`,peopleList(sortPeople(by.X),[d],p=>`<span class="note">${esc(dayOf(p,d)?.t||'')}</span>`));
       if(by['-'].length && isWorkday(d)) h+=section(`Nicht geplant <span class="cnt2">${by['-'].length}</span>`,peopleList(sortPeople(by['-']),[d]));
       body.innerHTML=h;
@@ -798,7 +807,7 @@ function weekView(k){
     render:body=>{
       const vis=visible(); const ds=daysOfKW(k);
       let h=section('Tage',`<div class="plist">${ds.map(d=>{const v=vis.reduce((t,p)=>t+present(p,d),0); const fr=vis.filter(p=>{const x=dayOf(p,d);return x&&['U','AB','ZA'].includes(x.s);}).length; const kr=vis.filter(p=>dayOf(p,d)?.s==='K').length;
-        return `<div class="prow" ${OPEN('day',d)}><span class="av day ${isHol(d)?'hol':isWE(d)?'we':''}">${dObj(d).getUTCDate()}</span><div class="pr-main"><div class="pr-n">${dayLabel(d)} ${dayTag(d)}</div><div class="pr-s">${fmtN(v)} anwesend · ${fr} frei${kr?` · ${kr} krank`:''}</div></div><div class="pr-r"><span class="mini"><i style="width:${vis.length?Math.round(v/vis.length*100):0}%"></i></span></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>`;}).join('')}</div>`);
+        return `<div class="prow" ${OPEN('day',d)}><span class="av day ${isHol(d)?'hol':isWE(d)?'we':isClosed(d)?'cl':''}">${dObj(d).getUTCDate()}</span><div class="pr-main"><div class="pr-n">${dayLabel(d)} ${dayTag(d)}</div><div class="pr-s">${fmtN(v)} anwesend · ${fr} frei${kr?` · ${kr} krank`:''}</div></div><div class="pr-r"><span class="mini"><i style="width:${vis.length?Math.round(v/vis.length*100):0}%"></i></span></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>`;}).join('')}</div>`);
       body.innerHTML=h;
     }};
 }
@@ -832,8 +841,8 @@ function kpiView(which){
   if(which==='free') return statusView('FREE');
   if(which==='range') return {key:'k4',title:'Zeitraum',short:'Zeitraum',icon:'📅',color:'#6366f1',sub:`${fmtY(days[0])} – ${fmtY(days.at(-1))}`,
     render:body=>{ const kws=[...new Set(days.map(isoWeek))];
-      body.innerHTML=tiles([{k:'Arbeitstage',v:wd.length},{k:'Feiertage',v:days.filter(isHol).length,cls:'t-K'},{k:'Brückentage',v:days.filter(d=>CAL[d]==='betriebsruhe').length,cls:'t-U'},{k:'Wochen',v:kws.length}])
-        +section('Kalender',`<div class="mcal">${WD.map(w=>`<b>${w}</b>`).join('')}${kws.map(k=>daysOfKW(k).map(d=>`<div class="mc ${isHol(d)?'hol':isWE(d)?'we':CAL[d]==='betriebsruhe'?'br':''} ${days.includes(d)?'':'off'}" ${OPEN('day',d)} data-tip="${dayLabel(d)}"><span>${dObj(d).getUTCDate()}</span><small>${fmtN(vis.reduce((t,p)=>t+present(p,d),0))}</small></div>`).join('')).join('')}</div><div class="note">Zahl = anwesende Personen · antippen = Tagesdetail</div>`)
+      body.innerHTML=tiles([{k:'Arbeitstage',v:wd.length},{k:'Feiertage',v:days.filter(isHol).length,cls:'t-K'},{k:'Brückentage',v:days.filter(d=>CAL[d]==='betriebsruhe').length,cls:'t-U'},{k:'Geschlossen',v:days.filter(isClosed).length,h:'24.12. / 31.12.'},{k:'Wochen',v:kws.length}])
+        +section('Kalender',`<div class="mcal">${WD.map(w=>`<b>${w}</b>`).join('')}${kws.map(k=>daysOfKW(k).map(d=>`<div class="mc ${isHol(d)?'hol':isWE(d)?'we':isClosed(d)?'cl':CAL[d]==='betriebsruhe'?'br':''} ${days.includes(d)?'':'off'}" ${OPEN('day',d)} data-tip="${dayLabel(d)}"><span>${dObj(d).getUTCDate()}</span><small>${fmtN(vis.reduce((t,p)=>t+present(p,d),0))}</small></div>`).join('')).join('')}</div><div class="note">Zahl = anwesende Personen · antippen = Tagesdetail</div>`)
         +section('Wochen',kws.map(k=>hbar(`KW ${k}`,avgPresent(vis,daysOfKW(k)),vis.length,'#6366f1',['week',k],` / ${vis.length}`)).join('')); }};
 }
 
