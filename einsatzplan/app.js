@@ -791,7 +791,16 @@ const setProg=pr=>{ try{ localStorage.setItem(PROG_KEY,JSON.stringify(pr)); }cat
 const hpd=()=>getProg().hpd||10;
 const progKey=k=>{ const d=daysOfKW(k)[0]; return dObj(d).getUTCFullYear()+(isoWeek(d)===1&&dObj(d).getUTCMonth()===11?1:0)+'-'+k; };
 const npSet=()=>new Set(getProg().np||[]);
-function capacity(b,k){ const np=npSet(); const ppl=active().filter(p=>p.bereich===b&&!np.has(pkey(p))); const wd=daysOfKW(k).filter(d=>DAYS.includes(d)&&isWorkday(d));
+/* laufende Woche: ab heute rechnen (Rückstand = Vorgänge mit Ende vor heute, die noch auf der Steuertafel stehen) */
+const ywCode=d=>{ const o=dObj(d); const th=new Date(o); th.setUTCDate(o.getUTCDate()+3-((o.getUTCDay()+6)%7)); return String(th.getUTCFullYear()).slice(2)+String(isoWeek(d)).padStart(2,'0')+'.'+(((o.getUTCDay()+6)%7)+1); };
+const isCurKW=k=>daysOfKW(k).includes(todayISO());
+const restMode=k=>isCurKW(k)&&!getProg().whole;
+function capFor(b,k){ return capacity(b,k,restMode(k)?todayISO():null); }
+function backlog(e){ const t=ywCode(todayISO()); let h=0; const byDay={}, touched=new Set();
+  for(const r of e.rows||[]){ if(r.end&&(r.off||r.ed)) touched.add(r.end); if(r.end&&r.end<t&&r.plan!=null&&!r.off) byDay[r.end]=(byDay[r.end]||0)+r.plan; }
+  const ds=new Set([...Object.keys(byDay),...Object.keys(e.days||{}).filter(d=>d<t)]); for(const d of ds) h+=(e.days&&e.days[d]!=null&&!touched.has(d))?e.days[d]:byDay[d]||0;
+  return Math.round(h*10)/10; }
+function capacity(b,k,from){ const np=npSet(); const ppl=active().filter(p=>p.bereich===b&&!np.has(pkey(p))); const wd=daysOfKW(k).filter(d=>DAYS.includes(d)&&isWorkday(d)&&(!from||d>=from));
   const ph=getProg().ph||{}; const hOf=p=>ph[pkey(p)]??hpd();
   const pt=wd.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0);
   const h=wd.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d)*hOf(p),0),0);
@@ -806,12 +815,14 @@ function loadVerdict(soll,c){
 }
 function progSection(b){
   const pr=getProg(); const mine=pr[b]||{}; const sel=F.kw.size?[...F.kw]:KWS;
-  const rows=KWS.map(k=>{ const c=capacity(b,k); const e=mine[progKey(k)]; const soll=e?.soll; const v=loadVerdict(soll,c); const pct=soll&&c.h?Math.round(soll/c.h*100):null;
-    return `<tr class="${sel.includes(k)?'':'dim'}" data-k="${k}"><td><b>KW ${k}</b><small>${c.wd} AT</small></td>
+  const rows=KWS.map(k=>{ const c=capFor(b,k); const rm=restMode(k); const e=mine[progKey(k)]; const soll=e?.soll; const v=loadVerdict(soll,c); const pct=soll&&c.h?Math.round(soll/c.h*100):null;
+    const rs=rm&&e?backlog(e):0; const td=todayISO();
+    return `<tr class="${sel.includes(k)||isCurKW(k)?'':'dim'}${isCurKW(k)?' cur':''}" data-k="${k}"><td><b>KW ${k}</b>${isCurKW(k)?`<span class="curb">${rm?`Rest ab ${WD[wdIdx(td)]}`:'laufende Woche'}</span>`:''}<small>${c.wd} AT${rm?' übrig':''}</small></td>
       <td>${fmtN(c.h)} h<small>${fmtN(c.pt)} Pers.-Tage × ${c.cust?'eigene Std.':hpd()+' h'}${c.n?'':' · niemand in der Kapazität'}</small></td>
-      <td><input type="text" inputmode="decimal" class="psoll" data-k="${k}" value="${soll!=null?String(soll).replace('.',','):''}" placeholder="Soll h"></td>
+      <td><input type="text" inputmode="decimal" class="psoll" data-k="${k}" value="${soll!=null?String(soll).replace('.',','):''}" placeholder="Soll h">${rs?`<small class="rsb">davon Rückstand ${fmtN(rs)} h</small>`:''}</td>
       <td><span class="ld ${v.cls}">${v.t}${pct!=null?` · ${pct} %`:''}</span><small>${v.d}</small>${e?.rows?`<div class="pacts"><button class="lnk" data-proj="${k}">📄 ${e.rows.length} Vorgänge</button><button class="lnk del" data-pdel="${k}">🗑 löschen</button></div>`:e?`<div class="pacts"><button class="lnk del" data-pdel="${k}">🗑 löschen</button></div>`:''}</td></tr>`; }).join('');
   return `<section class="sec2 prog"><div class="sec2-h"><h3>📋 Wochenprogramm & Auslastung</h3><span class="note">Kapazität = anwesende Mitarbeiter × <input type="text" inputmode="decimal" id="pHpd" value="${hpd()}" class="phpd"> h pro Tag</span></div>
+    ${KWS.some(isCurKW)?`<div class="pmode"><span class="note">Laufende Woche:</span><button class="chip ${getProg().whole?'':'on'}" data-pm="rest">ab heute + Rückstand</button><button class="chip ${getProg().whole?'on':''}" data-pm="whole">ganze Woche</button></div>`:''}
     <div class="pup"><label class="btn primary" for="pFile">📷 Wochenprogramm hochladen</label><input type="file" id="pFile" accept="image/*" multiple hidden>${Object.keys(mine).some(k=>/^\d{4}-\d+$/.test(k))?'<button class="btn small" id="pDelAll">🗑 Wochenprogramm löschen</button>':''}<span class="note">Ein oder mehrere Screenshots der Steuertafel (auch mehrere auf einmal). Die Plan-Stunden werden direkt im Browser ausgelesen – nichts wird hochgeladen.</span></div>
     <div id="pOcr"></div>
     ${(()=>{ const all=sortPeople(active().filter(p=>p.bereich===b)).sort((x,y)=>rank(y)-rank(x)); const np=npSet(); const out=all.filter(p=>np.has(pkey(p))).length;
@@ -833,6 +844,7 @@ function progWire(body,b){
     if(v===''||isNaN(n)) delete pr.ph[i.dataset.k]; else if(n>=0&&n<=24) pr.ph[i.dataset.k]=n; pr.npOpen=true; setProg(pr); re(); }; });
   const hp=body.querySelector('#pHpd'); hp.onchange=()=>{ const n=parseFloat(hp.value.replace(',','.')); if(n>0&&n<=24){ const pr=getProg(); pr.hpd=n; setProg(pr); } re(); };
   body.querySelector('#pFile').onchange=e=>{ const fs=[...e.target.files]; if(fs.length) progUpload(fs,b,body); };
+  body.querySelectorAll('[data-pm]').forEach(x=>x.onclick=()=>{ const pr=getProg(); pr.whole=x.dataset.pm==='whole'; setProg(pr); re(); });
   body.querySelector('#pDelAll')?.addEventListener('click',()=>{ if(!confirm(`Wochenprogramm für ${b} komplett löschen (alle Wochen)?`)) return; const pr=getProg(); pr[b]={}; setProg(pr); toast('Wochenprogramm gelöscht'); re(); });
   body.querySelectorAll('[data-pdel]').forEach(x=>x.onclick=()=>{ const k=Number(x.dataset.pdel); if(!confirm(`Wochenprogramm KW ${k} für ${b} löschen?`)) return; progSave(b,k,''); toast(`KW ${k} gelöscht`); re(); });
   body.querySelectorAll('[data-proj]').forEach(x=>x.onclick=()=>openSheet(projView(b,Number(x.dataset.proj)),true));
@@ -947,6 +959,8 @@ async function progUpload(files,b,body){
       return;
     }
     const wk=stapWeekSums(allOps,allDays);
+    { const cur=KWS.find(isCurKW); if(cur){ const ck=progKey(cur); const num=key=>{ const [y,w]=key.split('-').map(Number); return y*100+w; };
+      for(const key of Object.keys(wk)) if(num(key)<num(ck)){ wk[ck]=wk[ck]||{rows:[],days:{}}; wk[ck].rows.push(...wk[key].rows); Object.assign(wk[ck].days,wk[key].days); delete wk[key]; } } }
     const loose=allOps.filter(o=>!o.end);
     const pr=getProg(); pr[b]=pr[b]||{}; const done=[];
     for(const [key,e] of Object.entries(wk)){
@@ -957,8 +971,9 @@ async function progUpload(files,b,body){
     setProg(pr);
     renderSheet('refresh'); const nb=document.querySelector('.sh-body #pOcr'); if(!nb) return;
     const kwOf=key=>Number(key.split('-')[1]);
-    const res=done.sort().map(([key,ent])=>{ const k=kwOf(key); const c=KWS.includes(k)?capacity(b,k):null; const v=c?loadVerdict(ent.soll,c):null;
-      return `<div class="pres ${v?v.cls:''}"><b>KW ${k}: ${fmtN(ent.soll)} h</b> laut Steuertafel${c?` · Kapazität ${fmtN(c.h)} h → <span class="ld ${v.cls}">${v.t}</span>`:' · KW nicht im Einsatzplan'}<button class="lnk" data-proj2="${k}">📄 ${ent.rows.length} Vorgänge</button></div>`; }).join('');
+    const res=done.sort().map(([key,ent])=>{ const k=kwOf(key); const c=KWS.includes(k)?capFor(b,k):null; const v=c?loadVerdict(ent.soll,c):null;
+      const rs=restMode(k)?backlog(ent):0;
+      return `<div class="pres ${v?v.cls:''}"><b>KW ${k}: ${fmtN(ent.soll)} h</b> laut Steuertafel${rs?` (davon ${fmtN(rs)} h Rückstand)`:''}${c?` · Kapazität${restMode(k)?` ab ${WD[wdIdx(todayISO())]}`:''} ${fmtN(c.h)} h → <span class="ld ${v.cls}">${v.t}</span>`:' · KW nicht im Einsatzplan'}<button class="lnk" data-proj2="${k}">📄 ${ent.rows.length} Vorgänge</button></div>`; }).join('');
     const nPlan=allOps.filter(o=>o.plan!=null).length, nDays=Object.keys(allDays).length;
     const bad=allOps.length&&nPlan<allOps.length*0.7&&!nDays;
     nb.innerHTML=`<div class="pocr">${shots}<div class="pinfo">${res}${bad?`<div class="pst warn">⚠ Bild schlecht lesbar – nur bei ${nPlan} von ${allOps.length} Vorgängen wurden Plan-Stunden erkannt. Bitte echte Screenshots verwenden (am PC: Windows-Taste + Umschalt + S), keine Handyfotos vom Bildschirm.</div>`:''}<div class="note">${allOps.length} Vorgänge erkannt (${nPlan} mit Plan-Stunden) · ${nDays} Tagessummen (gelbe Zeilen)${loose.length?` · ${loose.length} ohne Datum`:''}. Bitte in „Vorgänge“ prüfen und ggf. korrigieren.</div>
@@ -972,10 +987,11 @@ function projView(b,k){
     render:body=>{
       const pr=getProg(); const e=pr[b]?.[progKey(k)];
       if(!e||!e.rows){ body.innerHTML='<div class="empty">Kein Wochenprogramm für diese Woche.</div>'; return; }
-      const c=capacity(b,k); const v=loadVerdict(e.soll,c);
+      const c=capFor(b,k); const v=loadVerdict(e.soll,c); const rs=restMode(k)?backlog(e):0;
       const ds=[...new Set([...e.rows.map(r=>r.end||'—'),...Object.keys(e.days||{})])].sort();
-      const dayName=d=>{ if(d==='—') return 'ohne Datum'; const n=Number(d.split('.')[1]); return `${['','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][n]||''} (${d})`; };
-      let h=tiles([{k:'Soll laut Steuertafel',v:fmtN(e.soll)+' h'},{k:'Kapazität',v:fmtN(c.h)+' h',cls:'t-X'},{k:'Ergebnis',v:`<span class="ld ${v.cls}">${v.t}</span>`,h:v.d},{k:'Vorgänge',v:e.rows.length}]);
+      const tcode=ywCode(todayISO());
+      const dayName=d=>{ if(d==='—') return 'ohne Datum'; if(restMode(k)&&d<tcode) return `⏪ Rückstand (${d})`; const n=Number(d.split('.')[1]); return `${['','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][n]||''} (${d})`; };
+      let h=tiles([{k:'Soll laut Steuertafel',v:fmtN(e.soll)+' h',h:rs?`davon Rückstand ${fmtN(rs)} h`:''},{k:restMode(k)?`Kapazität ab ${WD[wdIdx(todayISO())]}`:'Kapazität',v:fmtN(c.h)+' h',cls:'t-X',h:`${c.wd} Arbeitstage`},{k:'Ergebnis',v:`<span class="ld ${v.cls}">${v.t}</span>`,h:v.d},{k:'Vorgänge',v:e.rows.length}]);
       h+=ds.map(d=>{ const rs=e.rows.map((r,i)=>[r,i]).filter(([r])=>(r.end||'—')===d); const sum=rs.reduce((s,[r])=>s+(r.off?0:(r.plan||0)),0); const tot=e.days?.[d];
         return `<section class="sec2"><div class="sec2-h"><h3>${dayName(d)} <span class="cnt2">${rs.length}</span></h3><span class="note">${tot!=null&&!rs.some(([r])=>r.off||r.ed)?`Tagessumme <b>${fmtN(tot)} h</b> (gelbe Zeile)${Math.abs(tot-sum)>0.05?` · Zeilen ergeben ${fmtN(sum)} h`:''}`:`Summe <b>${fmtN(sum)} h</b>${tot!=null?` (geändert, gelbe Zeile war ${fmtN(tot)} h)`:''}`}</span></div>
           <div class="ptw"><table class="ptbl pjt"><thead><tr><th>PSP-Element</th><th>Vorgang</th><th>Kurztext</th><th>Anmerkung</th><th>E-Plan h</th><th></th></tr></thead><tbody>
