@@ -80,7 +80,8 @@ function matches(p){
   }
   return true;
 }
-const visible = () => state.people.filter(matches);
+const visible = () => state.people.filter(p=>!p.ex && matches(p));
+const active = () => state.people.filter(p=>!p.ex);
 function cellClass(p,d){ const x=dayOf(p,d); if(x) return 's-'+x.s+(x.h?' half':''); if(isHol(d)) return 'hol'; if(isWE(d)) return 'we'; return ''; }
 function cellText(p,d){ const x=dayOf(p,d); if(!x) return isHol(d)?'F':''; if(x.h) return '½'; return ST[x.s].sh; }
 function sortPeople(a){ return a.sort((x,y)=>FIRMEN.indexOf(x.firma)-FIRMEN.indexOf(y.firma) || x.nach.localeCompare(y.nach,'de') || x.vor.localeCompare(y.vor,'de')); }
@@ -133,8 +134,8 @@ function syncFilters(){
     if(g==='status') on=F.status===v;
     else if(v==='__all') on=!F[g].size;
     else on=F[g].has(g==='kw'?Number(v):v);
-    if(g==='firma'&&v!=='__all') n=state.people.filter(p=>p.firma===v).length;
-    if(g==='bereich'&&v!=='__all') n=state.people.filter(p=>p.bereich===v).length;
+    if(g==='firma'&&v!=='__all') n=active().filter(p=>p.firma===v).length;
+    if(g==='bereich'&&v!=='__all') n=active().filter(p=>p.bereich===v).length;
     c.classList.toggle('on',on); c.querySelector('.n').textContent=n===''?'':' '+n;
   });
 }
@@ -147,8 +148,8 @@ function legendHTML(){
 function renderKPIs(){
   const vis=visible(), days=selDays(), wd=days.filter(isWorkday);
   countTo(document.getElementById('kPeople'),vis.length);
-  document.getElementById('kPeopleH').textContent=`von ${state.people.length} · ${new Set(vis.map(p=>p.firma)).size} Firmen`;
-  const ring=document.getElementById('kRing'); ring.style.strokeDashoffset=150.8*(1-(state.people.length?vis.length/state.people.length:0));
+  document.getElementById('kPeopleH').textContent=`von ${active().length} · ${new Set(vis.map(p=>p.firma)).size} Firmen`+(state.people.length>active().length?` · ${state.people.length-active().length} nicht einbezogen`:'');
+  const ring=document.getElementById('kRing'); ring.style.strokeDashoffset=150.8*(1-(active().length?vis.length/active().length:0));
   const per=wd.map(d=>vis.reduce((t,p)=>t+present(p,d),0));
   const avg=per.length?per.reduce((a,b)=>a+b,0)/per.length:0;
   countTo(document.getElementById('kAvg'),Math.round(avg*10)/10,1);
@@ -740,30 +741,43 @@ addEventListener('scroll',()=>{ if(tipEl) tipEl.style.opacity=0; },true);
 const ROSTER_KEY='einsatzplan_v2_roster';
 const getRoster=()=>localStorage.getItem(ROSTER_KEY)||'';
 const setRoster=t=>{ if(t&&t.trim()) localStorage.setItem(ROSTER_KEY,t); else localStorage.removeItem(ROSTER_KEY); };
-const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim().replace(/\b(jr|jun|jnr)\b/g,'junior').replace(/\b(sr|sen|snr)\b/g,'senior');
 const BER_ALIAS=[['Klemmkasten',/^klemm/],['Verdrahtung',/^verdraht/],['Pult',/^pult/],['Beschriftung',/^beschrift/],['Aufbau',/^aufbau/],['Büro',/^(buro|bueuro|buero|office)/],['Eigenes Personal',/^eigen/]];
 function berOf(tok){ const n=norm(tok); for(const [b,re] of BER_ALIAS) if(re.test(n)) return b; return null; }
 const TL_RE=/^(teamleiter(in)?|tl|teamleitung|leiter(in)?|vorarbeiter(in)?)$/;
 const TS_RE=/^(teamsprecher(in)?|ts|sprecher(in)?)$/;
+const EX_RE=/(nicht.*(einbezogen|einbeziehen|beruecksichtig|berucksichtig|beachten|zaehlen|zahlen|mitzahlen|planen))|ausgeschlossen|ausnahmen|ignorieren|nicht dabei/;
+// Tippfehler bei Rollen tolerieren („Temsprecher“, „Temleiter“)
+function roleOf(n){ if(TL_RE.test(n)) return 'tl'; if(TS_RE.test(n)) return 'ts'; if(n.includes(' ')) return null;
+  if(n.length>=7){ if(ratio(n,'teamsprecher')>=0.75) return 'ts'; if(ratio(n,'teamleiter')>=0.75) return 'tl'; } return null; }
+// aus Excel kopiert (Spalten mit Tabs) → je Spalte untereinander
+function normRosterText(t){
+  t=String(t||'').replace(/\r/g,'');
+  const rows=t.split('\n'); if(rows.filter(x=>x.includes('\t')).length<2) return t;
+  const cells=rows.map(x=>x.split('\t')); const nc=Math.max(...cells.map(c=>c.length)); const out=[];
+  for(let c=0;c<nc;c++){ const col=cells.map(x=>(x[c]||'').trim()).filter(Boolean); if(col.length){ out.push(...col,''); } }
+  return out.join('\n').trim();
+}
 // Zeilen: „Name; Bereich; Teamleiter“ – oder Überschriftenzeile „Pult:“ und darunter die Namen
 function parseRoster(text){
   const out=[]; let cur=null; let li=-1;
-  for(let line of String(text||'').split(/\r?\n/)){ li++;
+  for(let line of normRosterText(text).split('\n')){ li++;
     line=line.replace(/^\s*[-•*\d.)]+\s+/,'').trim(); if(!line) continue;
     const head=line.replace(/[:：]\s*$/,'');
+    if(EX_RE.test(norm(head)) && !/;/.test(line)){ cur='EX'; continue; }
     if(berOf(head) && norm(head).split(' ').length<=2 && !/[;\t]/.test(line)){ cur=berOf(head); continue; }
-    let toks=line.split(/\t|;|\s[|–—-]\s|:\s|\s\(|\)/).map(t=>t.trim()).filter(Boolean);
+    line=line.replace(/\(([^)]*)\)/g,(m,x)=>{ const n=norm(x); return (roleOf(n)||berOf(x)&&n.split(' ').length<=2)?' ; '+x:' '; }).trim();
+    let toks=line.split(/\t|;|\s[|–—-]\s|:\s*/).map(t=>t.trim()).filter(Boolean);
     let ber=null, tl=false, ts=false; const nameParts=[];
     for(const t of toks){ const n=norm(t);
-      if(TL_RE.test(n)){ tl=true; continue; }
-      if(TS_RE.test(n)){ ts=true; continue; }
+      const ro=roleOf(n); if(ro==='tl'){ tl=true; continue; } if(ro==='ts'){ ts=true; continue; }
       if(/\b(teamsprecher(in)?|ts)\b/.test(n) && n.split(' ').length>1){ ts=true; const rest=n.replace(/\b(teamsprecher(in)?|ts)\b/g,'').trim(); const b2=berOf(rest); if(b2&&rest.split(' ').length<=2){ ber=b2; continue; } if(rest) nameParts.push(t.replace(/\b(Teamsprecher(in)?|TS)\b/gi,'').trim()); continue; }
       if(/\b(teamleiter(in)?|tl)\b/.test(n) && n.split(' ').length>1){ tl=true; const rest=n.replace(/\b(teamleiter(in)?|tl)\b/g,'').trim(); const b2=berOf(rest); if(b2&&rest.split(' ').length<=2){ ber=b2; continue; } nameParts.push(t.replace(/\b(Teamleiter(in)?|TL)\b/gi,'').trim()); continue; }
       const b=berOf(t); if(b && n.split(' ').length<=2 && nameParts.length){ ber=b; continue; }
       nameParts.push(t);
     }
     const name=nameParts.join(' ').trim(); if(!name) continue;
-    out.push({name, ber:ber||cur, tl, ts, li, inl:!!ber});
+    const ex=cur==='EX' && !ber; out.push({name, ber:ex?null:(ber||cur), tl, ts, ex, li, inl:!!ber});
   }
   return out;
 }
@@ -799,16 +813,16 @@ function fuzzyPerson(people,w){
 const canon=p=>`${p.nach}, ${p.vor}`;
 function applyRoster(people,text=getRoster()){
   const list=parseRoster(text); if(!list.length) return null;
-  const hit=[],miss=[];
+  const hit=[],miss=[]; people.forEach(p=>{ if(p.ex) p.ex=false; });
   for(const e of list){ const p=matchPerson(people,e.name);
     if(!p){ miss.push(e); continue; }
     const fix=norm(e.name).split(' ').sort().join(' ')!==(norm(p.nach)+' '+norm(p.vor)).split(' ').filter(Boolean).sort().join(' ');
-    if(e.ber) p.bereich=e.ber; p.tl=!!e.tl; p.ts=!!e.ts; p.ros=1; hit.push({...e,p,fix}); }
+    if(e.ber) p.bereich=e.ber; p.tl=!!e.tl; p.ts=!!e.ts; p.ex=!!e.ex; p.ros=1; hit.push({...e,p,fix}); }
   return {list,hit,miss};
 }
 // Manuelle Zuordnung merken → steht in der Abteilungsliste und gilt für alle künftigen PDFs
 function rememberPerson(p){
-  const lines=getRoster().split(/\r?\n/); let cur=null, done=false;
+  const lines=normRosterText(getRoster()).split('\n'); let done=false;
   const entry=[canon(p),p.bereich,p.ts?'Teamsprecher':null,p.tl?'Teamleiter':null].filter(Boolean).join('; ');
   const parsed=parseRoster(lines.join('\n'));
   for(const e of parsed){ if(matchPerson([p],e.name)===p && norm(e.name).split(' ').every(x=>(norm(p.nach)+' '+norm(p.vor)).includes(x))){ lines[e.li]=entry; done=true; } }
@@ -817,8 +831,9 @@ function rememberPerson(p){
 }
 function correctedRoster(text,people){
   const r=applyRoster(structuredClone(people),text); if(!r) return text;
-  const lines=String(text).split(/\r?\n/);
+  const lines=normRosterText(text).split('\n');
   for(const h of r.hit) if(h.fix) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.ts?'Teamsprecher':null, h.tl?'Teamleiter':null].filter(Boolean).join('; ');
+  for(const h of r.hit) if(!h.fix && /:|\(/.test(lines[h.li])) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.ts?'Teamsprecher':null, h.tl?'Teamleiter':null].filter(Boolean).join('; ');
   return lines.join('\n');
 }
 function rosterSection(body){
@@ -828,6 +843,7 @@ function rosterSection(body){
     if(!r){ out.innerHTML='<div class="note">Noch keine Namen eingetragen.</div>'; return; }
     out.innerHTML=`<div class="rs-sum"><span class="cnt2 ok">${r.hit.length} gefunden</span>${r.miss.length?`<span class="cnt2 bad">${r.miss.length} nicht im PDF</span>`:''}<span class="cnt2">${r.hit.filter(x=>x.ts).length} Teamsprecher</span><span class="cnt2">${r.hit.filter(x=>x.tl).length} Teamleiter</span></div>`
       +(r.hit.some(x=>x.fix)?`<div class="rs-fix">Schreibweise wird aus der PDF übernommen: ${r.hit.filter(x=>x.fix).map(x=>`<span>„${esc(x.name)}“ → <b>${esc(canon(x.p))}</b></span>`).join('')}</div>`:'')
+      +(r.hit.some(x=>x.ex)?`<div class="rs-ex">Nicht einbezogen (werden ausgeblendet): ${r.hit.filter(x=>x.ex).map(x=>`<b>${esc(fullName(x.p))}</b>`).join(', ')}</div>`:'')
       +(r.miss.length?`<div class="rs-miss">Nicht gefunden (Schreibweise prüfen): ${r.miss.map(m=>`<b>${esc(m.name)}</b>`).join(', ')}</div>`:'')
       +`<div class="rs-list">${BEREICHE.map(b=>{ const l=r.hit.filter(x=>x.p.bereich===b&&x.ber); return l.length?`<div><span class="dot" style="background:${BCOL[b]}"></span><b>${esc(b)}</b> ${l.sort((a,b2)=>((b2.ts?2:0)+(b2.tl?1:0))-((a.ts?2:0)+(a.tl?1:0))).map(x=>esc(fullName(x.p))+(x.ts?' <span class="badge tsb">TS</span>':'')+(x.tl?' <span class="badge tlb">TL</span>':'')).join(', ')}</div>`:''; }).join('')}</div>`; };
   body.querySelector('#rosT').value=t;
@@ -836,7 +852,7 @@ function rosterSection(body){
     if(state){ const r=applyRoster(state.people,v); save(r?`Abteilungsliste übernommen: ${r.hit.length} zugeordnet${r.miss.length?`, ${r.miss.length} nicht gefunden`:''}`:'Abteilungsliste geleert'); } else toast('Abteilungsliste gespeichert – wird beim Laden der PDF angewendet'); };
   prev();
 }
-const ROSTER_HTML=()=>section('Abteilungsliste',`<div class="note" style="margin-bottom:8px">Eine Zeile pro Person: <b>Name; Bereich</b> – dahinter <b>; Teamsprecher</b> (eigenes Personal, zuständig für die Externen) oder <b>; Teamleiter</b> (Chef der Externen). Oder eine Bereichs-Überschrift (z. B. „Büro:“) und darunter die Namen. Gespeichert nur in diesem Browser, nicht im Internet.</div>
+const ROSTER_HTML=()=>section('Abteilungsliste',`<div class="note" style="margin-bottom:8px">Eine Zeile pro Person: <b>Name; Bereich</b> – dahinter <b>; Teamsprecher</b> (eigenes Personal, zuständig für die Externen) oder <b>; Teamleiter</b> (Chef der Externen). Oder eine Bereichs-Überschrift (z. B. „Büro:“) und darunter die Namen – Spalten aus Excel kannst du auch direkt hineinkopieren. Unter einer Überschrift „Nicht einbezogen“ stehende Personen werden ausgeblendet. Gespeichert nur in diesem Browser, nicht im Internet.</div>
   <textarea id="rosT" rows="9" spellcheck="false" placeholder="Pult:\nMuster, Eva; Teamsprecher\nMustermann, Max; Teamleiter\nBeispiel, Anna\n\nVerdrahtung:\nMuster, Tom; Teamsprecher"></textarea>
   <div class="rs-act"><button class="btn primary" id="rosSave">Übernehmen</button><span class="note">Wird auch bei jeder neuen PDF automatisch angewendet.</span></div><div id="rosOut"></div>`);
 
