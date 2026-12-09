@@ -2,7 +2,7 @@
 import { parsePlanPdf } from './parser.js';
 const LS_KEY = 'einsatzplan_v2';
 let DAYS = [], CAL = {}, KWS = [];
-const BEREICHE = ['Pult','Klemmkasten','Aufbau','Verdrahtung','Beschriftung','Büro','Eigenes Personal'];
+const BEREICHE = ['Pult','Klemmkasten','Aufbau','Verdrahtung','Beschriftung','Büro'];
 const BCOL = {'Pult':'#6366f1','Klemmkasten':'#06b6d4','Aufbau':'#f59e0b','Verdrahtung':'#ec4899','Beschriftung':'#a855f7','Büro':'#84cc16','Eigenes Personal':'#3b6cff'};
 let FIRMEN = [];
 const FPAL = ['#14b8a6','#3b6cff','#f59e0b','#8b5cf6','#ec4899','#0ea5e9','#84cc16','#ef4444','#a16207','#d946ef','#64748b','#f97316'];
@@ -147,8 +147,9 @@ function legendHTML(){
 /* ---------- KPIs ---------- */
 function renderKPIs(){
   const vis=visible(), days=selDays(), wd=days.filter(isWorkday);
-  countTo(document.getElementById('kPeople'),vis.length);
-  document.getElementById('kPeopleH').textContent=`von ${active().length} · ${new Set(vis.map(p=>p.firma)).size} Firmen`+(state.people.length>active().length?` · ${state.people.length-active().length} nicht einbezogen`:'');
+  const exF=state.people.filter(p=>p.ex&&matches(p)).length;
+  countTo(document.getElementById('kPeople'),vis.length+exF);
+  document.getElementById('kPeopleH').textContent=`${new Set(vis.map(p=>p.firma)).size} Firmen`+(exF?` · ${exF} nicht berücksichtigt`:'');
   const ring=document.getElementById('kRing'); ring.style.strokeDashoffset=150.8*(1-(active().length?vis.length/active().length:0));
   const per=wd.map(d=>vis.reduce((t,p)=>t+present(p,d),0));
   const avg=per.length?per.reduce((a,b)=>a+b,0)/per.length:0;
@@ -325,7 +326,8 @@ function renderPersonBody(p,b,focus){
   h+=section('Zuordnung',`<div class="selrow"><label>Bereich <select id="mBer">${BEREICHE.map(x=>`<option ${x===p.bereich?'selected':''}>${x}</option>`).join('')}</select></label>
     <label>Firma <select id="mFirma">${FIRMEN.map(x=>`<option ${x===p.firma?'selected':''}>${x}</option>`).join('')}</select></label>
     <label class="tlcheck"><input type="checkbox" id="mTS" ${p.ts?'checked':''}> Teamsprecher <span class="note">(eigenes Personal, zuständig für die Externen)</span></label>
-    <label class="tlcheck"><input type="checkbox" id="mTL" ${p.tl?'checked':''}> Teamleiter <span class="note">(Chef der Externen)</span></label></div>`);
+    <label class="tlcheck"><input type="checkbox" id="mTL" ${p.tl?'checked':''}> Teamleiter <span class="note">(Chef der Externen)</span></label>
+    <label class="tlcheck"><input type="checkbox" id="mEX" ${p.ex?'checked':''}> Nicht berücksichtigen <span class="note">(im Plan ausblenden, nicht mitzählen)</span></label></div>`);
   h+=section('Abwesenheiten im Plan',rg.length?`<div class="rlist">${rg.map(r=>`<div class="rg s-${r.lbl.includes('Urlaub')?'U':r.lbl.includes('Krank')?'K':r.lbl.includes('Zeitaus')?'ZA':'AB'}"><b>${WD[wdIdx(r.from)]} ${fmt(r.from)}${r.to!==r.from?` – ${WD[wdIdx(r.to)]} ${fmt(r.to)}`:''}</b><span>${esc(r.lbl)}</span><em>${fmtN(r.n)} T</em></div>`).join('')}</div>`:'<div class="empty">Keine Abwesenheiten eingetragen</div>');
   h+=`<section class="sec2"><div class="sec2-h"><h3>Kalender</h3><span class="note">Tage antippen zum Auswählen, dann unten Status wählen</span></div><div class="cal"><div></div>${WD.map(w=>`<div class="h">${w}</div>`).join('')}`;
   for(const kw of KWS){
@@ -350,6 +352,7 @@ function renderPersonBody(p,b,focus){
   b.querySelector('#mBer').onchange=e=>{p.bereich=e.target.value;rememberPerson(p);save('Bereich geändert (gemerkt)');};
   b.querySelector('#mFirma').onchange=e=>{p.firma=e.target.value;save('Firma geändert');};
   b.querySelector('#mTS').onchange=e=>{p.ts=e.target.checked;rememberPerson(p);save(p.ts?`${fullName(p)} ist Teamsprecher`:'Teamsprecher entfernt');};
+  b.querySelector('#mEX').onchange=e=>{p.ex=e.target.checked;rememberPerson(p);save(p.ex?`${fullName(p)} wird nicht berücksichtigt`:`${fullName(p)} wird wieder berücksichtigt`);};
   b.querySelector('#mTL').onchange=e=>{p.tl=e.target.checked;rememberPerson(p);save(p.tl?`${fullName(p)} ist Teamleiter`:'Teamleiter entfernt');};
   b.querySelectorAll('.day').forEach(el=>el.onclick=()=>{toggle(selDaysSet,el.dataset.d);el.classList.toggle('sel');upd();});
   const rng=()=>{ const f=b.querySelector('#rFrom').value,t=b.querySelector('#rTo').value; if(!f||!t) return; const we=b.querySelector('#rWE').checked; selDaysSet=new Set(DAYS.filter(d=>d>=f&&d<=t&&(we||isWorkday(d)))); b.querySelectorAll('.day').forEach(el=>el.classList.toggle('sel',selDaysSet.has(el.dataset.d))); upd(); };
@@ -502,11 +505,11 @@ function internalFirms(people){
 }
 // Bereich: 1. bisherige Zuteilung (bleibt), 2. Standard-Bereich der Firma, 3. Vorschlag aus der häufigsten Tätigkeit
 function assignBereiche(people, rules){
+  for(const f in rules) if(!BEREICHE.includes(rules[f])) delete rules[f];
   const intern=internalFirms(people);
   const firms=[...new Set(people.map(p=>p.firma))];
   for(const f of firms){
     if(rules[f]) continue;
-    if(intern.has(f)){ rules[f]='Eigenes Personal'; continue; }
     const c={}; people.filter(p=>p.firma===f&&p.act).forEach(p=>c[p.act]=(c[p.act]||0)+1);
     rules[f]=Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0]||'Aufbau';
   }
@@ -703,11 +706,14 @@ function weekView(k){
 /* ---------- Kennzahlen ---------- */
 function kpiView(which){
   const vis=visible(), days=selDays(), wd=days.filter(isWorkday);
-  if(which==='people') return {key:'k1',title:'Mitarbeiter',short:'Mitarbeiter',icon:'👥',color:'#3b6cff',sub:`${vis.length} im Filter · ${state.people.length} gesamt`,
-    render:body=>{ const mf=Math.max(1,...FIRMEN.map(f=>vis.filter(p=>p.firma===f).length)), mb=Math.max(1,...BEREICHE.map(b=>vis.filter(p=>p.bereich===b).length));
-      body.innerHTML=section('Nach Firma',FIRMEN.map(f=>hbar(`<span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}`,vis.filter(p=>p.firma===f).length,mf,FCOL[f],['firm',f])).join(''))
-        +section('Nach Bereich',BEREICHE.map(b=>hbar(`<span class="dot" style="background:${BCOL[b]}"></span>${esc(b)}`,vis.filter(p=>p.bereich===b).length,mb,BCOL[b],['bereich',b])).join(''))
-        +section('Alle Personen',peopleList(sortPeople(vis),days)); }};
+  if(which==='people'){ const ex=sortPeople(state.people.filter(p=>p.ex&&matches(p)));
+    return {key:'k1',title:'Mitarbeiter',short:'Mitarbeiter',icon:'👥',color:'#3b6cff',sub:`${vis.length+ex.length} Mitarbeiter · ${vis.length} berücksichtigt${ex.length?` · ${ex.length} nicht berücksichtigt`:''}`,
+    render:body=>{ const firms=FIRMEN.filter(f=>vis.some(p=>p.firma===f));
+      const role=p=>(p.ts?'<span class="badge tsb">Teamsprecher</span>':'')+(p.tl?'<span class="badge tlb">Teamleiter</span>':'');
+      body.innerHTML=tiles([{k:'Mitarbeiter',v:vis.length+ex.length,h:'gesamt'},{k:'Berücksichtigt',v:vis.length,h:'im Plan',cls:'t-X'},{k:'Nicht berücksichtigt',v:ex.length,h:'ausgeblendet',cls:'t-AB'},{k:'Firmen',v:firms.length}])
+        +firms.map(f=>{ const l=sortPeople(vis.filter(p=>p.firma===f)).sort((a,b)=>rank(b)-rank(a));
+          return `<section class="sec2"><div class="sec2-h"><h3 ${OPEN('firm',f)}><span class="dot" style="background:${FCOL[f]}"></span>${esc(f)} <span class="cnt2">${l.length}</span></h3><span class="note">${[...new Set(l.map(p=>p.bereich))].map(esc).join(' · ')}</span></div>${peopleList(l,days,role)}</section>`; }).join('')
+        +`<section class="sec2 exsec"><div class="sec2-h"><h3>Mitarbeiter, die nicht berücksichtigt werden <span class="cnt2">${ex.length}</span></h3><span class="note">werden im Plan ausgeblendet und nicht gezählt</span></div>${ex.length?peopleList(ex,days):'<div class="empty">Keine</div>'}</section>`; }}; }
   if(which==='avg') return {key:'k2',title:'Anwesenheit pro Tag',short:'Anwesenheit',icon:'📈',color:'#0ea5e9',sub:`${wd.length} Arbeitstage · ${vis.length} Personen im Filter`,
     render:body=>{ const per=wd.map(d=>vis.reduce((t,p)=>t+present(p,d),0)); const mx=Math.max(1,...per);
       const best=wd[per.indexOf(Math.max(...per))], worst=wd[per.indexOf(Math.min(...per))];
@@ -742,7 +748,7 @@ const ROSTER_KEY='einsatzplan_v2_roster';
 const getRoster=()=>localStorage.getItem(ROSTER_KEY)||'';
 const setRoster=t=>{ if(t&&t.trim()) localStorage.setItem(ROSTER_KEY,t); else localStorage.removeItem(ROSTER_KEY); };
 const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim().replace(/\b(jr|jun|jnr)\b/g,'junior').replace(/\b(sr|sen|snr)\b/g,'senior');
-const BER_ALIAS=[['Klemmkasten',/^klemm/],['Verdrahtung',/^verdraht/],['Pult',/^pult/],['Beschriftung',/^beschrift/],['Aufbau',/^aufbau/],['Büro',/^(buro|bueuro|buero|office)/],['Eigenes Personal',/^eigen/]];
+const BER_ALIAS=[['Klemmkasten',/^klemm/],['Verdrahtung',/^verdraht/],['Pult',/^pult/],['Beschriftung',/^beschrift/],['Aufbau',/^aufbau/],['Büro',/^(buro|bueuro|buero|office)/]];
 function berOf(tok){ const n=norm(tok); for(const [b,re] of BER_ALIAS) if(re.test(n)) return b; return null; }
 const TL_RE=/^(teamleiter(in)?|tl|teamleitung|leiter(in)?|vorarbeiter(in)?)$/;
 const TS_RE=/^(teamsprecher(in)?|ts|sprecher(in)?)$/;
@@ -768,16 +774,17 @@ function parseRoster(text){
     if(berOf(head) && norm(head).split(' ').length<=2 && !/[;\t]/.test(line)){ cur=berOf(head); continue; }
     line=line.replace(/\(([^)]*)\)/g,(m,x)=>{ const n=norm(x); return (roleOf(n)||berOf(x)&&n.split(' ').length<=2)?' ; '+x:' '; }).trim();
     let toks=line.split(/\t|;|\s[|–—-]\s|:\s*/).map(t=>t.trim()).filter(Boolean);
-    let ber=null, tl=false, ts=false; const nameParts=[];
+    let ber=null, tl=false, ts=false, exT=false; const nameParts=[];
     for(const t of toks){ const n=norm(t);
       const ro=roleOf(n); if(ro==='tl'){ tl=true; continue; } if(ro==='ts'){ ts=true; continue; }
+      if(EX_RE.test(n)){ exT=true; continue; }
       if(/\b(teamsprecher(in)?|ts)\b/.test(n) && n.split(' ').length>1){ ts=true; const rest=n.replace(/\b(teamsprecher(in)?|ts)\b/g,'').trim(); const b2=berOf(rest); if(b2&&rest.split(' ').length<=2){ ber=b2; continue; } if(rest) nameParts.push(t.replace(/\b(Teamsprecher(in)?|TS)\b/gi,'').trim()); continue; }
       if(/\b(teamleiter(in)?|tl)\b/.test(n) && n.split(' ').length>1){ tl=true; const rest=n.replace(/\b(teamleiter(in)?|tl)\b/g,'').trim(); const b2=berOf(rest); if(b2&&rest.split(' ').length<=2){ ber=b2; continue; } nameParts.push(t.replace(/\b(Teamleiter(in)?|TL)\b/gi,'').trim()); continue; }
       const b=berOf(t); if(b && n.split(' ').length<=2 && nameParts.length){ ber=b; continue; }
       nameParts.push(t);
     }
     const name=nameParts.join(' ').trim(); if(!name) continue;
-    const ex=cur==='EX' && !ber; out.push({name, ber:ex?null:(ber||cur), tl, ts, ex, li, inl:!!ber});
+    const ex=exT || (cur==='EX' && !ber); out.push({name, ber:ex?null:(ber||cur), tl, ts, ex, exT, li, inl:!!ber});
   }
   return out;
 }
@@ -823,7 +830,7 @@ function applyRoster(people,text=getRoster()){
 // Manuelle Zuordnung merken → steht in der Abteilungsliste und gilt für alle künftigen PDFs
 function rememberPerson(p){
   const lines=normRosterText(getRoster()).split('\n'); let done=false;
-  const entry=[canon(p),p.bereich,p.ts?'Teamsprecher':null,p.tl?'Teamleiter':null].filter(Boolean).join('; ');
+  const entry=[canon(p),p.bereich,p.ts?'Teamsprecher':null,p.tl?'Teamleiter':null,p.ex?'nicht berücksichtigt':null].filter(Boolean).join('; ');
   const parsed=parseRoster(lines.join('\n'));
   for(const e of parsed){ if(matchPerson([p],e.name)===p && norm(e.name).split(' ').every(x=>(norm(p.nach)+' '+norm(p.vor)).includes(x))){ lines[e.li]=entry; done=true; } }
   if(!done){ if(lines.length && lines.at(-1).trim()!=='') lines.push(''); lines.push(entry); }
@@ -832,7 +839,7 @@ function rememberPerson(p){
 function correctedRoster(text,people){
   const r=applyRoster(structuredClone(people),text); if(!r) return text;
   const lines=normRosterText(text).split('\n');
-  for(const h of r.hit) if(h.fix) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.ts?'Teamsprecher':null, h.tl?'Teamleiter':null].filter(Boolean).join('; ');
+  for(const h of r.hit) if(h.fix) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.ts?'Teamsprecher':null, h.tl?'Teamleiter':null, h.exT?'nicht berücksichtigt':null].filter(Boolean).join('; ');
   for(const h of r.hit) if(!h.fix && /:|\(/.test(lines[h.li])) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.ts?'Teamsprecher':null, h.tl?'Teamleiter':null].filter(Boolean).join('; ');
   return lines.join('\n');
 }
@@ -843,7 +850,7 @@ function rosterSection(body){
     if(!r){ out.innerHTML='<div class="note">Noch keine Namen eingetragen.</div>'; return; }
     out.innerHTML=`<div class="rs-sum"><span class="cnt2 ok">${r.hit.length} gefunden</span>${r.miss.length?`<span class="cnt2 bad">${r.miss.length} nicht im PDF</span>`:''}<span class="cnt2">${r.hit.filter(x=>x.ts).length} Teamsprecher</span><span class="cnt2">${r.hit.filter(x=>x.tl).length} Teamleiter</span></div>`
       +(r.hit.some(x=>x.fix)?`<div class="rs-fix">Schreibweise wird aus der PDF übernommen: ${r.hit.filter(x=>x.fix).map(x=>`<span>„${esc(x.name)}“ → <b>${esc(canon(x.p))}</b></span>`).join('')}</div>`:'')
-      +(r.hit.some(x=>x.ex)?`<div class="rs-ex">Nicht einbezogen (werden ausgeblendet): ${r.hit.filter(x=>x.ex).map(x=>`<b>${esc(fullName(x.p))}</b>`).join(', ')}</div>`:'')
+      +(r.hit.some(x=>x.ex)?`<div class="rs-ex">Nicht berücksichtigt (werden ausgeblendet): ${r.hit.filter(x=>x.ex).map(x=>`<b>${esc(fullName(x.p))}</b>`).join(', ')}</div>`:'')
       +(r.miss.length?`<div class="rs-miss">Nicht gefunden (Schreibweise prüfen): ${r.miss.map(m=>`<b>${esc(m.name)}</b>`).join(', ')}</div>`:'')
       +`<div class="rs-list">${BEREICHE.map(b=>{ const l=r.hit.filter(x=>x.p.bereich===b&&x.ber); return l.length?`<div><span class="dot" style="background:${BCOL[b]}"></span><b>${esc(b)}</b> ${l.sort((a,b2)=>((b2.ts?2:0)+(b2.tl?1:0))-((a.ts?2:0)+(a.tl?1:0))).map(x=>esc(fullName(x.p))+(x.ts?' <span class="badge tsb">TS</span>':'')+(x.tl?' <span class="badge tlb">TL</span>':'')).join(', ')}</div>`:''; }).join('')}</div>`; };
   body.querySelector('#rosT').value=t;
@@ -852,7 +859,7 @@ function rosterSection(body){
     if(state){ const r=applyRoster(state.people,v); save(r?`Abteilungsliste übernommen: ${r.hit.length} zugeordnet${r.miss.length?`, ${r.miss.length} nicht gefunden`:''}`:'Abteilungsliste geleert'); } else toast('Abteilungsliste gespeichert – wird beim Laden der PDF angewendet'); };
   prev();
 }
-const ROSTER_HTML=()=>section('Abteilungsliste',`<div class="note" style="margin-bottom:8px">Eine Zeile pro Person: <b>Name; Bereich</b> – dahinter <b>; Teamsprecher</b> (eigenes Personal, zuständig für die Externen) oder <b>; Teamleiter</b> (Chef der Externen). Oder eine Bereichs-Überschrift (z. B. „Büro:“) und darunter die Namen – Spalten aus Excel kannst du auch direkt hineinkopieren. Unter einer Überschrift „Nicht einbezogen“ stehende Personen werden ausgeblendet. Gespeichert nur in diesem Browser, nicht im Internet.</div>
+const ROSTER_HTML=()=>section('Abteilungsliste',`<div class="note" style="margin-bottom:8px">Eine Zeile pro Person: <b>Name; Bereich</b> – dahinter <b>; Teamsprecher</b> (eigenes Personal, zuständig für die Externen) oder <b>; Teamleiter</b> (Chef der Externen). Oder eine Bereichs-Überschrift (z. B. „Büro:“) und darunter die Namen – Spalten aus Excel kannst du auch direkt hineinkopieren. Personen unter einer Überschrift wie „Nicht berücksichtigt“ werden ausgeblendet. Gespeichert nur in diesem Browser, nicht im Internet.</div>
   <textarea id="rosT" rows="9" spellcheck="false" placeholder="Pult:\nMuster, Eva; Teamsprecher\nMustermann, Max; Teamleiter\nBeispiel, Anna\n\nVerdrahtung:\nMuster, Tom; Teamsprecher"></textarea>
   <div class="rs-act"><button class="btn primary" id="rosSave">Übernehmen</button><span class="note">Wird auch bei jeder neuen PDF automatisch angewendet.</span></div><div id="rosOut"></div>`);
 
@@ -980,5 +987,5 @@ function renderTbInfo(){
   document.getElementById('tbTop').onclick=()=>document.querySelector('.filters')?.scrollIntoView({behavior:'smooth',block:'start'});
   document.getElementById('tbPrint').onclick=()=>document.getElementById('btnPrint').click();
 }
-if(state){ applyData(); renderAll({anim:'view'}); } else showWelcome();
+if(state){ if(state.people.some(p=>!BEREICHE.includes(p.bereich))||Object.values(state.rules||{}).some(b=>!BEREICHE.includes(b))){ assignBereiche(state.people,state.rules||={}); persist(); } applyData(); renderAll({anim:'view'}); } else showWelcome();
 requestAnimationFrame(moveInd);
