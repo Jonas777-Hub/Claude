@@ -194,7 +194,7 @@ function renderBoard(anim){
     }
     col.addEventListener('dragover',e=>{e.preventDefault();col.classList.add('drop');});
     col.addEventListener('dragleave',e=>{ if(!col.contains(e.relatedTarget)) col.classList.remove('drop');});
-    col.addEventListener('drop',e=>{e.preventDefault();col.classList.remove('drop');const id=e.dataTransfer.getData('text/plain');const p=state.people.find(x=>x.id===id);if(p&&p.bereich!==b){p.bereich=b;save(`${fullName(p)} → ${b}`);}});
+    col.addEventListener('drop',e=>{e.preventDefault();col.classList.remove('drop');const id=e.dataTransfer.getData('text/plain');const p=state.people.find(x=>x.id===id);if(p&&p.bereich!==b){p.bereich=b;rememberPerson(p);save(`${fullName(p)} → ${b} (gemerkt)`);}});
     board.append(col);
     requestAnimationFrame(()=>requestAnimationFrame(()=>{ col.querySelector('.bar i').style.width=pct+'%'; }));
     if(anim==='view') enter(col,{delay:ci*70});
@@ -344,9 +344,9 @@ function renderPersonBody(p,b,focus){
   if(focus){ const fe=b.querySelector(`.day[data-d="${focus}"]`); if(fe) setTimeout(()=>fe.scrollIntoView({block:'center',behavior:RM?'auto':'smooth'}),350); }
   const upd=()=>{ b.querySelector('#selInfo').innerHTML=`<b>${selDaysSet.size}</b> Tag(e) gewählt`; b.querySelector('.edit-row').classList.toggle('live',selDaysSet.size>0||!!b.querySelector('#rFrom').value); };
   upd(); b.querySelector('#rFrom').addEventListener('change',upd);
-  b.querySelector('#mBer').onchange=e=>{p.bereich=e.target.value;save('Bereich geändert');};
+  b.querySelector('#mBer').onchange=e=>{p.bereich=e.target.value;rememberPerson(p);save('Bereich geändert (gemerkt)');};
   b.querySelector('#mFirma').onchange=e=>{p.firma=e.target.value;save('Firma geändert');};
-  b.querySelector('#mTL').onchange=e=>{p.tl=e.target.checked;save(p.tl?`${fullName(p)} ist Teamleiter`:'Teamleiter entfernt');};
+  b.querySelector('#mTL').onchange=e=>{p.tl=e.target.checked;rememberPerson(p);save(p.tl?`${fullName(p)} ist Teamleiter`:'Teamleiter entfernt');};
   b.querySelectorAll('.day').forEach(el=>el.onclick=()=>{toggle(selDaysSet,el.dataset.d);el.classList.toggle('sel');upd();});
   const rng=()=>{ const f=b.querySelector('#rFrom').value,t=b.querySelector('#rTo').value; if(!f||!t) return; const we=b.querySelector('#rWE').checked; selDaysSet=new Set(DAYS.filter(d=>d>=f&&d<=t&&(we||isWorkday(d)))); b.querySelectorAll('.day').forEach(el=>el.classList.toggle('sel',selDaysSet.has(el.dataset.d))); upd(); };
   ['#rFrom','#rTo','#rWE'].forEach(s=>b.querySelector(s).onchange=rng);
@@ -800,6 +800,15 @@ function applyRoster(people,text=getRoster()){
     if(e.ber) p.bereich=e.ber; p.tl=!!e.tl; p.ros=1; hit.push({...e,p,fix}); }
   return {list,hit,miss};
 }
+// Manuelle Zuordnung merken → steht in der Abteilungsliste und gilt für alle künftigen PDFs
+function rememberPerson(p){
+  const lines=getRoster().split(/\r?\n/); let cur=null, done=false;
+  const entry=[canon(p),p.bereich,p.tl?'Teamleiter':null].filter(Boolean).join('; ');
+  const parsed=parseRoster(lines.join('\n'));
+  for(const e of parsed){ if(matchPerson([p],e.name)===p && norm(e.name).split(' ').every(x=>(norm(p.nach)+' '+norm(p.vor)).includes(x))){ lines[e.li]=entry; done=true; } }
+  if(!done){ if(lines.length && lines.at(-1).trim()!=='') lines.push(''); lines.push(entry); }
+  setRoster(lines.join('\n').replace(/^\n+/,''));
+}
 function correctedRoster(text,people){
   const r=applyRoster(structuredClone(people),text); if(!r) return text;
   const lines=String(text).split(/\r?\n/);
@@ -829,8 +838,12 @@ const ROSTER_HTML=()=>section('Abteilungsliste',`<div class="note" style="margin
 const LOOK_KEY='einsatzplan_v2_look';
 const THEMES=[
   {id:'',      n:'Nachtblau', d:'Klar & hell, blauer Kopf (Standard)', bg:'#f3f5fa',hero:'linear-gradient(125deg,#070d24,#18307e)',pan:'#fff',line:'#e5e8f0',acc:'#3b6cff',meta:'#0b1430'},
-  {id:'gold',  n:'Gold Noir', d:'Schwarz mit Gold – edel & dunkel',   bg:'#0a0a0a',hero:'radial-gradient(120% 140% at 85% -20%,#3a2c12,#0a0a0a)',pan:'#141413',line:'#3a3222',acc:'#d4af5a',meta:'#0a0a0a'},
-  {id:'graphit',n:'Graphit',  d:'Dunkel & sachlich, ruhig für die Augen',bg:'#0f1115',hero:'linear-gradient(135deg,#0b0d11,#1d2330)',pan:'#171a20',line:'#2a303a',acc:'#6d8bff',meta:'#0f1115'},
+  {id:'gold',  n:'Gold Noir', d:'Schwarz mit Gold – edel & dunkel',   bg:'#0a0a0a',hero:'radial-gradient(120% 140% at 85% -20%,#3a2c12,#0a0a0a)',pan:'#141413',line:'#3a3222',acc:'#d4af5a',meta:'#0a0a0a',cls:'lux dark'},
+  {id:'champagner',n:'Champagner',d:'Elfenbein, Gold & Serifenschrift – hell und edel',bg:'#f6f1e7',hero:'radial-gradient(120% 150% at 85% -30%,#8a6a3a,#1e170e)',pan:'#fffdf8',line:'#e8dfcc',acc:'#b08d4a',meta:'#1e170e',cls:'lux serif'},
+  {id:'smaragd',n:'Smaragd',  d:'Tiefgrün mit Gold – wie ein Juwelier',bg:'#06120e',hero:'radial-gradient(120% 140% at 80% -20%,#1f6047,#06120e)',pan:'#0c1c16',line:'#1b3229',acc:'#d4af5a',meta:'#06120e',cls:'lux dark'},
+  {id:'bordeaux',n:'Bordeaux',d:'Weinrot mit Roségold & Serifenschrift',bg:'#12080b',hero:'radial-gradient(120% 150% at 85% -25%,#7a1636,#12080b)',pan:'#1b0e12',line:'#35202a',acc:'#e2ab98',meta:'#12080b',cls:'lux dark serif'},
+  {id:'onyx',  n:'Onyx & Platin',d:'Tiefschwarz mit Silber – kühl & exklusiv',bg:'#0a0a0b',hero:'linear-gradient(135deg,#040405,#2a2b30)',pan:'#131315',line:'#26262a',acc:'#c9ccd3',meta:'#0a0a0b',cls:'lux dark'},
+  {id:'graphit',n:'Graphit',  d:'Dunkel & sachlich, ruhig für die Augen',bg:'#0f1115',hero:'linear-gradient(135deg,#0b0d11,#1d2330)',pan:'#171a20',line:'#2a303a',acc:'#6d8bff',meta:'#0f1115',cls:'dark'},
   {id:'aurora',n:'Aurora',    d:'Hell mit Violett-Pink-Verlauf',      bg:'#f6f4fb',hero:'linear-gradient(125deg,#1a0b33,#6d1a63)',pan:'#fff',line:'#e7e1f2',acc:'#7c3aed',meta:'#1a0b33'},
   {id:'alpin', n:'Alpin',     d:'Hell mit Petrol & Grün',             bg:'#f2f6f5',hero:'linear-gradient(125deg,#04211d,#0f5a55)',pan:'#fff',line:'#dbe7e3',acc:'#0f9d7a',meta:'#04211d'},
 ];
@@ -838,6 +851,7 @@ function getLook(){ try{ return JSON.parse(localStorage.getItem(LOOK_KEY)||'{}')
 function applyLook(l,anim){
   const d=document.documentElement;
   const go=()=>{ if(l.theme) d.dataset.theme=l.theme; else delete d.dataset.theme;
+    d.classList.remove('lux','dark','serif'); const tt=THEMES.find(t=>t.id===(l.theme||'')); if(tt?.cls) d.classList.add(...tt.cls.split(' '));
     d.classList.toggle('big',!!l.big); d.classList.toggle('nomotion',!!l.nomotion);
     const t=THEMES.find(t=>t.id===(l.theme||''))||THEMES[0]; document.querySelector('meta[name=theme-color]')?.setAttribute('content',t.meta);
     requestAnimationFrame(()=>{ try{moveInd();}catch{} }); };
