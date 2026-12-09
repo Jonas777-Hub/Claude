@@ -455,28 +455,24 @@ document.getElementById('btnAdd').onclick=()=>{
 /* ---------- print ---------- */
 const PRINT_KEY=LS_KEY+'_print';
 const getPrintCfg=()=>{ try{ return JSON.parse(localStorage.getItem(PRINT_KEY))||{}; }catch(e){ return {}; } };
-function defaultTS(firma,ppl){
-  const ts=active().filter(p=>p.ts); if(!ts.length) return '';
-  const cnt={}; ppl.filter(p=>p.firma===firma).forEach(p=>cnt[p.bereich]=(cnt[p.bereich]||0)+1);
-  const best=ts.slice().sort((a,b)=>(cnt[b.bereich]||0)-(cnt[a.bereich]||0))[0];
-  return (cnt[best.bereich]||0)?fullName(best):'';
-}
+function defaultTL(firma){ const tl=active().filter(p=>p.tl&&p.firma===firma); return tl.length?fullName(sortPeople(tl)[0]):''; }
 document.getElementById('btnPrint').onclick=()=>{
   if(!state){ toast('Bitte zuerst eine PDF laden'); return; }
-  const keep=F.firma; F.firma=new Set(); const base=sortPeople(visible()); F.firma=keep;
+  const keep=F.firma; const base=sortPeople(active());
   const firms=FIRMEN.filter(f=>base.some(p=>p.firma===f));
-  const cfg=getPrintCfg(); const tsList=active().filter(p=>p.ts).map(fullName);
+  const cfg=getPrintCfg(); const tlAll=sortPeople(active().filter(p=>p.tl));
   const pre=f=>keep.size?keep.has(f):true;
-  const bg=openModalShell(`<header><div class="avatar">🖨</div><div><h2>Urlaubsliste drucken</h2><div class="note">${F.kw.size?'KW '+[...F.kw].join(', '):'alle Wochen'} · jede Firma auf eigenem Blatt</div></div><span style="flex:1"></span><button class="gbtn" id="pc">✕</button></header><div class="body">
+  const bg=openModalShell(`<header><div class="avatar">🖨</div><div><h2>Urlaubsliste drucken</h2><div class="note">${F.kw.size?'KW '+[...F.kw].join(', '):'alle Wochen'} · jede Firma auf eigenem Blatt · immer alle Mitarbeiter der Firma</div></div><span style="flex:1"></span><button class="gbtn" id="pc">✕</button></header><div class="body">
     <p><b>Firmen</b> <span class="note">– anhaken, welche gedruckt werden</span></p>
-    <div class="pfirms">${firms.map(f=>{ const n=base.filter(p=>p.firma===f).length; const def=cfg.ts?.[f]??defaultTS(f,base);
+    <div class="pfirms">${firms.map(f=>{ const n=base.filter(p=>p.firma===f).length; const def=cfg.tl?.[f]??defaultTL(f);
+      const own=tlAll.filter(p=>p.firma===f).map(fullName), other=tlAll.filter(p=>p.firma!==f).map(fullName);
+      const opt=t=>`<option ${t===def?'selected':''}>${esc(t)}</option>`;
       return `<div class="pfr"><label><input type="checkbox" class="pf" value="${esc(f)}" ${pre(f)?'checked':''}><span class="dot" style="background:${FCOL[f]}"></span><b>${esc(f)}</b> <span class="note">${n}</span></label>
-      <select class="pts" data-f="${esc(f)}" title="Teamsprecher für die Kontrolle"><option value="">– Teamsprecher leer lassen –</option>${tsList.map(t=>`<option ${t===def?'selected':''}>${esc(t)}</option>`).join('')}</select></div>`; }).join('')}</div>
+      <select class="pts" data-f="${esc(f)}" title="Teamleiter, der unterschreibt"><option value="">– Teamleiter leer lassen –</option>${own.length?`<optgroup label="Teamleiter ${esc(f)}">${own.map(opt).join('')}</optgroup>`:''}${other.length?`<optgroup label="Andere Teamleiter">${other.map(opt).join('')}</optgroup>`:''}</select></div>`; }).join('')}</div>
     <div class="pfq"><button class="chip" id="pfAll">Alle</button><button class="chip" id="pfNone">Keine</button></div>
     <p><b>Format</b><br><label><input type="radio" name="pm" value="list" checked> Sammelliste pro Firma (Spalte zum Unterschreiben)</label><br>
     <label><input type="radio" name="pm" value="single"> Ein Blatt pro Mitarbeiter (zum Austeilen)</label></p>
     <p><b>Aufnehmen</b><br><label><input type="checkbox" class="pt" value="U" checked> Urlaub</label>&nbsp; <label><input type="checkbox" class="pt" value="AB" checked> Abwesend (AB allgemein)</label>&nbsp; <label><input type="checkbox" class="pt" value="ZA" checked> Zeitausgleich</label>&nbsp; <label><input type="checkbox" class="pt" value="K"> Krank</label></p>
-    <p><label><input type="checkbox" id="pOnly" ${cfg.only===false?'':'checked'}> Nur Mitarbeiter mit mindestens einem Eintrag</label></p>
     <p><label><b>Ort</b> <span class="note">(optional, wird unten vorgedruckt)</span><br><input type="text" id="pOrt" value="${esc(cfg.ort||'')}" placeholder="z. B. Werk / Halle" style="width:100%;max-width:320px"></label></p>
     <button class="btn primary" id="pgo">Drucken</button></div>`,'min(620px,100%)');
   bg.querySelector('#pc').onclick=()=>closeModal();
@@ -488,12 +484,11 @@ document.getElementById('btnPrint').onclick=()=>{
     const sel=[...bg.querySelectorAll('.pf:checked')].map(x=>x.value);
     if(!sel.length){ toast('Bitte mindestens eine Firma anhaken'); return; }
     const ts={}; bg.querySelectorAll('.pts').forEach(x=>ts[x.dataset.f]=x.value);
-    const ort=bg.querySelector('#pOrt').value.trim(), only=bg.querySelector('#pOnly').checked;
-    try{ localStorage.setItem(PRINT_KEY,JSON.stringify({ts,ort,only})); }catch(e){}
+    const ort=bg.querySelector('#pOrt').value.trim();
+    try{ localStorage.setItem(PRINT_KEY,JSON.stringify({tl:ts,ort})); }catch(e){}
     const days=selDays();
-    let ppl=base.filter(p=>sel.includes(p.firma));
-    if(only) ppl=ppl.filter(p=>absDays(p,days,types)>0);
-    if(!ppl.length){ toast('Keine Mitarbeiter mit passenden Einträgen'); return; }
+    const ppl=base.filter(p=>sel.includes(p.firma));
+    if(!ppl.length){ toast('Keine Mitarbeiter'); return; }
     closeModal(true); doPrint({mode,people:ppl,types,days,ts,ort,firms:sel});
   };
 };
@@ -516,18 +511,18 @@ function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
   const today=new Date().toLocaleDateString('de-DE');
   const tl={U:'Urlaub',AB:'Abwesend',ZA:'Zeitausgleich',K:'Krank'};
   const foot=f=>`<div class="pfoot"><div class="fcol"><div class="flab">&nbsp;</div><div class="fv">${ort?esc(ort)+', ':''}</div><div class="fl">Ort, Datum</div></div>
-    <div class="fcol"><div class="flab">Kontrolle Teamsprecher${ts[f]?`: <b>${esc(ts[f])}</b>`:''}</div><div class="fv"></div><div class="fl">Unterschrift Teamsprecher</div></div></div>`;
+    <div class="fcol"><div class="flab">Kontrolle Teamleiter ${esc(f)}${ts[f]?`: <b>${esc(ts[f])}</b>`:''}</div><div class="fv"></div><div class="fl">Unterschrift Teamleiter</div></div></div>`;
   let h='';
   if(mode==='list'){
     const fs=firms.filter(f=>people.some(p=>p.firma===f));
     for(const f of fs){ const l=people.filter(p=>p.firma===f);
-      h+=`<div class="ppage" style="--fc:${FCOL[f]||'#334'}"><div class="phead"><div><div class="eyebrow">Urlaubs- / Abwesenheitsliste</div><h1>${esc(f)}</h1></div>
+      h+=`<div class="ppage${l.length>16?' dense':''}${l.length>26?' xdense':''}" style="--fc:${FCOL[f]||'#334'}"><div class="phead"><div><div class="eyebrow">Urlaubs- / Abwesenheitsliste</div><h1>${esc(f)}</h1></div>
         <div class="pmeta"><div><span>Zeitraum</span>${span}</div><div><span>Kalenderwochen</span>KW ${kws.join(', ')}</div><div><span>Stand</span>${today} · ${l.length} Mitarbeiter</div></div></div>
         <div class="plegend">Aufgenommen: ${types.map(t=>tl[t]).join(' · ')}${days.some(isClosed)?` · <b>Betrieb geschlossen: ${days.filter(isClosed).map(d=>WD[wdIdx(d)]+' '+fmt(d)).join(' und ')}</b> (alle daheim)`:''}</div>
         <table class="ptab"><thead><tr><th class="c0">#</th><th class="c1">Mitarbeiter</th><th class="c2">Eingetragen (Arbeitstage)</th><th class="c3">Tage</th><th class="c4">Unterschrift Mitarbeiter</th></tr></thead><tbody>`;
       l.forEach((p,i)=>{ const r=ranges(p,days,types); const tot=r.reduce((s,x)=>s+x.n,0);
         h+=`<tr><td class="c0">${i+1}</td><td class="c1"><b>${esc(fullName(p))}</b><small>Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</small></td><td class="c2">${r.length?r.map(x=>`<div class="rg"><span class="ptg ${x.t}">${x.lbl.startsWith('½')?'½ ':''}${tl[x.t]}</span><span class="rd">${WD[wdIdx(x.from)]} ${fmt(x.from)}${x.to!==x.from?' – '+WD[wdIdx(x.to)]+' '+fmt(x.to):''}</span><em>${fmtN(x.n)} T</em></div>`).join(''):'<span class="none">– keine Einträge –</span>'}</td><td class="c3">${tot?fmtN(tot):'–'}</td><td class="c4"></td></tr>`; });
-      h+=`</tbody></table><p class="pnote">Bitte Einträge prüfen und mit Unterschrift bestätigen. Abweichungen sofort beim Teamsprecher melden.</p>${foot(f)}</div>`; }
+      h+=`</tbody></table><p class="pnote">Bitte Einträge prüfen und mit Unterschrift bestätigen. Abweichungen sofort beim Teamleiter melden.</p>${foot(f)}</div>`; }
   } else {
     for(const p of people){ const r=ranges(p,days,types); const tot=r.reduce((s,x)=>s+x.n,0);
       h+=`<div class="pslip ppage" style="--fc:${FCOL[p.firma]||'#334'}"><div class="phead"><div><div class="eyebrow">Urlaubs- / Abwesenheitsbestätigung</div><h1>${esc(fullName(p))}</h1></div>
