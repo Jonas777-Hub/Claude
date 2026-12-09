@@ -237,10 +237,12 @@ function renderBoard(anim){
     const byF={}; ppl.forEach(p=>byF[p.firma]=(byF[p.firma]||0)+1);
     const avg = wdays.length ? (wdays.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0)/wdays.length) : 0;
     const pct = ppl.length? Math.round(avg/ppl.length*100):0;
+    const wl=F.kw.size?'KW '+[...F.kw].join(', '):'alle Wochen';
     col.innerHTML=`<div class="colhead"><h3>${esc(b)}<span class="cnt">${ppl.length}</span></h3>
+      <div class="avail big" data-tip="Ø ${fmtN(avg)} von ${ppl.length} anwesend pro Arbeitstag (${wl})"><div class="pv"><b>${ppl.length?pct+' %':'–'}</b><span>anwesend<br><small>${wl} · Ø ${fmtN(avg)}/${ppl.length}</small></span></div><div class="bar"><i style="width:0"></i></div></div>
       <div class="firms">${Object.entries(byF).map(([f,n])=>`<span class="fpill" ${OPEN('firm',f)} data-tip="${esc(f)}: ${n} in ${esc(b)} – antippen für Details"><span class="dot" style="background:${FCOL[f]||'#999'}"></span>${esc(f)} <b>${n}</b></span>`).join('')||'<span class="note">niemand</span>'}</div>
       ${tls.length?`<div class="tlh">${tls.map(p=>`<span class="tlchip${p.ts?' ts':''}" ${OPEN('person',p.id)} data-tip="${p.ts?'Teamsprecher (eigenes Personal)':'Teamleiter (Externe)'}"><svg viewBox="0 0 24 24"><path d="${p.ts?'M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z':'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z'}"/></svg>${esc(fullName(p))}</span>`).join('')}</div>`:''}
-      <div class="avail"><div class="bar"><i style="width:0"></i></div><div class="t"><span>Ø ${fmtN(avg)} anwesend / Tag</span><span>${pct} %</span></div></div></div><div class="cards"></div>`;
+      </div><div class="cards"></div>`;
     col.querySelector('.colhead').dataset.open='bereich:'+encodeURIComponent(b); col.querySelector('.colhead').tabIndex=0;
     const cards=col.querySelector('.cards');
     if(!ppl.length) cards.innerHTML='<div class="empty">Hierher ziehen</div>';
@@ -258,7 +260,7 @@ function renderBoard(anim){
     col.addEventListener('dragleave',e=>{ if(!col.contains(e.relatedTarget)) col.classList.remove('drop');});
     col.addEventListener('drop',e=>{e.preventDefault();col.classList.remove('drop');const id=e.dataTransfer.getData('text/plain');const p=state.people.find(x=>x.id===id);if(p&&p.bereich!==b){p.bereich=b;rememberPerson(p);save(`${fullName(p)} → ${b} (gemerkt)`);}});
     board.append(col);
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{ col.querySelector('.bar i').style.width=pct+'%'; }));
+    { const bi=col.querySelector('.bar i'); bi.style.background=pct>=80?'linear-gradient(90deg,#10b981,#34d399)':pct>=60?'linear-gradient(90deg,#f59e0b,#fbbf24)':'linear-gradient(90deg,#ef4444,#f87171)'; requestAnimationFrame(()=>requestAnimationFrame(()=>{ bi.style.width=pct+'%'; })); }
     if(anim==='view') enter(col,{delay:ci*70});
   });
   flipPlay(board,prev,!!anim);
@@ -445,23 +447,48 @@ document.getElementById('btnAdd').onclick=()=>{
 };
 
 /* ---------- print ---------- */
+const PRINT_KEY=LS_KEY+'_print';
+const getPrintCfg=()=>{ try{ return JSON.parse(localStorage.getItem(PRINT_KEY))||{}; }catch(e){ return {}; } };
+function defaultTS(firma,ppl){
+  const ts=active().filter(p=>p.ts); if(!ts.length) return '';
+  const cnt={}; ppl.filter(p=>p.firma===firma).forEach(p=>cnt[p.bereich]=(cnt[p.bereich]||0)+1);
+  const best=ts.slice().sort((a,b)=>(cnt[b.bereich]||0)-(cnt[a.bereich]||0))[0];
+  return (cnt[best.bereich]||0)?fullName(best):'';
+}
 document.getElementById('btnPrint').onclick=()=>{
   if(!state){ toast('Bitte zuerst eine PDF laden'); return; }
-  const vis=sortPeople(visible());
-  const bg=openModalShell(`<header><div class="avatar">🖨</div><div><h2>Urlaubsliste drucken</h2><div class="note">${vis.length} gefilterte Mitarbeiter · ${F.kw.size?'KW '+[...F.kw].join(', '):'alle Wochen'}</div></div><span style="flex:1"></span><button class="gbtn" id="pc">✕</button></header><div class="body">
-    <p><b>Format</b><br><label><input type="radio" name="pm" value="single" checked> Ein Blatt pro Mitarbeiter (zum Austeilen, mit Unterschrift)</label><br>
-    <label><input type="radio" name="pm" value="list"> Sammelliste (alle auf einer Liste, Spalte zum Abzeichnen)</label></p>
+  const keep=F.firma; F.firma=new Set(); const base=sortPeople(visible()); F.firma=keep;
+  const firms=FIRMEN.filter(f=>base.some(p=>p.firma===f));
+  const cfg=getPrintCfg(); const tsList=active().filter(p=>p.ts).map(fullName);
+  const pre=f=>keep.size?keep.has(f):true;
+  const bg=openModalShell(`<header><div class="avatar">🖨</div><div><h2>Urlaubsliste drucken</h2><div class="note">${F.kw.size?'KW '+[...F.kw].join(', '):'alle Wochen'} · jede Firma auf eigenem Blatt</div></div><span style="flex:1"></span><button class="gbtn" id="pc">✕</button></header><div class="body">
+    <p><b>Firmen</b> <span class="note">– anhaken, welche gedruckt werden</span></p>
+    <div class="pfirms">${firms.map(f=>{ const n=base.filter(p=>p.firma===f).length; const def=cfg.ts?.[f]??defaultTS(f,base);
+      return `<div class="pfr"><label><input type="checkbox" class="pf" value="${esc(f)}" ${pre(f)?'checked':''}><span class="dot" style="background:${FCOL[f]}"></span><b>${esc(f)}</b> <span class="note">${n}</span></label>
+      <select class="pts" data-f="${esc(f)}" title="Teamsprecher für die Kontrolle"><option value="">– Teamsprecher leer lassen –</option>${tsList.map(t=>`<option ${t===def?'selected':''}>${esc(t)}</option>`).join('')}</select></div>`; }).join('')}</div>
+    <div class="pfq"><button class="chip" id="pfAll">Alle</button><button class="chip" id="pfNone">Keine</button></div>
+    <p><b>Format</b><br><label><input type="radio" name="pm" value="list" checked> Sammelliste pro Firma (Spalte zum Unterschreiben)</label><br>
+    <label><input type="radio" name="pm" value="single"> Ein Blatt pro Mitarbeiter (zum Austeilen)</label></p>
     <p><b>Aufnehmen</b><br><label><input type="checkbox" class="pt" value="U" checked> Urlaub</label>&nbsp; <label><input type="checkbox" class="pt" value="AB" checked> Abwesend (AB allgemein)</label>&nbsp; <label><input type="checkbox" class="pt" value="ZA" checked> Zeitausgleich</label>&nbsp; <label><input type="checkbox" class="pt" value="K"> Krank</label></p>
-    <p><label><input type="checkbox" id="pOnly" checked> Nur Mitarbeiter mit mindestens einem Eintrag</label></p>
-    <button class="btn primary" id="pgo">Drucken</button></div>`,'min(580px,100%)');
+    <p><label><input type="checkbox" id="pOnly" ${cfg.only===false?'':'checked'}> Nur Mitarbeiter mit mindestens einem Eintrag</label></p>
+    <p><label><b>Ort</b> <span class="note">(optional, wird unten vorgedruckt)</span><br><input type="text" id="pOrt" value="${esc(cfg.ort||'')}" placeholder="z. B. Werk / Halle" style="width:100%;max-width:320px"></label></p>
+    <button class="btn primary" id="pgo">Drucken</button></div>`,'min(620px,100%)');
   bg.querySelector('#pc').onclick=()=>closeModal();
+  bg.querySelector('#pfAll').onclick=()=>bg.querySelectorAll('.pf').forEach(c=>c.checked=true);
+  bg.querySelector('#pfNone').onclick=()=>bg.querySelectorAll('.pf').forEach(c=>c.checked=false);
   bg.querySelector('#pgo').onclick=()=>{
     const mode=bg.querySelector('input[name=pm]:checked').value;
     const types=[...bg.querySelectorAll('.pt:checked')].map(x=>x.value);
-    let ppl=vis; const days=selDays();
-    if(bg.querySelector('#pOnly').checked) ppl=ppl.filter(p=>absDays(p,days,types)>0);
+    const sel=[...bg.querySelectorAll('.pf:checked')].map(x=>x.value);
+    if(!sel.length){ toast('Bitte mindestens eine Firma anhaken'); return; }
+    const ts={}; bg.querySelectorAll('.pts').forEach(x=>ts[x.dataset.f]=x.value);
+    const ort=bg.querySelector('#pOrt').value.trim(), only=bg.querySelector('#pOnly').checked;
+    try{ localStorage.setItem(PRINT_KEY,JSON.stringify({ts,ort,only})); }catch(e){}
+    const days=selDays();
+    let ppl=base.filter(p=>sel.includes(p.firma));
+    if(only) ppl=ppl.filter(p=>absDays(p,days,types)>0);
     if(!ppl.length){ toast('Keine Mitarbeiter mit passenden Einträgen'); return; }
-    closeModal(true); doPrint({mode,people:ppl,types,days});
+    closeModal(true); doPrint({mode,people:ppl,types,days,ts,ort,firms:sel});
   };
 };
 function ranges(p,days,types){
@@ -471,32 +498,41 @@ function ranges(p,days,types){
     if(hit && isWorkday(d)){
       const lbl=(x.h?'½ ':'')+ST[x.s].n;
       if(cur && cur.lbl===lbl && cur.open){ cur.to=d; cur.n+= x.h?0.5:1; }
-      else { cur={from:d,to:d,lbl,n:x.h?0.5:1,open:true}; out.push(cur); }
+      else { cur={from:d,to:d,lbl,t:x.s,n:x.h?0.5:1,open:true}; out.push(cur); }
     } else if(isWorkday(d) && cur) cur.open=false;
   }
   return out;
 }
-function doPrint({mode,people,types,days}){
+function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
   const pa=document.getElementById('printArea');
-  const span=`${fmtY(days[0])} – ${fmtY(days.at(-1))} (KW ${[...new Set(days.map(isoWeek))].join(', ')})`;
+  const kws=[...new Set(days.map(isoWeek))];
+  const span=`${fmtY(days[0])} – ${fmtY(days.at(-1))}`;
   const today=new Date().toLocaleDateString('de-DE');
+  const tl={U:'Urlaub',AB:'Abwesend',ZA:'Zeitausgleich',K:'Krank'};
+  const foot=f=>`<div class="pfoot"><div class="fcol"><div class="flab">&nbsp;</div><div class="fv">${ort?esc(ort)+', ':''}</div><div class="fl">Ort, Datum</div></div>
+    <div class="fcol"><div class="flab">Kontrolle Teamsprecher${ts[f]?`: <b>${esc(ts[f])}</b>`:''}</div><div class="fv"></div><div class="fl">Unterschrift Teamsprecher</div></div></div>`;
   let h='';
   if(mode==='list'){
-    h=`<h1>Urlaubs- / Abwesenheitsliste</h1><div class="meta">Zeitraum: ${span} · Stand: ${today} · ${people.length} Mitarbeiter</div>
-    <table><thead><tr><th style="width:27%">Mitarbeiter</th><th style="width:15%">Firma</th><th>Eingetragen (Arbeitstage)</th><th style="width:16%">Geprüft / Unterschrift</th></tr></thead><tbody>`;
-    for(const p of people){ const r=ranges(p,days,types);
-      h+=`<tr><td><b>${esc(fullName(p))}</b><br><span style="font-size:8.5pt">Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</span></td><td>${esc(p.firma)}</td><td>${r.length?r.map(x=>`${fmt(x.from)}${x.to!==x.from?' – '+fmt(x.to):''} ${esc(x.lbl)} (${fmtN(x.n)} T)`).join('<br>'):'– keine –'}</td><td></td></tr>`; }
-    h+='</tbody></table><p class="chk">Bitte Einträge prüfen und Abweichungen sofort beim Vorgesetzten melden.</p>';
+    const fs=firms.filter(f=>people.some(p=>p.firma===f));
+    for(const f of fs){ const l=people.filter(p=>p.firma===f);
+      h+=`<div class="ppage" style="--fc:${FCOL[f]||'#334'}"><div class="phead"><div><div class="eyebrow">Urlaubs- / Abwesenheitsliste</div><h1>${esc(f)}</h1></div>
+        <div class="pmeta"><div><span>Zeitraum</span>${span}</div><div><span>Kalenderwochen</span>KW ${kws.join(', ')}</div><div><span>Stand</span>${today} · ${l.length} Mitarbeiter</div></div></div>
+        <div class="plegend">Aufgenommen: ${types.map(t=>tl[t]).join(' · ')}</div>
+        <table class="ptab"><thead><tr><th class="c0">#</th><th class="c1">Mitarbeiter</th><th class="c2">Eingetragen (Arbeitstage)</th><th class="c3">Tage</th><th class="c4">Unterschrift Mitarbeiter</th></tr></thead><tbody>`;
+      l.forEach((p,i)=>{ const r=ranges(p,days,types); const tot=r.reduce((s,x)=>s+x.n,0);
+        h+=`<tr><td class="c0">${i+1}</td><td class="c1"><b>${esc(fullName(p))}</b><small>Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</small></td><td class="c2">${r.length?r.map(x=>`<div class="rg"><span class="ptg ${x.t}">${x.lbl.startsWith('½')?'½ ':''}${tl[x.t]}</span><span class="rd">${WD[wdIdx(x.from)]} ${fmt(x.from)}${x.to!==x.from?' – '+WD[wdIdx(x.to)]+' '+fmt(x.to):''}</span><em>${fmtN(x.n)} T</em></div>`).join(''):'<span class="none">– keine Einträge –</span>'}</td><td class="c3">${tot?fmtN(tot):'–'}</td><td class="c4"></td></tr>`; });
+      h+=`</tbody></table><p class="pnote">Bitte Einträge prüfen und mit Unterschrift bestätigen. Abweichungen sofort beim Teamsprecher melden.</p>${foot(f)}</div>`; }
   } else {
     for(const p of people){ const r=ranges(p,days,types); const tot=r.reduce((s,x)=>s+x.n,0);
-      h+=`<div class="pslip"><h1>${esc(fullName(p))}</h1><div class="meta">Pers.-Nr. ${esc(p.pnr)} · ${esc(p.firma)} · Bereich ${esc(p.bereich)}<br>Zeitraum: ${span} · Stand: ${today}</div>
-      <table><thead><tr><th>Von</th><th>Bis</th><th>Art</th><th>Arbeitstage</th></tr></thead><tbody>
+      h+=`<div class="pslip ppage" style="--fc:${FCOL[p.firma]||'#334'}"><div class="phead"><div><div class="eyebrow">Urlaubs- / Abwesenheitsbestätigung</div><h1>${esc(fullName(p))}</h1></div>
+        <div class="pmeta"><div><span>Firma</span>${esc(p.firma)}</div><div><span>Pers.-Nr. · Bereich</span>${esc(p.pnr)} · ${esc(p.bereich)}</div><div><span>Zeitraum</span>${span}</div></div></div>
+      <table class="ptab"><thead><tr><th>Von</th><th>Bis</th><th>Art</th><th>Arbeitstage</th></tr></thead><tbody>
       ${r.length?r.map(x=>`<tr><td>${WD[wdIdx(x.from)]} ${fmtY(x.from)}</td><td>${WD[wdIdx(x.to)]} ${fmtY(x.to)}</td><td>${esc(x.lbl)}</td><td>${fmtN(x.n)}</td></tr>`).join(''):'<tr><td colspan="4">Keine Einträge im Zeitraum</td></tr>'}
-      <tr><td colspan="3"><b>Summe</b></td><td><b>${fmtN(tot)}</b></td></tr></tbody></table>
+      <tr class="sum"><td colspan="3"><b>Summe</b></td><td><b>${fmtN(tot)}</b></td></tr></tbody></table>
       <div class="pcal"><div class="h"></div>${WD.map(w=>`<div class="h">${w}</div>`).join('')}
-      ${[...new Set(days.map(isoWeek))].map(k=>`<div class="h">KW ${k}</div>`+daysOfKW(k).map(d=>{const x=dayOf(p,d);const show=x&&types.includes(x.s);return `<div class="${show?'s-'+x.s+(x.h?' half':''):isHol(d)?'hol':isWE(d)?'we':''}">${fmt(d)}<br>${show?esc((x.h?'½ ':'')+ST[x.s].sh):isHol(d)?'Feiertag':''}</div>`;}).join('')).join('')}</div>
+      ${kws.map(k=>`<div class="h">KW ${k}</div>`+daysOfKW(k).map(d=>{const x=dayOf(p,d);const show=x&&types.includes(x.s);return `<div class="${show?'s-'+x.s+(x.h?' half':''):isHol(d)?'hol':isWE(d)?'we':''}">${fmt(d)}<br>${show?esc((x.h?'½ ':'')+ST[x.s].sh):isHol(d)?'Feiertag':''}</div>`;}).join('')).join('')}</div>
       <p class="chk">☐ Die Angaben sind korrekt &nbsp;&nbsp;&nbsp; ☐ Abweichung (bitte notieren): ______________________________________</p>
-      <div class="sig"><div>Datum, Unterschrift Mitarbeiter</div><div>Datum, Unterschrift Vorgesetzter</div></div></div>`; }
+      <div class="sig"><div>Unterschrift Mitarbeiter</div></div>${foot(p.firma)}</div>`; }
   }
   pa.innerHTML=h; window.print();
 }
@@ -771,12 +807,22 @@ function kpiView(which){
   const vis=visible(), days=selDays(), wd=days.filter(isWorkday);
   if(which==='people'){ const ex=sortPeople(state.people.filter(p=>p.ex&&matches(p)));
     return {key:'k1',title:'Mitarbeiter',short:'Mitarbeiter',icon:'👥',color:'#3b6cff',sub:`${vis.length+ex.length} Mitarbeiter · ${vis.length} berücksichtigt${ex.length?` · ${ex.length} nicht berücksichtigt`:''}`,
-    render:body=>{ const firms=FIRMEN.filter(f=>vis.some(p=>p.firma===f));
+    render:body=>{ const vis=visible(), days=selDays(), ex=sortPeople(state.people.filter(p=>p.ex&&matches(p)));
+      const firms=FIRMEN.filter(f=>vis.some(p=>p.firma===f));
       const role=p=>(p.ts?'<span class="badge tsb">Teamsprecher</span>':'')+(p.tl?'<span class="badge tlb">Teamleiter</span>':'');
-      body.innerHTML=tiles([{k:'Mitarbeiter',v:vis.length+ex.length,h:'gesamt'},{k:'Berücksichtigt',v:vis.length,h:'im Plan',cls:'t-X'},{k:'Nicht berücksichtigt',v:ex.length,h:'ausgeblendet',cls:'t-AB'},{k:'Firmen',v:firms.length}])
-        +firms.map(f=>{ const l=sortPeople(vis.filter(p=>p.firma===f)).sort((a,b)=>rank(b)-rank(a));
-          return `<section class="sec2"><div class="sec2-h"><h3 ${OPEN('firm',f)}><span class="dot" style="background:${FCOL[f]}"></span>${esc(f)} <span class="cnt2">${l.length}</span></h3><span class="note">${[...new Set(l.map(p=>p.bereich))].map(esc).join(' · ')}</span></div>${peopleList(l,days,role)}</section>`; }).join('')
-        +`<section class="sec2 exsec"><div class="sec2-h"><h3>Mitarbeiter, die nicht berücksichtigt werden <span class="cnt2">${ex.length}</span></h3><span class="note">werden im Plan ausgeblendet und nicht gezählt</span></div>${ex.length?peopleList(ex,days):'<div class="empty">Keine</div>'}</section>`; }}; }
+      const pc=l=>{ const wd=days.filter(isWorkday); if(!l.length||!wd.length) return 0; return Math.round(wd.reduce((s,d)=>s+l.reduce((t,p)=>t+present(p,d),0),0)/wd.length/l.length*100); };
+      const pcCls=v=>v>=80?'ok':v>=60?'mid':'low';
+      const wl=F.kw.size?'KW '+[...F.kw].join(', '):'alle Wochen';
+      const dep=pc(vis);
+      body.innerHTML=`<div class="wkpick"><span class="note">Woche:</span><button class="chip ${F.kw.size?'':'on'}" data-wk="__all">Alle</button>${KWS.map(k=>`<button class="chip ${F.kw.has(k)?'on':''}" data-wk="${k}">KW ${k}</button>`).join('')}</div>`
+        +`<div class="deppct ${pcCls(dep)}"><div class="ring" style="--p:${dep}"><b>${dep} %</b></div><div><div class="k">Abteilung anwesend</div><div class="v">${dep} % <small>· ${wl}</small></div><div class="note">Ø ${fmtN(avgPresent(vis,days))} von ${vis.length} Mitarbeitern pro Arbeitstag</div></div></div>`
+        +`<section class="sec2"><div class="sec2-h"><h3>Anwesenheit pro Firma <span class="note">${wl}</span></h3></div>${firms.map(f=>{ const l=vis.filter(p=>p.firma===f), v=pc(l); return `<div class="fpct ${pcCls(v)}" ${OPEN('firm',f)}><span class="fl"><span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}</span><span class="ht"><i style="width:${v}%"></i></span><b>${v} %</b><span class="note">Ø ${fmtN(avgPresent(l,days))}/${l.length}</span></div>`; }).join('')}</section>`
+        +tiles([{k:'Mitarbeiter',v:vis.length+ex.length,h:'gesamt'},{k:'Berücksichtigt',v:vis.length,h:'im Plan',cls:'t-X'},{k:'Nicht berücksichtigt',v:ex.length,h:'ausgeblendet',cls:'t-AB'},{k:'Firmen',v:firms.length}])
+        +firms.map(f=>{ const l=sortPeople(vis.filter(p=>p.firma===f)).sort((a,b)=>rank(b)-rank(a)); const v=pc(l);
+          return `<section class="sec2"><div class="sec2-h"><h3 ${OPEN('firm',f)}><span class="dot" style="background:${FCOL[f]}"></span>${esc(f)} <span class="cnt2">${l.length}</span> <span class="pcb ${pcCls(v)}" data-tip="Anwesend (${wl})">${v} % da</span></h3><span class="note">${[...new Set(l.map(p=>p.bereich))].map(esc).join(' · ')}</span></div>${peopleList(l,days,role)}</section>`; }).join('')
+        +`<section class="sec2 exsec"><div class="sec2-h"><h3>Mitarbeiter, die nicht berücksichtigt werden <span class="cnt2">${ex.length}</span></h3><span class="note">werden im Plan ausgeblendet und nicht gezählt</span></div>${ex.length?peopleList(ex,days):'<div class="empty">Keine</div>'}</section>`;
+      body.querySelectorAll('[data-wk]').forEach(b=>b.onclick=()=>{ const v=b.dataset.wk; if(v==='__all') F.kw.clear(); else { const k=Number(v); if(F.kw.size===1&&F.kw.has(k)) F.kw.clear(); else F.kw=new Set([k]); } saveUI(); renderAll(); refreshSheet(); });
+    }}; }
   if(which==='avg') return {key:'k2',title:'Anwesenheit pro Tag',short:'Anwesenheit',icon:'📈',color:'#0ea5e9',sub:`${wd.length} Arbeitstage · ${vis.length} Personen im Filter`,
     render:body=>{ const per=wd.map(d=>vis.reduce((t,p)=>t+present(p,d),0)); const mx=Math.max(1,...per);
       const best=wd[per.indexOf(Math.max(...per))], worst=wd[per.indexOf(Math.min(...per))];
