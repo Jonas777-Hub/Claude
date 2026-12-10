@@ -93,6 +93,8 @@ input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 
 
 /* ---------- BOARD ---------- */
 .board{display:grid;grid-template-columns:repeat(5,minmax(230px,1fr));gap:14px;overflow-x:auto;padding-bottom:6px}
+/* Kopfbereiche aller Spalten gleich hoch → erste Karte überall auf derselben Höhe */
+@supports (grid-template-rows:subgrid){.board{grid-template-rows:auto 1fr;row-gap:0}.board>.col{display:grid;grid-row:span 2;grid-template-rows:subgrid;align-content:start}}
 .col{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;min-height:240px;box-shadow:var(--shadow);transition:box-shadow .25s,transform .25s var(--ease),border-color .25s;position:relative;overflow:hidden}
 .col::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--bc,#3b6cff)}
 .col.drop{border-color:var(--bc);box-shadow:0 0 0 4px color-mix(in srgb,var(--bc) 20%,transparent),var(--shadow-h);transform:translateY(-2px)}
