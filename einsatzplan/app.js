@@ -2,8 +2,8 @@
 import { parsePlanPdf, pdfLines } from './parser.js';
 const LS_KEY = 'einsatzplan_v2';
 let DAYS = [], CAL = {}, KWS = [];
-const BEREICHE = ['Pult','Klemmkasten','Aufbau','Verdrahtung','Beschriftung','Büro','Maschinenpark'];
-const BCOL = {'Pult':'#6366f1','Klemmkasten':'#06b6d4','Aufbau':'#f59e0b','Verdrahtung':'#ec4899','Beschriftung':'#a855f7','Büro':'#84cc16','Maschinenpark':'#0d9488','Eigenes Personal':'#3b6cff'};
+const BEREICHE = ['Pult','Klemmkasten','Aufbau','Verdrahtung','Support','Büro','Maschinenpark'];
+const BCOL = {'Pult':'#6366f1','Klemmkasten':'#06b6d4','Aufbau':'#f59e0b','Verdrahtung':'#ec4899','Support':'#a855f7','Büro':'#84cc16','Maschinenpark':'#0d9488','Eigenes Personal':'#3b6cff'};
 let FIRMEN = [];
 const FPAL = ['#14b8a6','#3b6cff','#f59e0b','#8b5cf6','#ec4899','#0ea5e9','#84cc16','#ef4444','#a16207','#d946ef','#64748b','#f97316'];
 const firmColor = f => { const i=FIRMEN.indexOf(f); return i>=0 ? FPAL[i%FPAL.length] : FPAL[Math.abs([...String(f)].reduce((h,c)=>h*31+c.charCodeAt(0)|0,7))%FPAL.length]; };
@@ -38,6 +38,9 @@ const daysOfKW = kw => DAYS.filter(d=>isoWeek(d)===kw);
 
 /* ---------- state ---------- */
 // Alle Daten bleiben ausschließlich im Browser (localStorage) – nichts wird hochgeladen.
+// Umbenennung Beschriftung -> Support: gespeicherte Daten einmalig umstellen
+(function renameBer(){ const re=/\bBeschriftung\b/g;
+  for(const k of ['','_ui','_roster','_pending','_print','_prog','_min','_cab','_look']){ try{ const v=localStorage.getItem(LS_KEY+k); if(v&&re.test(v)){ re.lastIndex=0; localStorage.setItem(LS_KEY+k,v.replace(re,'Support')); } re.lastIndex=0; }catch(e){} } })();
 let state = load();
 function load(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s && s.people && s.data) return s; }catch(e){}
@@ -577,7 +580,7 @@ document.getElementById('btnExport').onclick=()=>{
 document.getElementById('btnImport').onclick=()=>document.getElementById('fileImport').click();
 document.getElementById('fileImport').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importJson(f); };
 async function importJson(f){
-  try{ const d=JSON.parse(await f.text()); if(!Array.isArray(d.people)||!d.data) throw 0;
+  try{ const d=JSON.parse((await f.text()).replace(/\bBeschriftung\b/g,'Support')); if(!Array.isArray(d.people)||!d.data) throw 0;
     state={data:d.data, people:d.people, orig:d.orig||structuredClone(d.people), rules:d.rules||{}, edits:d.edits||0, changed:d.changed||null};
     if(typeof d.roster==='string') setRoster(d.roster);
     restoreExtra(d.extra); applyLook(getLook());
@@ -1128,7 +1131,7 @@ const ROSTER_KEY='einsatzplan_v2_roster';
 const getRoster=()=>localStorage.getItem(ROSTER_KEY)||'';
 const setRoster=t=>{ if(t&&t.trim()) localStorage.setItem(ROSTER_KEY,t); else localStorage.removeItem(ROSTER_KEY); };
 const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim().replace(/\b(jr|jun|jnr)\b/g,'junior').replace(/\b(sr|sen|snr)\b/g,'senior');
-const BER_ALIAS=[['Klemmkasten',/^klemm/],['Verdrahtung',/^verdraht/],['Pult',/^pult/],['Beschriftung',/^beschrift/],['Aufbau',/^aufbau/],['Büro',/^(buro|bueuro|buero|office)/],['Maschinenpark',/^(maschin|masch\b|maschienen)/]];
+const BER_ALIAS=[['Klemmkasten',/^klemm/],['Verdrahtung',/^verdraht/],['Pult',/^pult/],['Support',/^(support|beschrift)/],['Aufbau',/^aufbau/],['Büro',/^(buro|bueuro|buero|office)/],['Maschinenpark',/^(maschin|masch\b|maschienen)/]];
 function berOf(tok){ const n=norm(tok); for(const [b,re] of BER_ALIAS) if(re.test(n)) return b; return null; }
 const TL_RE=/^(teamleiter(in)?|tl|teamleitung|leiter(in)?|vorarbeiter(in)?)$/;
 const TS_RE=/^(teamsprecher(in)?|ts|sprecher(in)?)$/;
