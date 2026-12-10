@@ -117,7 +117,7 @@ const dayTip=(p,d)=>{ const x=dayOf(p,d); if(closedFor(p,d)) return CLOSED_TXT; 
 function cellClass(p,d){ if(closedFor(p,d)) return 'cl'; const x=dayOf(p,d); if(x) return 's-'+x.s+(x.h?' half':''); if(isHol(d)) return 'hol'; if(isWE(d)) return 'we'; return ''; }
 function cellText(p,d){ if(closedFor(p,d)) return 'zu'; const x=dayOf(p,d); if(!x) return isHol(d)?'F':''; if(x.h) return '½'; return ST[x.s].sh; }
 function sortPeople(a){ return a.sort((x,y)=>FIRMEN.indexOf(x.firma)-FIRMEN.indexOf(y.firma) || x.nach.localeCompare(y.nach,'de') || x.vor.localeCompare(y.vor,'de')); }
-const rank = p => (p.ts?2:0)+(p.tl?1:0);
+const rank = p => (p.ts?4:0)+(p.tl?2:0)+(p.etl?1:0);
 const fmtN = n => (Math.round(n*10)/10)%1 ? (Math.round(n*10)/10).toFixed(1).replace('.',',') : String(Math.round(n));
 
 /* ---------- motion helpers ---------- */
@@ -262,11 +262,15 @@ function renderBoard(anim){
   const prev=flipCapture(board);
   board.innerHTML='';
   const vis=visible(); const days=selDays(); const wdays=days.filter(isWorkday);
+  const refD=wdays.find(d=>d>=todayISO())||wdays[0]||todayISO(); const refL=refD===todayISO()?'heute':`am ${WD[wdIdx(refD)]} ${fmt(refD)}`;
   const bs = F.bereich.size ? BEREICHE.filter(b=>F.bereich.has(b)) : BEREICHE;
   board.style.gridTemplateColumns=`repeat(${bs.length},minmax(180px,1fr))`; board.style.setProperty('--cols',bs.length);
   bs.forEach((b,ci)=>{
     const ppl=sortPeople(vis.filter(p=>p.bereich===b)).sort((x,y)=>rank(y)-rank(x));
     const tls=ppl.filter(p=>p.ts||p.tl);
+    // Teamleiter heute weg → Ersatz-Teamleiter nach oben
+    const tlOff=p=>p.tl&&present(p,refD)===0, tlAll=ppl.filter(p=>p.tl);
+    if(tlAll.length&&tlAll.every(tlOff)) tls.push(...ppl.filter(p=>p.etl&&!p.tl));
     const col=document.createElement('div'); col.className='col'; col.dataset.b=b; col.style.setProperty('--bc',BCOL[b]);
     const byF={}; ppl.forEach(p=>byF[p.firma]=(byF[p.firma]||0)+1);
     const avg = wdays.length ? (wdays.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0)/wdays.length) : 0;
@@ -276,7 +280,9 @@ function renderBoard(anim){
       <div class="avail big" data-tip="Ø ${fmtN(avg)} von ${ppl.length} anwesend pro Arbeitstag (${wl})"><div class="pv"><b>${ppl.length?pct+' %':'–'}</b><span>anwesend<br><small>${wl} · Ø ${fmtN(avg)}/${ppl.length}</small></span></div><div class="bar"><i style="width:0"></i></div></div>
       <div class="firms">${Object.entries(byF).map(([f,n])=>`<span class="fpill" ${OPEN('firm',f)} data-tip="${esc(f)}: ${n} in ${esc(b)} – antippen für Details"><span class="dot" style="background:${FCOL[f]||'#999'}"></span>${esc(f)} <b>${n}</b></span>`).join('')||'<span class="note">niemand</span>'}</div>
       ${minBadge(b,wdays)}
-      ${tls.length?`<div class="tlh">${tls.map(p=>`<span class="tlchip${p.ts?' ts':''}" ${OPEN('person',p.id)} data-tip="${p.ts?'Teamsprecher (eigenes Personal)':'Teamleiter (Externe)'}"><svg viewBox="0 0 24 24"><path d="${p.ts?'M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z':'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z'}"/></svg>${esc(fullName(p))}</span>`).join('')}</div>`:''}
+      ${tls.length?`<div class="tlh">${tls.map(p=>{ const off=(p.tl||p.etl)&&present(p,refD)===0; const x=dayOf(p,refD); const why=off?(x&&ST[x.s]?ST[x.s].n:'nicht da'):'';
+        const tip=p.ts?'Teamsprecher (eigenes Personal)':p.tl?(off?`Teamleiter – ${refL} weg (${why}), Ersatz übernimmt`:'Teamleiter (Externe)'):(off?`Ersatz-Teamleiter – ${refL} auch weg (${why})!`:`Ersatz-Teamleiter – vertritt ${refL}`);
+        return `<span class="tlchip${p.ts?' ts':''}${p.etl&&!p.tl?' etl':''}${off?' off':''}" ${OPEN('person',p.id)} data-tip="${esc(tip)}"><svg viewBox="0 0 24 24"><path d="${p.ts?'M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z':'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z'}"/></svg>${esc(fullName(p))}${p.etl&&!p.tl?'<small>Vertretung</small>':''}${off?`<small>${esc(why)}</small>`:''}</span>`; }).join('')}</div>`:''}
       </div><div class="cards"></div>`;
     col.querySelector('.colhead').dataset.open='bereich:'+encodeURIComponent(b); col.querySelector('.colhead').tabIndex=0;
     const cards=col.querySelector('.cards');
@@ -284,7 +290,7 @@ function renderBoard(anim){
     for(const p of ppl){
       const c=document.createElement('div'); c.className='card'+(p.ts?' ts':p.tl?' tl':''); c.draggable=true; c.dataset.key=p.id; c.dataset.open='person:'+encodeURIComponent(p.id); c.tabIndex=0; c.style.setProperty('--fc',FCOL[p.firma]||'#999');
       const u=absDays(p,days,['U','AB','ZA']), k=absDays(p,days,['K']);
-      c.innerHTML=`<div class="top">${avatarHTML(p)}<span class="nm">${esc(fullName(p))}</span>${p.ts?'<span class="badge tsb">Teamsprecher</span>':''}${p.tl?'<span class="badge tlb">Teamleiter</span>':''}${vacBadge(p)}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div>
+      c.innerHTML=`<div class="top">${avatarHTML(p)}<span class="nm">${esc(fullName(p))}</span>${p.ts?'<span class="badge tsb">Teamsprecher</span>':''}${p.tl?'<span class="badge tlb">Teamleiter</span>':''}${p.etl&&!p.tl?'<span class="badge etlb">Ersatz-TL</span>':''}${vacBadge(p)}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div>
         <div class="fm">${esc(p.firma)} · ${esc(p.pnr)}</div>
         <div class="strip">${days.map(d=>`<i class="${cellClass(p,d)}" data-open="person:${encodeURIComponent(p.id+'|'+d)}" data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${esc(dayTip(p,d))}"></i>`).join('')}</div>`;
       c.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',p.id);e.dataTransfer.effectAllowed='move';requestAnimationFrame(()=>c.classList.add('dragging'));});
@@ -344,12 +350,26 @@ function applyStatus(p,days,k,h,txt){
     p.days[d]={s:k,t,m:1}; if(h) p.days[d].h=1;
   }
 }
+/* Teamleiter und Ersatz-Teamleiter dürfen nicht gleichzeitig fehlen */
+function tlGap(b,days){ const ppl=active().filter(x=>x.bereich===b); const tl=ppl.filter(x=>x.tl), et=ppl.filter(x=>x.etl&&!x.tl);
+  if(!tl.length||!et.length) return []; return days.filter(d=>isWorkday(d)&&tl.every(x=>present(x,d)===0)&&et.every(x=>present(x,d)===0)); }
+function setStatus(p,days,k,h,txt){
+  if(!(p.tl||p.etl)||!k||k==='X'||k==='S'||h){ applyStatus(p,days,k,h,txt); return true; }
+  const before=tlGap(p.bereich,days); const old={}; for(const d of days) old[d]=p.days[d];
+  applyStatus(p,days,k,h,txt); const gap=tlGap(p.bereich,days).filter(d=>!before.includes(d));
+  if(!gap.length) return true;
+  const ls=gap.slice(0,8).map(d=>`${WD[wdIdx(d)]} ${fmt(d)}`).join(', ')+(gap.length>8?` … (${gap.length} Tage)`:'');
+  if(k==='K'){ toast(`⚠ Achtung: ${p.bereich} hat am ${ls} weder Teamleiter noch Ersatz-Teamleiter`); return true; }
+  for(const d of days){ if(old[d]) p.days[d]=old[d]; else delete p.days[d]; }
+  alert(`❌ Das geht nicht!\n\nIn ${p.bereich} wären an diesen Tagen Teamleiter UND Ersatz-Teamleiter gleichzeitig weg:\n${ls}\n\nDer Eintrag wurde NICHT gespeichert. Bitte Urlaub mit dem ${p.tl?'Ersatz-Teamleiter':'Teamleiter'} abstimmen.`);
+  return false;
+}
 function lastAct(p){ const c={}; Object.values(p.days).forEach(x=>{if(x.s==='X'&&x.t)c[x.t]=(c[x.t]||0)+1;}); return Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0]; }
 function cellEditor(anchor,pid,days){
   closePop(); const p=state.people.find(x=>x.id===pid);
   popEl=document.createElement('div'); popEl.className='pop';
   popEl.innerHTML=`<h4>${esc(fullName(p))} · ${WD[wdIdx(days[0])]} ${fmtY(days[0])}</h4><div class="note" style="margin-bottom:8px">${esc(dayOf(p,days[0])?.t||'—')}</div>`;
-  popEl.append(statusButtons((k,h)=>{applyStatus(p,days,k,h);closePop();save('Gespeichert');}));
+  popEl.append(statusButtons((k,h)=>{ const ok=setStatus(p,days,k,h); closePop(); if(ok) save('Gespeichert'); }));
   const more=document.createElement('button'); more.className='btn small'; more.style.marginTop='10px'; more.textContent='Alle Details zu '+p.vor+' ›';
   more.onclick=e=>{ e.stopPropagation(); closePop(); openSheet(personView(p.id,days[0])); }; popEl.append(more);
   placePop(anchor);
@@ -424,6 +444,7 @@ function renderPersonBody(p,b,focus){
     <label>Firma <select id="mFirma">${FIRMEN.map(x=>`<option ${x===p.firma?'selected':''}>${x}</option>`).join('')}</select></label>
     <label class="tlcheck"><input type="checkbox" id="mTS" ${p.ts?'checked':''}> Teamsprecher <span class="note">(eigenes Personal, zuständig für die Externen)</span></label>
     <label class="tlcheck"><input type="checkbox" id="mTL" ${p.tl?'checked':''}> Teamleiter <span class="note">(Chef der Externen)</span></label>
+    <label class="tlcheck"><input type="checkbox" id="mETL" ${p.etl?'checked':''}> Ersatz-Teamleiter <span class="note">(springt ein, wenn der Teamleiter fehlt)</span></label>
     <label class="tlcheck"><input type="checkbox" id="mEX" ${p.ex?'checked':''}> Nicht berücksichtigen <span class="note">(im Plan ausblenden, nicht mitzählen)</span></label></div>`);
   h+=section('Abwesenheiten im Plan',rg.length?`<div class="rlist">${rg.map(r=>`<div class="rg s-${r.lbl.includes('Urlaub')?'U':r.lbl.includes('Krank')?'K':r.lbl.includes('Zeitaus')?'ZA':'AB'}"><b>${WD[wdIdx(r.from)]} ${fmt(r.from)}${r.to!==r.from?` – ${WD[wdIdx(r.to)]} ${fmt(r.to)}`:''}</b><span>${esc(r.lbl)}</span><em>${fmtN(r.n)} T</em></div>`).join('')}</div>`:'<div class="empty">Keine Abwesenheiten eingetragen</div>');
   h+=`<section class="sec2"><div class="sec2-h"><h3>Kalender</h3><span class="note">Tage antippen zum Auswählen, dann unten Status wählen</span></div><div class="cal"><div></div>${WD.map(w=>`<div class="h">${w}</div>`).join('')}`;
@@ -450,11 +471,12 @@ function renderPersonBody(p,b,focus){
   b.querySelector('#mFirma').onchange=e=>{p.firma=e.target.value;save('Firma geändert');};
   b.querySelector('#mTS').onchange=e=>{p.ts=e.target.checked;rememberPerson(p);save(p.ts?`${fullName(p)} ist Teamsprecher`:'Teamsprecher entfernt');};
   b.querySelector('#mEX').onchange=e=>{p.ex=e.target.checked;rememberPerson(p);save(p.ex?`${fullName(p)} wird nicht berücksichtigt`:`${fullName(p)} wird wieder berücksichtigt`);};
-  b.querySelector('#mTL').onchange=e=>{p.tl=e.target.checked;rememberPerson(p);save(p.tl?`${fullName(p)} ist Teamleiter`:'Teamleiter entfernt');};
+  b.querySelector('#mTL').onchange=e=>{p.tl=e.target.checked; if(p.tl) p.etl=false; rememberPerson(p);save(p.tl?`${fullName(p)} ist Teamleiter`:'Teamleiter entfernt');};
+  b.querySelector('#mETL').onchange=e=>{p.etl=e.target.checked; if(p.etl) p.tl=false; rememberPerson(p);save(p.etl?`${fullName(p)} ist Ersatz-Teamleiter`:'Ersatz-Teamleiter entfernt');};
   b.querySelectorAll('.day').forEach(el=>el.onclick=()=>{toggle(selDaysSet,el.dataset.d);el.classList.toggle('sel');upd();});
   const rng=()=>{ const f=b.querySelector('#rFrom').value,t=b.querySelector('#rTo').value; if(!f||!t) return; const we=b.querySelector('#rWE').checked; selDaysSet=new Set(DAYS.filter(d=>d>=f&&d<=t&&(we||isWorkday(d)))); b.querySelectorAll('.day').forEach(el=>el.classList.toggle('sel',selDaysSet.has(el.dataset.d))); upd(); };
   ['#rFrom','#rTo','#rWE'].forEach(s=>b.querySelector(s).onchange=rng);
-  b.querySelector('#stb').append(statusButtons((k,h)=>{ if(!selDaysSet.size){toast('Bitte zuerst Tage auswählen');return;} const changed=[...selDaysSet]; applyStatus(p,changed,k,h,b.querySelector('#rTxt').value.trim()); selDaysSet=new Set(); save('Gespeichert');
+  b.querySelector('#stb').append(statusButtons((k,h)=>{ if(!selDaysSet.size){toast('Bitte zuerst Tage auswählen');return;} const changed=[...selDaysSet]; if(!setStatus(p,changed,k,h,b.querySelector('#rTxt').value.trim())) return; selDaysSet=new Set(); save('Gespeichert');
     if(!RM) changed.forEach(d=>{const el=sheet.panel?.querySelector(`.day[data-d="${d}"]`); el&&el.animate([{transform:'scale(.9)',filter:'brightness(1.15)'},{transform:'none',filter:'none'}],{duration:450,easing:'cubic-bezier(.34,1.56,.64,1)'});}); }));
 }
 function toggle(set,v){ set.has(v)?set.delete(v):set.add(v); }
@@ -614,7 +636,7 @@ async function loadPdfFile(file){
       const old=new Map(state.people.map(p=>[p.id,p]));
       const hasEdits=state.people.some(p=>Object.entries(p.days).some(([d,x])=>x.m && data.days.includes(d)));
       keepEdits = hasEdits && confirm('Du hast manuelle Änderungen im Plan. Sollen sie in den neuen Plan übernommen werden?\n\nOK = übernehmen · Abbrechen = alles aus der neuen PDF nehmen');
-      for(const p of people){ const o=old.get(p.id); if(!o) continue; p.bereich=o.bereich; if(o.tl) p.tl=true; if(o.ts) p.ts=true;
+      for(const p of people){ const o=old.get(p.id); if(!o) continue; p.bereich=o.bereich; if(o.tl) p.tl=true; if(o.ts) p.ts=true; if(o.etl) p.etl=true;
         if(keepEdits) for(const [d,x] of Object.entries(o.days)) if(x.m && data.days.includes(d)) p.days[d]=x; }
       for(const o of state.people) if(String(o.id).startsWith('neu-') && !people.some(p=>p.id===o.id)) people.push(o);
     }
@@ -984,13 +1006,15 @@ async function progUpload(files,b,body,mode){
     worker=await Tesseract.createWorker('deu',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base.replace(/\/$/,''),workerBlobURL:false,
       logger:m=>{ const el=document.querySelector('.sh-body #pPct'); if(el&&m.status==='recognizing text') el.textContent=`Bild ${cur+1}/${files.length} · ${Math.round(m.progress*100)} %`; }});
     await worker.setParameters({preserve_interword_spaces:'1'});
-    const allOps=[], allDays={}, texts=[], urls=[]; const seen=new Set();
+    const allOps=[], allDays={}, texts=[], urls=[]; const seen=new Set(); const pbis=[];
     for(cur=0;cur<files.length;cur++){
       const o=await ocrImage(worker,files[cur]); urls.push(o.url); texts.push(o.text);
+      if(mode==='ps'){ const pb=pbiFromWords(o.words); if(pb){ pbis.push(pb); continue; } }
       const {ops,days}=parseStap(stapRowsFromWords(o.words,o.lines));
       Object.assign(allDays,days);
       for(const op of ops){ const k=op.auftr&&op.vrg?op.auftr+'|'+op.vrg+'|'+(op.bez||''):null; if(k){ if(seen.has(k)) continue; seen.add(k); } allOps.push(op); }
     }
+    if(pbis.length){ await worker.terminate(); worker=null; pbiStore(b,pbis,texts,`<div class="pshots">${urls.map(u=>`<img src="${u}" alt="Screenshot">`).join('')}</div>`); return; }
     const ok=allOps.some(o=>o.end)||Object.keys(allDays).length;
     if(!ok&&parseProg(texts.join('\n')).total==null){ await worker.setParameters({tessedit_pageseg_mode:'11'}); for(const f of files) texts.push((await worker.recognize(f)).data.text||''); }
     await worker.terminate(); worker=null;
@@ -1135,10 +1159,11 @@ const BER_ALIAS=[['Klemmkasten',/^klemm/],['Verdrahtung',/^verdraht/],['Pult',/^
 function berOf(tok){ const n=norm(tok); for(const [b,re] of BER_ALIAS) if(re.test(n)) return b; return null; }
 const TL_RE=/^(teamleiter(in)?|tl|teamleitung|leiter(in)?|vorarbeiter(in)?)$/;
 const TS_RE=/^(teamsprecher(in)?|ts|sprecher(in)?)$/;
+const ETL_RE=/^(ersatz ?(teamleiter(in)?|tl|leiter(in)?)?|stellvertret(er|erin|ung|ender|ende)( ?(teamleiter(in)?|tl))?|stv ?(tl|teamleiter)?|vertretung( ?tl)?|vize ?(teamleiter|tl)?)$/;
 const EX_RE=/(nicht.*(einbezogen|einbeziehen|beruecksichtig|berucksichtig|beachten|zaehlen|zahlen|mitzahlen|planen))|ausgeschlossen|ausnahmen|ignorieren|nicht dabei/;
 // Tippfehler bei Rollen tolerieren („Temsprecher“, „Temleiter“)
-function roleOf(n){ if(TL_RE.test(n)) return 'tl'; if(TS_RE.test(n)) return 'ts'; if(n.includes(' ')) return null;
-  if(n.length>=7){ if(ratio(n,'teamsprecher')>=0.75) return 'ts'; if(ratio(n,'teamleiter')>=0.75) return 'tl'; } return null; }
+function roleOf(n){ if(ETL_RE.test(n)) return 'etl'; if(TL_RE.test(n)) return 'tl'; if(TS_RE.test(n)) return 'ts'; if(n.includes(' ')) return null;
+  if(n.length>=7){ if(n.length>=12&&ratio(n,'ersatzteamleiter')>=0.75) return 'etl'; if(ratio(n,'teamsprecher')>=0.75) return 'ts'; if(ratio(n,'teamleiter')>=0.75) return 'tl'; } return null; }
 // aus Excel kopiert (Spalten mit Tabs) → je Spalte untereinander
 function normRosterText(t){
   t=String(t||'').replace(/\r/g,'');
@@ -1157,9 +1182,9 @@ function parseRoster(text){
     if(berOf(head) && norm(head).split(' ').length<=2 && !/[;\t]/.test(line)){ cur=berOf(head); continue; }
     line=line.replace(/\(([^)]*)\)/g,(m,x)=>{ const n=norm(x); return (roleOf(n)||berOf(x)&&n.split(' ').length<=2)?' ; '+x:' '; }).trim();
     let toks=line.split(/\t|;|\s[|–—-]\s|:\s*/).map(t=>t.trim()).filter(Boolean);
-    let ber=null, tl=false, ts=false, exT=false; const nameParts=[];
+    let ber=null, tl=false, ts=false, etl=false, exT=false; const nameParts=[];
     for(const t of toks){ const n=norm(t);
-      const ro=roleOf(n); if(ro==='tl'){ tl=true; continue; } if(ro==='ts'){ ts=true; continue; }
+      const ro=roleOf(n); if(ro==='etl'){ etl=true; continue; } if(ro==='tl'){ tl=true; continue; } if(ro==='ts'){ ts=true; continue; }
       if(EX_RE.test(n)){ exT=true; continue; }
       if(/\b(teamsprecher(in)?|ts)\b/.test(n) && n.split(' ').length>1){ ts=true; const rest=n.replace(/\b(teamsprecher(in)?|ts)\b/g,'').trim(); const b2=berOf(rest); if(b2&&rest.split(' ').length<=2){ ber=b2; continue; } if(rest) nameParts.push(t.replace(/\b(Teamsprecher(in)?|TS)\b/gi,'').trim()); continue; }
       if(/\b(teamleiter(in)?|tl)\b/.test(n) && n.split(' ').length>1){ tl=true; const rest=n.replace(/\b(teamleiter(in)?|tl)\b/g,'').trim(); const b2=berOf(rest); if(b2&&rest.split(' ').length<=2){ ber=b2; continue; } nameParts.push(t.replace(/\b(Teamleiter(in)?|TL)\b/gi,'').trim()); continue; }
@@ -1167,7 +1192,7 @@ function parseRoster(text){
       nameParts.push(t);
     }
     const name=nameParts.join(' ').trim(); if(!name) continue;
-    const ex=exT || (cur==='EX' && !ber); out.push({name, ber:ex?null:(ber||cur), tl, ts, ex, exT, li, inl:!!ber});
+    const ex=exT || (cur==='EX' && !ber); out.push({name, ber:ex?null:(ber||cur), tl, ts, etl, ex, exT, li, inl:!!ber});
   }
   return out;
 }
@@ -1207,13 +1232,13 @@ function applyRoster(people,text=getRoster()){
   for(const e of list){ const p=matchPerson(people,e.name);
     if(!p){ miss.push(e); continue; }
     const fix=norm(e.name).split(' ').sort().join(' ')!==(norm(p.nach)+' '+norm(p.vor)).split(' ').filter(Boolean).sort().join(' ');
-    if(e.ber) p.bereich=e.ber; p.tl=!!e.tl; p.ts=!!e.ts; p.ex=!!e.ex; p.ros=1; hit.push({...e,p,fix}); }
+    if(e.ber) p.bereich=e.ber; p.tl=!!e.tl; p.ts=!!e.ts; p.etl=!!e.etl&&!e.tl; p.ex=!!e.ex; p.ros=1; hit.push({...e,p,fix}); }
   return {list,hit,miss};
 }
 // Manuelle Zuordnung merken → steht in der Abteilungsliste und gilt für alle künftigen PDFs
 function rememberPerson(p){
   const lines=normRosterText(getRoster()).split('\n'); let done=false;
-  const entry=[canon(p),p.bereich,p.ts?'Teamsprecher':null,p.tl?'Teamleiter':null,p.ex?'nicht berücksichtigt':null].filter(Boolean).join('; ');
+  const entry=[canon(p),p.bereich,p.ts?'Teamsprecher':null,p.tl?'Teamleiter':null,p.etl?'Ersatzteamleiter':null,p.ex?'nicht berücksichtigt':null].filter(Boolean).join('; ');
   const parsed=parseRoster(lines.join('\n'));
   for(const e of parsed){ if(matchPerson([p],e.name)===p && norm(e.name).split(' ').every(x=>(norm(p.nach)+' '+norm(p.vor)).includes(x))){ lines[e.li]=entry; done=true; } }
   if(!done){ if(lines.length && lines.at(-1).trim()!=='') lines.push(''); lines.push(entry); }
@@ -1222,8 +1247,8 @@ function rememberPerson(p){
 function correctedRoster(text,people){
   const r=applyRoster(structuredClone(people),text); if(!r) return text;
   const lines=normRosterText(text).split('\n');
-  for(const h of r.hit) if(h.fix) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.ts?'Teamsprecher':null, h.tl?'Teamleiter':null, h.exT?'nicht berücksichtigt':null].filter(Boolean).join('; ');
-  for(const h of r.hit) if(!h.fix && /:|\(/.test(lines[h.li])) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.ts?'Teamsprecher':null, h.tl?'Teamleiter':null].filter(Boolean).join('; ');
+  for(const h of r.hit) if(h.fix) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.ts?'Teamsprecher':null, h.tl?'Teamleiter':null, h.etl?'Ersatzteamleiter':null, h.exT?'nicht berücksichtigt':null].filter(Boolean).join('; ');
+  for(const h of r.hit) if(!h.fix && /:|\(/.test(lines[h.li])) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.ts?'Teamsprecher':null, h.tl?'Teamleiter':null, h.etl?'Ersatzteamleiter':null].filter(Boolean).join('; ');
   return lines.join('\n');
 }
 function rosterSection(body){
@@ -1448,7 +1473,7 @@ function psStore(b,allOps,allDays,texts,shots,ok){
   const days={}; for(const [d,v] of Object.entries(allDays)) if(d<=T.to) days[d]=v;
   const old=pr[b].ps[T.key]; let msg;
   if(ok&&rows.length){ const ent={rows,days,src:'stap',at:new Date().toISOString(),first:old?.first||new Date().toISOString(),ups:(old?.ups||0)+1,kw:T.kw,mon:T.mon,from:T.from,to:T.to,lock:T.lock};
-    ent.soll=stapSoll(ent); pr[b].ps[T.key]=ent; setProg(pr);
+    ent.soll=stapSoll(ent); pr[b].ps[T.key]=ent; pr[b].psLast={t:'ps',key:T.key}; setProg(pr);
     const c=psCap(b,ent); const pct=c&&c.h?Math.round(ent.soll/c.h*100):null; const v=c?loadVerdict(ent.soll,c):null; const later=allOps.filter(o=>o.end&&o.end>T.to).length;
     msg=`<div class="pres ${v?v.cls:''}"><b>KW ${T.kw}: ${fmtN(ent.soll)} h</b> verbindlich${psBack(ent)?` (davon ${fmtN(psBack(ent))} h aus Vorwochen)`:''}${c?` · Kapazität ${fmtN(c.h)} h → <b>${pct} %</b> <span class="ld ${v.cls}">${v.t}</span>`:' · KW nicht im Einsatzplan'}<button class="lnk" data-psp="${T.key}|${T.kw}">🏭 ${rows.length} Vorgänge</button></div>
       <div class="note">${old?`Update Nr. ${ent.ups-1} – ersetzt den Stand vom ${new Date(old.at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}. `:''}Änderbar bis Mo ${fmt(T.mon)} 13:00, danach festgeschrieben.${later?` ${later} Vorgänge mit späterem Termin (nach KW ${T.kw}) wurden nicht mitgezählt.`:''}</div>`; }
@@ -1469,18 +1494,167 @@ function psSection(b){
         <td>${wp!=null?`${fmtN(wp)} h<small>${e.soll-wp>=0?'+':''}${fmtN(Math.round((e.soll-wp)*10)/10)} h zur Planung</small>`:'<small>–</small>'}</td>
         <td class="nw"><button class="lnk" data-psp="${key}|${e.kw}">🏭 ${e.rows.length}</button> <button class="lnk del" data-psdel="${key}">🗑</button></td></tr>`; }).join('');
   return `<details class="pvl psx" ${pr.psOpen?'open':''}><summary><b>🏭 Produktionssitzung</b> <span class="note">– das verbindliche Programm, das sicher geschafft werden muss</span>${cur?` <span class="psb ${psLocked(cur)?'lk':''}">KW ${cur.kw}: ${fmtN(cur.soll)} h</span>`:''}</summary>
-    <div class="pup"><label class="btn primary" for="psFile">📷 Produktionssitzung hochladen</label><input type="file" id="psFile" accept="image/*" multiple hidden>
-      <span class="note">Mittwoch früh die Steuertafel hochladen. Gilt für <b>KW ${T.kw}</b> (ab Mo ${fmt(T.mon)}). Bis <b>Mo ${fmt(T.mon)} 13:00</b> kannst du noch aktualisieren (einfach neu hochladen) – danach ist das Programm festgeschrieben. Gezählt werden alle Vorgänge mit Termin bis Ende KW ${T.kw}.</span></div>
+    <div class="pup"><label class="btn primary" for="psFile">📷 Produktionssitzung hochladen</label><input type="file" id="psFile" accept="image/*,.xlsx,.xlsm,.csv" multiple hidden>${(()=>{ const l=pr[b]?.psLast; const e=l&&pr[b]?.[l.t]?.[l.key]; return e?`<button class="btn" id="psDel" data-tip="Zuletzt hochgeladenes Bild samt Auswertung entfernen">🗑 Bild löschen</button>`:''; })()}
+      <span class="note"><b>Power-BI-Bericht</b> („Rückblick Produktionssitzung“, Screenshot oder Excel-Export) → Fertigstellung in %. <b>Steuertafel</b>: Mittwoch früh hochladen. Gilt für <b>KW ${T.kw}</b> (ab Mo ${fmt(T.mon)}). Bis <b>Mo ${fmt(T.mon)} 13:00</b> kannst du noch aktualisieren (einfach neu hochladen) – danach ist das Programm festgeschrieben. Gezählt werden alle Vorgänge mit Termin bis Ende KW ${T.kw}.</span></div>
     <div id="psOcr"></div>
-    ${all.length?`<div class="ptw"><table class="ptbl pstbl"><thead><tr><th>Woche</th><th>Verbindlich</th><th>Kapazität</th><th>Auslastung</th><th>Wochen&shy;programm</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="note">Noch keine Produktionssitzung hochgeladen.</div>'}</details>`;
+    ${pbiSection(b)}
+    ${all.length?`<div class="ptw"><table class="ptbl pstbl"><thead><tr><th>Woche</th><th>Verbindlich</th><th>Kapazität</th><th>Auslastung</th><th>Wochen&shy;programm</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:(Object.keys(pr[b]?.pbi||{}).length?'':'<div class="note">Noch keine Produktionssitzung hochgeladen.</div>')}</details>`;
 }
 function psWire(body,b){
   const det=body.querySelector('.psx'); if(!det) return;
   det.addEventListener('toggle',()=>{ const pr=getProg(); if(!!pr.psOpen!==det.open){ pr.psOpen=det.open; setProg(pr); } });
-  body.querySelector('#psFile').onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; if(fs.length) progUpload(fs,b,body,'ps'); };
+  body.querySelector('#psFile').onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; const img=fs.filter(f=>/^image\//.test(f.type)), tab=fs.filter(f=>!/^image\//.test(f.type));
+    if(tab.length) pbiUploadSheet(tab,b,body); else if(img.length) progUpload(img,b,body,'ps'); };
+  const pd=body.querySelector('#psDel'); if(pd) pd.onclick=()=>{ const pr=getProg(); const l=pr[b]?.psLast; const e=l&&pr[b]?.[l.t]?.[l.key]; if(!e) return;
+    if(!confirm(`Hochgeladenes Bild und Auswertung KW ${e.kw} löschen?`)) return; delete pr[b][l.t][l.key]; delete pr[b].psLast; setProg(pr); toast('Bild und Auswertung gelöscht'); refreshSheet(); };
+  body.querySelectorAll('.psx [data-pbi]').forEach(x=>x.onclick=()=>openSheet(pbiView(b,x.dataset.pbi),true));
+  body.querySelectorAll('[data-pbidel]').forEach(x=>x.onclick=()=>{ const pr=getProg(); const e=pr[b]?.pbi?.[x.dataset.pbidel]; if(!e||!confirm(`Rückblick KW ${e.kw} löschen?`)) return; delete pr[b].pbi[x.dataset.pbidel]; if(pr[b].psLast?.key===x.dataset.pbidel) delete pr[b].psLast; setProg(pr); toast('Rückblick gelöscht'); refreshSheet(); });
   body.querySelectorAll('.psx [data-psp]').forEach(x=>x.onclick=()=>{ const [k,kw]=x.dataset.psp.split('|'); openSheet(projView(b,Number(kw),k),true); });
   body.querySelectorAll('[data-psdel]').forEach(x=>x.onclick=()=>{ const pr=getProg(); const e=pr[b]?.ps?.[x.dataset.psdel]; if(!e) return;
     if(!confirm(`Produktionssitzung KW ${e.kw} für ${b} löschen?${psLocked(e)?' Sie ist bereits festgeschrieben.':''}`)) return; delete pr[b].ps[x.dataset.psdel]; setProg(pr); toast(`Produktionssitzung KW ${e.kw} gelöscht`); refreshSheet(); });
+}
+
+/* ---------- Produktionssitzung: Power-BI-Bericht („Rückblick Produktionssitzung“) lesen → Fertigstellung in % ---------- */
+const PBI_STEP=v=>v!=null&&v>=0&&v<=100&&v%5===0;
+function pbiDate(t,ref){
+  if(t==null||t==='') return null;
+  if(typeof t==='number'||/^\d{5}(\.\d+)?$/.test(String(t).trim())){ const n=Number(t); if(n>30000&&n<80000) return new Date(Date.UTC(1899,11,30)+Math.round(n)*864e5).toISOString().slice(0,10); }
+  const s=String(t).trim(); let m=s.match(/(\d{4})-(\d{2})-(\d{2})/); if(m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m=s.match(/(\d{1,2})[.,](\d{1,2})[.,]?(\d{2,4})?/); if(!m) return null;
+  const d=Number(m[1]), mo=Number(m[2]); if(d<1||d>31||mo<1||mo>12) return null;
+  const R=ref||new Date(); let best=null;
+  for(const y of [R.getFullYear()-1,R.getFullYear(),R.getFullYear()+1]){ const iso=`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`; const dist=Math.abs(Date.parse(iso)-R.getTime()); if(!best||dist<best.dist) best={iso,dist}; }
+  if(m[3]&&/^2\d$/.test(m[3])){ const iso=`20${m[3]}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`; if(Math.abs(Date.parse(iso)-R.getTime())<400*864e5) return iso; }
+  return best.iso;
+}
+function pbiFromWords(words){
+  const W=words.filter(w=>w.t&&w.t.trim()&&w.x1>w.x0).map(w=>({...w,t:w.t.trim(),cx:(w.x0+w.x1)/2,cy:(w.y0+w.y1)/2}));
+  const sameRow=(a,re)=>W.some(w=>re.test(w.t)&&w!==a&&Math.abs(w.cy-a.cy)<(a.y1-a.y0)*1.5);
+  const efab=W.find(w=>/^EFAB$/i.test(w.t)&&sameRow(w,/^status$/i)&&sameRow(w,/^prognose$/i));
+  const anchor=efab||W.find(p=>/^Prognose$/i.test(p.t)&&sameRow(p,/^status$/i));
+  if(!anchor) return null;
+  const hh=anchor.y1-anchor.y0||20, hy=anchor.cy;
+  const hdr=W.filter(w=>Math.abs(w.cy-hy)<hh*1.6).sort((a,b)=>a.x0-b.x0);
+  const H=re=>hdr.find(w=>re.test(w.t));
+  const st=H(/^status$/i)||efab; const pr=hdr.filter(w=>/^prognose$/i.test(w.t)&&w.x0>st.x0); const alt=pr[0], neu=pr[1];
+  if(!st||!alt) return null;
+  const mk=H(/^merkmal$/i), typ=H(/^stationstyp$/i), psp=H(/^PSP/i), prio=H(/^prio$/i), ws=H(/^WS$/i);
+  const lastCol=mk||neu||alt;
+  const det=W.find(w=>/^Detailansicht$/i.test(w.t)&&w.x0>lastCol.x1);
+  const right=Math.min(hdr.find(w=>/^PSP/i.test(w.t)&&w.x0>lastCol.x1)?.x0??Infinity, det?.x0??Infinity, lastCol.x1+(lastCol.x1-lastCol.x0)*4);
+  const pLo=prio?prio.x1+8:psp?psp.x0-(st.x0-psp.x0)*.5:0, pHi=typ?typ.x0-40:st.x0-30;
+  const C={st:[st.x0-30,alt.x0-5],alt:[alt.x0-40,(neu?neu.x0:alt.x1+160)-8],neu:neu?[neu.x0-40,(mk?mk.x0:neu.x1+140)-8]:null,mk:mk?[mk.x0-40,Math.min(right-15,mk.x1+(mk.x1-mk.x0)*.8)]:null,typ:typ?[typ.x0-80,st.x0-30]:null,psp:[pLo,pHi],ws:ws?[ws.x0-30,(prio?prio.x0:ws.x1+30)]:null};
+  const inC=(w,c)=>c&&w.cx>=c[0]&&w.cx<c[1];
+  const body=W.filter(w=>w.y0>hy+hh*.6&&w.cx<right).sort((a,b)=>a.cy-b.cy);
+  const rh=body.map(w=>w.y1-w.y0).sort((a,b)=>a-b)[body.length>>1]||hh;
+  const groups=[]; let cur=[], last=null;
+  for(const w of body){ if(last!=null&&w.cy-last>rh*.7){ groups.push(cur); cur=[]; } cur.push(w); last=cur.reduce((s,x)=>s+x.cy,0)/cur.length; }
+  if(cur.length) groups.push(cur);
+  // Stand-Datum (Datenaktualisierung) als Bezug fürs Jahr
+  const di=W.findIndex(w=>/^Datenaktualisierung/i.test(w.t)); let ref=new Date();
+  if(di>=0){ const dw=W.slice(di,di+4).find(w=>/\d{1,2}\.\d{1,2}\.\d{2}/.test(w.t)); const d=dw&&pbiDate(dw.t); if(d) ref=new Date(d+'T12:00:00'); }
+  const rows=[];
+  for(const g of groups){ g.sort((a,b)=>a.x0-b.x0);
+    const txt=c=>g.filter(w=>inC(w,c)).map(w=>w.t).join(' ').trim();
+    const sv=g.filter(w=>inC(w,C.st)).map(w=>w.t.replace(/\D/g,'')).filter(Boolean).map(Number).find(PBI_STEP);
+    const a=pbiDate(txt(C.alt),ref), n=C.neu?pbiDate(txt(C.neu),ref):null;
+    if(sv==null||(!a&&!n)) continue;
+    let p=txt(C.psp).replace(/^[^A-Za-z0-9]+/,'').replace(/[^A-Za-z0-9]+$/,'');
+    rows.push({psp:p,typ:txt(C.typ).replace(/[^\wÄÖÜäöüß\- ]/g,'').trim(),st:sv,alt:a,neu:n||a,mk:txt(C.mk).split(/\s+/).filter(x=>/[A-Za-zÄÖÜäöü]{4,}/.test(x)).join(' ').replace(/[^\wÄÖÜäöüß\- ]/g,'').trim(),ws:!!(C.ws&&g.some(w=>inC(w,C.ws)&&/[!|]/.test(w.t)))});
+  }
+  // Kennzahlen-Kacheln (große Zahlen über der Tabelle): Vorgänge · Fertige · Begonnene · Quote % · Rückmeldungen
+  const big=W.filter(w=>w.y1<hy-hh*1.5&&w.cx<right&&(w.y1-w.y0)>rh*1.9&&/^[\d%]+$/.test(w.t)).sort((a,b)=>a.x0-b.x0);
+  const toks=[]; for(const w of big){ const l=toks.at(-1); const h=w.y1-w.y0; if(l&&w.x0-l.x1<h*.7&&Math.abs(w.cy-l.cy)<h*.5){ l.t+=w.t; l.x1=w.x1; } else toks.push({...w}); }
+  let kpi=null; const pc=toks.find(t=>/\d%$/.test(t.t));
+  if(pc){ const row=toks.filter(t=>Math.abs(t.cy-pc.cy)<(pc.y1-pc.y0)*.6); const i=row.indexOf(pc); const pre=row.slice(0,i).map(t=>Number(t.t));
+    const q=Number(pc.t.replace('%','')); if(pre.length>=3){ const [n,done,started]=pre.slice(-3); if(done<=n&&started<=n) kpi={n,done,started,q}; }
+    else if(q<=100) kpi={q};
+    const after=row[i+1]; if(kpi&&after&&/^\d+$/.test(after.t)) kpi.rm=Number(after.t); }
+  if(!rows.length&&!kpi) return null;
+  return {rows,kpi,ref:isoLocal(ref)};
+}
+function pbiFromTable(rows){
+  const hi=rows.findIndex(r=>r.some(c=>/status/i.test(c))&&r.some(c=>/prognose/i.test(c))); if(hi<0) return null;
+  const h=rows[hi].map(c=>String(c||'').trim()); const col=re=>h.findIndex(c=>re.test(c));
+  const ci={psp:col(/psp/i),typ:col(/stationstyp|^typ/i),st:col(/status/i),alt:col(/prognose.*a\s*lt|^alt/i),neu:col(/prognose.*neu|^neu/i),mk:col(/merkmal/i),ws:col(/^ws$/i)};
+  if(ci.st<0||ci.alt<0) return null;
+  const out=[];
+  for(const r of rows.slice(hi+1)){ if(!r.some(c=>String(c||'').trim())) continue; const g=k=>ci[k]>=0?String(r[ci[k]]??'').trim():'';
+    let sv=Number(g('st').replace(',','.').replace('%','')); if(sv>0&&sv<=1&&/[.,]/.test(g('st'))) sv=Math.round(sv*100); if(isNaN(sv)||sv<0||sv>100) continue;
+    const a=pbiDate(g('alt')), n=pbiDate(g('neu'))||a; if(!a&&!n) continue;
+    out.push({psp:g('psp'),typ:g('typ'),st:sv,alt:a,neu:n,mk:g('mk'),ws:/!/.test(g('ws'))}); }
+  return out.length?{rows:out,kpi:null,ref:todayISO()}:null;
+}
+function pbiStats(e){
+  const R=e.rows||[], k=e.kpi||{}; const t=todayISO();
+  const n=k.n??R.length, done=k.done??R.filter(r=>r.st>=100).length, started=k.started??R.filter(r=>r.st>0&&r.st<100).length;
+  const q=k.q??(n?Math.round(done/n*100):0);
+  const avg=R.length?Math.round(R.reduce((s,r)=>s+r.st,0)/R.length):null;
+  const full=R.length&&(!k.n||R.length>=k.n); const due=R.filter(r=>r.neu&&r.neu<=t), soll=full?Math.round(due.length/R.length*100):null;
+  const over=R.filter(r=>r.st<100&&r.neu&&r.neu<t), moved=R.filter(r=>r.alt&&r.neu&&r.neu>r.alt), early=R.filter(r=>r.alt&&r.neu&&r.neu<r.alt);
+  const cls=soll==null?'none':q>=soll?'ok':q>=soll-10?'under':'over';
+  const txt=soll==null?'':q>=soll?'im Plan':q>=soll-10?'knapp hinter Plan':'hinter Plan';
+  return {n,done,started,open:Math.max(0,n-done-started),q,avg,soll,over,moved,early,cls,txt,vis:R.length};
+}
+function pbiStore(b,parts,texts,shots){
+  const rows=[]; const cnt=new Map(); let kpi=null, ref=null;
+  for(const p of parts){ const loc=new Map(); for(const r of p.rows){ const k=[r.psp,r.typ,r.st,r.alt,r.neu,r.mk].join('|'); const c=(loc.get(k)||0)+1; loc.set(k,c); if(c>(cnt.get(k)||0)){ cnt.set(k,c); rows.push(r); } }
+    if(p.kpi&&(!kpi||(p.kpi.n&&!kpi.n))) kpi=p.kpi; ref=ref||p.ref; }
+  const ds=rows.map(r=>r.alt||r.neu).filter(Boolean); const byW={}; for(const d of ds){ const k=keyOfYW(ywCode(d)); byW[k]=(byW[k]||0)+1; }
+  const key=Object.entries(byW).sort((a,b)=>b[1]-a[1])[0]?.[0]||keyOfYW(ywCode(ref||todayISO()));
+  const kw=Number(key.split('-')[1]);
+  const pr=getProg(); pr[b]=pr[b]||{}; pr[b].pbi=pr[b].pbi||{}; pr.psOpen=true;
+  const old=pr[b].pbi[key]; const e={kw,at:new Date().toISOString(),ref,kpi,rows,hist:(old?.hist||[]).slice(-29)};
+  const s=pbiStats(e); e.hist.push({at:e.at,q:s.q,done:s.done,n:s.n,started:s.started});
+  pr[b].pbi[key]=e; pr[b].psLast={t:'pbi',key}; setProg(pr);
+  refreshSheet(); const nb=document.querySelector('.sh-body #psOcr'); if(!nb) return;
+  const miss=kpi?.n&&rows.length<kpi.n?kpi.n-rows.length:0;
+  nb.innerHTML=`<div class="pocr">${shots}<div class="pinfo"><div class="pres ${s.cls}"><b>KW ${kw}: ${s.q} % fertig</b> · ${s.done} von ${s.n} Vorgängen fertig · ${s.started} begonnen${s.soll!=null?` · Soll bis heute ${s.soll} % → <span class="ld ${s.cls}">${s.txt}</span>`:''}<button class="lnk" data-pbi="${key}">📋 ${rows.length} Vorgänge</button></div>
+    <div class="note">${kpi?.n?'Kennzahlen aus den Kacheln des Berichts gelesen. ':''}${rows.length} Zeilen aus „Übersicht Stationen“ erkannt${miss?` – ${miss} Vorgänge sind im Bild nicht sichtbar (Tabelle runterscrollen und weiteren Screenshot dazu hochladen, oder in Power BI „Daten exportieren“ und die Excel-Datei hochladen)`:''}.${old?` Ersetzt den Stand vom ${new Date(old.at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}.`:''}</div>
+    ${texts.length?`<details><summary>Erkannter Text</summary><pre>${esc(texts.join('\n---\n'))}</pre></details>`:''}</div></div>`;
+  nb.querySelectorAll('[data-pbi]').forEach(x=>x.onclick=()=>openSheet(pbiView(b,x.dataset.pbi),true));
+}
+function pbiSection(b){
+  const all=Object.entries(getProg()[b]?.pbi||{}).sort((x,y)=>y[0].localeCompare(x[0],undefined,{numeric:true}));
+  if(!all.length) return '';
+  return `<div class="pbil">${all.map(([key,e])=>{ const s=pbiStats(e); const h=e.hist||[]; const prev=h.length>1?h.at(-2):null;
+    return `<div class="pbic sr"><div class="pbiq ${s.cls}"><span data-count="${s.q}">${s.q}</span>&#8239;%</div><div class="pbim"><div><b>KW ${e.kw} · Fertigstellung</b>${s.soll!=null?` <span class="ld ${s.cls}">${s.txt}</span>`:''}</div>
+      <div class="pbibar"><i class="d" style="width:${s.n?s.done/s.n*100:0}%"></i><i class="s" style="width:${s.n?s.started/s.n*100:0}%"></i>${s.soll!=null?`<em style="left:${s.soll}%" title="Soll bis heute"></em>`:''}</div>
+      <small>${s.done} fertig · ${s.started} begonnen · ${s.open} offen · ${s.n} gesamt${s.soll!=null?` · Soll bis heute ${s.soll} %`:''}${s.over.length?` · <b class="bad">${s.over.length} überfällig</b>`:''}${prev?` · seit letztem Stand ${s.q-prev.q>=0?'+':''}${s.q-prev.q} %`:''}</small>
+      <small>Stand ${new Date(e.at).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small></div>
+      <div class="nw"><button class="lnk" data-pbi="${key}">📋 ${e.rows.length}</button> <button class="lnk del" data-pbidel="${key}">🗑</button></div></div>`; }).join('')}</div>`;
+}
+function pbiView(b,key){
+  return {key:'pbi'+b+key,title:'Produktionssitzung · Rückblick',short:'Rückblick',icon:'🏭',color:BCOL[b],sub:`${b} · aus dem Power-BI-Bericht`,
+    actions:[{label:'🗑 Rückblick löschen',onClick:()=>{ if(!confirm('Diesen Rückblick löschen?')) return; const pr=getProg(); if(pr[b]?.pbi) delete pr[b].pbi[key]; setProg(pr); closeSheet(); toast('Rückblick gelöscht'); }}],
+    render:body=>{
+      const e=getProg()[b]?.pbi?.[key]; if(!e){ body.innerHTML='<div class="empty">Nicht mehr vorhanden.</div>'; return; }
+      const s=pbiStats(e); const t=todayISO();
+      let h=tiles([{k:'Fertigstellung',v:s.q+' %',h:`${s.done} von ${s.n} Vorgängen fertig`,cls:s.cls==='over'?'t-K':s.cls==='ok'?'t-ok':''},
+        {k:'Soll bis heute',v:s.soll!=null?s.soll+' %':'–',h:s.soll!=null?'Anteil mit Prognose bis heute':`nur ${s.vis} von ${s.n} Zeilen im Bild`},
+        {k:'Begonnen',v:String(s.started),h:s.avg!=null?`Ø Status ${s.avg} %`:''},
+        {k:'Überfällig',v:String(s.over.length),h:'Prognose vorbei, nicht fertig',cls:s.over.length?'t-K':''},
+        {k:'Verschoben',v:String(s.moved.length),h:`${s.early.length} früher fertig geplant`}]);
+      const days=[...new Set(e.rows.map(r=>r.neu).filter(Boolean))].sort();
+      h+=section('Nach Prognose-Tag',`<div class="ptw"><table class="ptbl"><thead><tr><th>Tag</th><th>Vorgänge</th><th>fertig</th><th>Ø Status</th></tr></thead><tbody>${days.map(d=>{ const l=e.rows.filter(r=>r.neu===d); const f=l.filter(r=>r.st>=100).length;
+        return `<tr class="${d<t&&f<l.length?'pbad':''}"><td><b>${WD[wdIdx(d)]} ${fmt(d)}</b>${d===t?' <span class="psb">heute</span>':''}</td><td>${l.length}</td><td>${f} <small>(${Math.round(f/l.length*100)} %)</small></td><td>${Math.round(l.reduce((s2,r)=>s2+r.st,0)/l.length)} %</td></tr>`; }).join('')}</tbody></table></div>`);
+      const rs=[...e.rows].sort((x,y)=>((y.st<100&&y.neu<t)-(x.st<100&&x.neu<t))||String(x.neu).localeCompare(String(y.neu))||x.st-y.st);
+      h+=section('Vorgänge',`<div class="ptw"><table class="ptbl pbit"><thead><tr><th></th><th>PSP</th><th>Stationstyp</th><th>Status</th><th>Prognose alt</th><th>Prognose neu</th><th>Merkmal</th></tr></thead><tbody>${rs.map(r=>{ const od=r.st<100&&r.neu&&r.neu<t; const mv=r.alt&&r.neu&&r.neu!==r.alt;
+        return `<tr class="${od?'pbad':''}"><td>${r.ws?'<b class="bad">!</b>':''}</td><td>${esc(r.psp||'–')}</td><td>${esc(r.typ||'')}</td><td><div class="pbist s${r.st>=100?'d':r.st>0?'s':'o'}"><i style="width:${r.st}%"></i><span>${r.st}</span></div></td><td>${r.alt?fmt(r.alt):'–'}</td><td>${r.neu?fmt(r.neu):'–'}${mv?` <small class="${r.neu>r.alt?'bad':'good'}">${r.neu>r.alt?'später':'früher'}</small>`:''}${od?' <small class="bad">überfällig</small>':''}</td><td>${esc(r.mk||'')}</td></tr>`; }).join('')}</tbody></table></div>`);
+      if((e.hist||[]).length>1) h+=section('Verlauf',`<div class="ptw"><table class="ptbl"><thead><tr><th>Stand</th><th>Fertig</th><th>Begonnen</th><th>Quote</th></tr></thead><tbody>${[...e.hist].reverse().map(x=>`<tr><td>${new Date(x.at).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${x.done} / ${x.n}</td><td>${x.started??''}</td><td><b>${x.q} %</b></td></tr>`).join('')}</tbody></table></div>`);
+      body.innerHTML=h;
+    }};
+}
+async function pbiUploadSheet(files,b,body){
+  const box=body.querySelector('#psOcr'); box.innerHTML='<div class="pocr"><div class="pinfo"><div class="pst"><span class="spin"></span> Lese Datei …</div></div></div>';
+  try{ const parts=[];
+    for(const f of files){ const nm=f.name.toLowerCase(); let rows;
+      if(/\.xlsx$|\.xlsm$/.test(nm)) rows=await xlsxRows(await f.arrayBuffer()); else if(/\.(csv|txt)$/.test(nm)) rows=csvRows(await f.text());
+      else throw new Error(/\.xls$/.test(nm)?'Alte Excel-Datei (.xls): bitte als .xlsx oder .csv speichern':'Dateityp nicht unterstützt');
+      const p=pbiFromTable(rows); if(p) parts.push(p); }
+    if(!parts.length) throw new Error('Keine Spalten „Status“ und „Prognose“ gefunden');
+    pbiStore(b,parts,[],'');
+  }catch(err){ box.innerHTML=`<div class="pst warn">${esc(err.message||String(err))}</div>`; }
 }
 
 /* ---------- Schrank berechnen: Stückliste → Aufbau- und Verdrahtungszeit ---------- */
@@ -1489,10 +1663,14 @@ const getCab=()=>{ try{ return JSON.parse(localStorage.getItem(CAB_KEY))||{}; }c
 const setCab=c=>{ try{ localStorage.setItem(CAB_KEY,JSON.stringify(c)); }catch(e){ toast('Speichern fehlgeschlagen – Browser-Speicher voll?'); } };
 /* Kategorie: id, Name, Erkennung, Aufbau-Minuten je Stück (bzw. je Meter), Anschlüsse im Schrank je Stück, Einheit */
 const CABCAT=[
- ['end','Endhalter / Abdeckung',/end(halter|winkel|klammer|platte|deckel)|abdeckplatte|\bE\/UK|\bCLIPFIX|\bD-(UT|PT|ST)/i,.3,0],
+ ['end','Endhalter / Abdeckung',/end(halter|winkel|klammer|platte|deckel|kappe)|\bEL ?9011|abdeckplatte|\bE\/UK|\bCLIPFIX|\bD-(UT|PT|ST)/i,.3,0],
  ['bruecke','Brücke / Querverbinder',/brücke|bruecke|querverbind|\bFBS\b|\bFBST?\b|jumper|\bEB \d/i,.4,0],
+ ['busk','Busklemme / E/A-Klemme',/busfunktionsklemme|busklemme|e\/a-klemme|(?<![\dA-DG-Z])[EK][LS]\d{4}|\bEP\d{4}|\bKL\d{4}|\b750-\d{3}|\b753-\d{3}/i,1.5,6],
+ ['fleiste','Federleiste / Stecker',/federle|stiftleiste|steckerleiste|buchsenleiste|\b769-\d{3}\/|\b2092-|\b231-/i,.5,2],
+ ['entst','Entstörglied / Aufsteckmodul',/entstör|ri?c-?glied|varistor|überspannungsbegrenz|\b3RT29\d6|\b3RT\d916/i,.5,0],
+ ['leitung','Leitung / Kabel (konfektioniert)',/leitung(?!s(schutz|kanal))|\bkabel\b|patchkabel|\bC9900-|\bZK\d{4}|\bGK\d{5}/i,4,2],
  ['etage','Etagenklemme',/etagen|doppelstock|mehrstock|\bUTTB|\bPTTB|\bSTTB/i,1,2],
- ['klemme','Reihenklemme',/klemme|reihenkl|terminal block|\b(UT|PT|ST|UK|PIT)\s?\d|\b200[12]-|\b28[0-2]-|\bWDU|\bZDU/i,.8,1],
+ ['klemme','Reihenklemme',/klemme|reihenkl|terminal block|\b(UT|PT|ST|UK|PIT)\s?\d|\b200[12]-|\b28[0-2]-|\bWDU|\bZDU|(?<!\d)1[0-9]{9}(?!\d)/i,.8,1],
  ['fi','FI / RCD',/\bFI\b|fehlerstrom|\bRCD|\bRCBO|\bFIP\b|\b5SV/i,4,4],
  ['ls','Leitungsschutzschalter',/leitungsschutz|sicherungsautomat|\bLS[- ]?schalter|\bMCB\b|\bFAZ|\bS20[1-4]|\b5SY|\bPL[67]-/i,2.5,2],
  ['motor','Motorschutzschalter',/motorschutz|\bPKZ|\b3RV|\bGV2|\bMS1[13]\d/i,4,6],
@@ -1500,8 +1678,8 @@ const CABCAT=[
  ['schuetz','Schütz',/schütz|schuetz|contactor|\b3RT|\b3RH|\bDIL[AM]|\bLC1|\bAF\d/i,3,8],
  ['relais','Relais / Koppelrelais',/relais|relay|koppel|optokoppler|\bPLC-[RO]|\bRIF\b|\b3RQ|\b78[89]-|\b85[78]-/i,1.5,5],
  ['nt','Netzteil',/netzteil|stromversorgung|power supply|\bQUINT|\bSITOP|\bTRIO|\b787-/i,6,6],
- ['fu','Umrichter / Antrieb',/umrichter|frequenz|servo|antriebsregler|\bG1[12]0|\bVLT|\bACS\d|\bSINAMICS|\bMOVI/i,20,12],
- ['sps','SPS / E/A-Modul',/\bSPS\b|\bCPU\b|\bPLC\b|baugruppe|E\/A|\bI\/O|\bIO-|digital|analog|\bET ?200|\b6ES7|\b75[03]-|buskoppler|feldbus|eingangs|ausgangs/i,4,12],
+ ['fu','Umrichter / Antrieb',/umrichter|frequenz|servo|antriebsregler|leistungsmodul|einspeisemodul|\bAX\d{4}|\bG1[12]0|\bVLT|\bACS\d|\bSINAMICS|\bMOVI/i,20,12],
+ ['sps','SPS / E/A-Modul',/\bSPS\b|\bCPU\b|\bPLC\b|\bPC\b|industrie-?pc|\bC60\d\d|\bEK1\d{3}|anschaltung|baugruppe|E\/A|\bI\/O|\bIO-|digital|analog|\bET ?200|\b6ES7|\b75[03]-|buskoppler|feldbus|eingangs|ausgangs/i,4,12],
  ['haupt','Haupt- / Lasttrennschalter',/hauptschalter|lasttrenn|trennschalter|reparaturschalter|\b3LD|\b3KD|\bP[13]-\d/i,12,6],
  ['trafo','Trafo',/transformator|\btrafo/i,15,4],
  ['befehl','Taster / Leuchtmelder / Not-Halt',/taster|leuchtmelder|not-?halt|not-?aus|wahlschalter|schlüsselschalter|signalleuchte|befehlsgerät|\b3SU|\bM22|\bXB[45]/i,6,3],
@@ -1512,7 +1690,7 @@ const CABCAT=[
  ['kanal','Kabelkanal',/kabelkanal|verdrahtungskanal|leitungskanal|\bkanal\b|wiring duct/i,6,0,'m'],
  ['schiene','Tragschiene',/tragschiene|hutschiene|normschiene|din rail|\b(TS|NS) ?35/i,4,0,'m'],
  ['verschr','Kabelverschraubung',/verschraubung|kabelverschr|skintop|kabeleinführ|kabeldurchführ/i,3,0],
- ['schrank','Schrank / Montageplatte',/schrank|gehäuse|montageplatte|sockel|\bVX ?25|\bAE ?1|\bTS ?8/i,45,0],
+ ['schrank','Schrank / Montageplatte',/schrank|gehäuse|montageplatte|^\S*\s*platte\b|\bplatte$|sockel|\bVX ?25|\bAE ?1|\bTS ?8/i,45,0],
  ['klein','Kleinteile / Zubehör',/schild|beschriftung|marker|kabelbinder|schraube|mutter|scheibe|aderendhülse|hülse|label|halter|winkel|clip|abstandsbolzen|zubehör|erdungsband|erdung|blende|bezeichnung/i,.3,0],
  ['sonst','Sonstiges – bitte zuordnen',/$^/,3,2]];
 const CABDEF={mv:4,za:15,zv:10,ka:1,kv:1,mlen:2};
@@ -1520,14 +1698,14 @@ function cabCfg(){ const c=getCab().cfg||{}; const cat={}; CABCAT.forEach(([id,,
 const catName=id=>(CABCAT.find(c=>c[0]===id)||[])[1]||id;
 const catUnit=id=>(CABCAT.find(c=>c[0]===id)||[])[5]||'Stk';
 function poles(t){ const m=t.match(/\b([1-4])\s*-?\s*(pol|polig|P\b|p\b)|\/\s*([1-4])\s*-?\s*pol|\b[BCDK]\s?\d{1,3}\s*\/\s*([1-4])\b|\b([1-4])\s*\+\s*N\b/i); return m?Number(m[1]||m[3]||m[4]||m[5])+(/\+\s*N\b/i.test(t)?1:0):1; }
-function chans(t){ const m=t.match(/\b(?:DI|DO|AI|AO|DQ|AQ|DE|DA)\s?(\d{1,2})\b|\b(\d{1,2})\s?x\s?\d*\s?(?:24|230|V|DC|AC)|\b(\d{1,2})\s?(?:DI|DO|AI|AO|DQ|AQ|-?kanal|kan\.|channel)/i); const n=m?Number(m[1]||m[2]||m[3]):0; return n>0&&n<=64?n:0; }
+function chans(t){ const bk=t.match(/\bE[LP]([1-4])\d(\d)(\d)\b/); if(bk){ const d=Number(bk[3]); if(d===9) return 16; if(d===8) return 8; if(d>=1&&d<=4) return d; } const m=t.match(/\b(?:DI|DO|AI|AO|DQ|AQ|DE|DA)\s?(\d{1,2})\b|\b(\d{1,2})\s?x\s?\d*\s?(?:24|230|V|DC|AC)|\b(\d{1,2})\s?(?:DI|DO|AI|AO|DQ|AQ|-?kanal|kan\.|channel)/i); const n=m?Number(m[1]||m[2]||m[3]):0; return n>0&&n<=64?n:0; }
 function classify(t){ for(const c of CABCAT) if(c[2].test(t)) return c[0]; return 'sonst'; }
 function calcCab(pos,cfg=cabCfg()){
   let a=0,n=0; const by={};
   for(const p of pos){ if(p.off) continue; const cat=cfg.cat[p.cat]||cfg.cat.sonst; let q=Number(p.menge)||0;
     if(catUnit(p.cat)==='m'&&!/^m/i.test(p.einh||'')) q*=( /mm/i.test(p.einh||'')?0.001:cfg.mlen ); 
-    const pl=['ls','fi','motor','haupt'].includes(p.cat)?poles(p.text):1;
-    const ch=p.cat==='sps'?chans(p.text):0;
+    const fp=p.cat==='fleiste'&&String(p.text).match(/(\d{1,2})\s*-?\s*pol/i); const pl=['ls','fi','motor','haupt'].includes(p.cat)?poles(p.text):fp?Math.max(1,Number(fp[1])/2):1;
+    const ch=(p.cat==='sps'||p.cat==='busk')?chans(p.text):0;
     const am=q*cat.a*(1+0.4*(pl-1)), an=q*(ch?ch+2:cat.n*pl);
     a+=am; n+=an; const b=by[p.cat]||(by[p.cat]={q:0,a:0,n:0}); b.q+=q; b.a+=am; b.n+=an; }
   const ver=n/2; const aMin=a*(1+cfg.za/100)*cfg.ka, vMin=ver*cfg.mv*(1+cfg.zv/100)*cfg.kv;
@@ -1556,7 +1734,7 @@ function rowsToPos(rows){
   let hi=-1, cm=-1, ce=-1, ct=[];
   for(let i=0;i<Math.min(25,rows.length);i++){ const r=rows[i].map(c=>String(c).toLowerCase());
     const m=r.findIndex(c=>/^(menge|anzahl|stück|stueck|stk\.?|qty|quantity|anz\.?)$|menge|anzahl/.test(c));
-    const t=r.map((c,j)=>/bezeichnung|benennung|beschreibung|text|artikel|typ|bestell|hersteller|description|teilenummer|material/.test(c)&&j!==m?j:-1).filter(j=>j>=0);
+    const t=r.map((c,j)=>/bezeichnung|benennung|beschreibung|text|artikel|typ|bestell|hersteller|description|teilenummer|material|ident/.test(c)&&j!==m?j:-1).filter(j=>j>=0);
     if(m>=0&&t.length){ hi=i; cm=m; ct=t; ce=r.findIndex(c=>/^(einheit|me|unit|eh)$/.test(c)); break; } }
   if(hi<0) return linesToPos(rows.map(r=>r.join(' ')));
   return rows.slice(hi+1).map(r=>({menge:numDE(r[cm]),einh:ce>=0?String(r[ce]||''):'',text:ct.map(j=>String(r[j]||'').trim()).filter(Boolean).join(' · ')})).filter(p=>p.text&&p.menge>0);
@@ -1570,6 +1748,37 @@ function linesToPos(lines){ const out=[];
     else { const n=l.match(/^(\d+)\s+(\d+(?:[.,]\d+)?)\s+(.*)$/)||l.match(/^()(\d+(?:[.,]\d+)?)\s+(.*)$/); if(!n) continue; menge=numDE(n[2]); text=n[3]; }
     text=text.replace(/^\d+\s+/,'').trim(); if(menge>0&&menge<100000&&text.length>2) out.push({menge,einh,text}); }
   return out; }
+/* SAP-Stücklisten-Cockpit (Screenshot): Zeilen „POS Menge ST … Material(7-stellig) Identnummer Bezeichnung MA“ */
+function sapPos(lines){
+  const out=[]; let total=null; const seen=new Set();
+  for(let l of lines){ l=String(l).replace(/\s+/g,' ');
+    const g=l.match(/Gesamtzeilen\W*(\d+)/i); if(g){ total=Number(g[1]); continue; }
+    const m=l.match(/(\d{1,6})(?:\s*[\/|'’.]\s*(\d{1,3})|\s+(\d{1,3}))?\.?\s+(?:ST|5T|S7|St|M|MTR|PAA|STK)\b(.*)$/); if(!m) continue;
+    let pos=null, q;
+    if(m[2]||m[3]){ pos=m[1].slice(-4); q=Number(m[2]||m[3]); }
+    else { const d=m[1]; if(d.length===5){ pos=d.slice(0,4); q=Number(d.slice(4)); } else if(d.length===6){ pos=d.slice(0,4); q=Number(d.slice(4)); } else q=Number(d); }
+    const mt=m[4].match(/(\d{7,8})\b\s*(.*)$/); if(!mt) continue;
+    const mat=mt[1].slice(-7);
+    let toks=mt[2].replace(/\b(hinzu|entf)\W.*$/i,'').split(' '); const cut=toks.findIndex((t,i)=>i>0&&/^\d{1,3}[.;:]?$/.test(t)); if(cut>0) toks=toks.slice(0,cut);
+    const text=toks.filter(t=>/[A-Za-z0-9]{2}/.test(t)).join(' ').replace(/^[^A-Za-z0-9]+/,'').trim();
+    if(!text||!(q>0&&q<1000)||seen.has(mat)) continue; seen.add(mat);
+    out.push({pos,menge:q,einh:'Stk',mat,text}); }
+  return {pos:out,total};
+}
+async function readBomImages(files,onp){
+  await loadTess(); const base=new URL('./vendor/tess/',location.href).href; let cur=0;
+  const w=await Tesseract.createWorker('deu',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base.replace(/\/$/,''),workerBlobURL:false,logger:m=>{ if(m.status==='recognizing text') onp&&onp(`Bild ${cur+1}/${files.length} · ${Math.round(m.progress*100)} %`); }});
+  const all=[]; let total=null, sap=0;
+  try{ await w.setParameters({preserve_interword_spaces:'1'});
+    for(cur=0;cur<files.length;cur++){ const o=await ocrImage(w,files[cur]); URL.revokeObjectURL(o.url);
+      const rows=stapRowsFromWords(o.words,o.lines).map(r=>r.t); const r=sapPos(rows);
+      if(r.total) total=r.total;
+      if(r.pos.length>=3){ sap++; all.push(...r.pos); } else all.push(...linesToPos(o.text.split('\n'))); } }
+  finally{ await w.terminate(); }
+  const seen=new Set(), pos=[]; for(const p of all){ const k=p.mat||(p.menge+'|'+p.text); if(seen.has(k)) continue; seen.add(k); pos.push(p); }
+  pos.sort((a,b)=>(Number(a.pos)||1e9)-(Number(b.pos)||1e9));
+  return {pos,total,sap};
+}
 async function readBom(file,onp){
   const nm=file.name.toLowerCase();
   if(/\.xlsx$|\.xlsm$/.test(nm)) return rowsToPos(await xlsxRows(await file.arrayBuffer()));
@@ -1582,6 +1791,8 @@ async function readBom(file,onp){
   throw new Error('Dateityp nicht unterstützt – bitte Excel (.xlsx), CSV, PDF oder Bild');
 }
 /* --- Ansicht --- */
+let cabQ=[]; const cabUrls=new WeakMap();
+const cabUrl=f=>{ if(!cabUrls.has(f)) cabUrls.set(f,URL.createObjectURL(f)); return cabUrls.get(f); };
 function cabView(b){
   return {key:'cab',title:'Schrank berechnen',short:'Schrank',icon:'🧮',color:BCOL[b]||'#ec4899',sub:'Stückliste hochladen → geschätzte Aufbau- und Verdrahtungszeit · alles nur in diesem Browser',
     render:body=>{
@@ -1589,7 +1800,8 @@ function cabView(b){
       const r=calcCab(d.pos,cfg); const nS=d.pos.filter(p=>p.cat==='sonst'&&!p.off).length;
       const opts=sel=>CABCAT.map(([id,n])=>`<option value="${id}" ${id===sel?'selected':''}>${esc(n)}</option>`).join('');
       let h=section('Schrank',`<div class="cabf"><label>PSP-Element<input id="cPsp" value="${esc(d.psp)}" placeholder="z. B. U12345-GM1234/01-001"></label><label>Vorgang<input id="cVrg" value="${esc(d.vrg)}" placeholder="z. B. 1630"></label><label class="w">Bezeichnung<input id="cBez" value="${esc(d.bez)}" placeholder="z. B. Hauptschrank Pult 3"></label></div>
-        <div class="pup"><label class="btn primary" for="cFile">📄 Stückliste hochladen</label><input type="file" id="cFile" accept=".xlsx,.xlsm,.csv,.txt,.pdf,image/*" hidden>${d.pos.length?'<button class="btn small" id="cNew">＋ Neuer Schrank</button>':''}<span class="note">Excel (.xlsx), CSV, PDF oder Screenshot. Wird nur im Browser gelesen.</span></div><div id="cMsg"></div>`);
+        <div class="pup"><label class="btn ${cabQ.length?'':'primary'}" for="cFile">📷 ${cabQ.length?'Weitere Bilder':'Stückliste hinzufügen'}</label><input type="file" id="cFile" accept=".xlsx,.xlsm,.csv,.txt,.pdf,image/*" multiple hidden>${cabQ.length?`<button class="btn primary" id="cCalc">🧮 Berechnen <span class="cnt2">${cabQ.length}</span></button>`:''}${d.pos.length&&!cabQ.length?'<button class="btn small" id="cNew">＋ Neuer Schrank</button>':''}<span class="note">Mehrere Screenshots der Stückliste (z. B. SAP Stücklisten-Cockpit, runtergescrollt) nacheinander hinzufügen, dann <b>Berechnen</b>. Auch Excel, CSV oder PDF. Wird nur im Browser gelesen.</span></div>
+        ${cabQ.length?`<div class="cabq">${cabQ.map((f,i)=>`<div class="cqi">${/^image\//.test(f.type)?`<img src="${cabUrl(f)}" alt="">`:`<span class="cqf">📄</span>`}<small>${esc(f.name)}</small><button class="cqx" data-cq="${i}" title="Entfernen">✕</button></div>`).join('')}</div>`:''}<div id="cMsg"></div>`);
       if(d.pos.length){
         h+=`<div class="tiles cabt"><div class="tile t-U"><div class="k">Aufbau</div><div class="v">${h1(r.aH)} h</div><div class="h">Montage inkl. ${cfg.za} % Zuschlag</div></div><div class="tile t-ZA"><div class="k">Verdrahtung</div><div class="v">${h1(r.vH)} h</div><div class="h">≈ ${r.conn} Verbindungen × ${fmtN(cfg.mv)} min</div></div><div class="tile t-X"><div class="k">Gesamt</div><div class="v">${h1(r.aH+r.vH)} h</div><div class="h">≈ ${fmtN(Math.round((r.aH+r.vH)/hpd()*10)/10)} Personentage à ${hpd()} h</div></div><div class="tile ${nS?'t-K':''}"><div class="k">Positionen</div><div class="v">${d.pos.filter(p=>!p.off).length}</div><div class="h">${nS?`${nS} nicht zugeordnet ⚠`:'alle zugeordnet'}</div></div></div>`;
         const cats=Object.entries(r.by).sort((x,y)=>(y[1].a+y[1].n)-(x[1].a+x[1].n));
@@ -1614,13 +1826,20 @@ function cabView(b){
       const upd=fn=>{ const cc=getCab(); fn(cc); setCab(cc); refreshSheet(); };
       const dr=cc=>cc.draft||(cc.draft={psp:'',vrg:'',bez:'',pos:[]});
       [['cPsp','psp'],['cVrg','vrg'],['cBez','bez']].forEach(([id,k])=>body.querySelector('#'+id).onchange=e=>{ const cc=getCab(); dr(cc)[k]=e.target.value.trim(); setCab(cc); });
-      body.querySelector('#cFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; const msg=body.querySelector('#cMsg');
-        msg.innerHTML=`<div class="pst"><span class="spin"></span> Lese ${esc(f.name)} … <span id="cPct"></span></div>`;
-        try{ const pos=(await readBom(f,p=>{ const el=document.querySelector('#cPct'); if(el) el.textContent=p+' %'; })).map(p=>({...p,cat:classify(p.text)}));
-          if(!pos.length) throw new Error('Keine Positionen mit Menge gefunden – bitte Excel mit Spalten „Menge“ und „Bezeichnung“ verwenden');
-          const cc=getCab(); const o=dr(cc); o.pos=pos; o.file=f.name; if(!o.bez) o.bez=f.name.replace(/\.[^.]+$/,''); ['psp','vrg','bez'].forEach(k=>{ const v=body.querySelector('#c'+k[0].toUpperCase()+k.slice(1))?.value.trim(); if(v) o[k]=v; });
-          setCab(cc); refreshSheet(); toast(`${pos.length} Positionen gelesen`); }
-        catch(err){ const m2=document.querySelector('#cMsg'); if(m2) m2.innerHTML=`<div class="pst warn">${esc(err.message||String(err))}</div>`; } };
+      body.querySelector('#cFile').onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; if(!fs.length) return; cabQ.push(...fs); refreshSheet(); };
+      body.querySelectorAll('[data-cq]').forEach(x=>x.onclick=()=>{ const f=cabQ.splice(+x.dataset.cq,1)[0]; if(f&&cabUrls.has(f)) URL.revokeObjectURL(cabUrls.get(f)); refreshSheet(); });
+      body.querySelector('#cCalc')?.addEventListener('click',async()=>{ const files=[...cabQ]; if(!files.length) return; const msg=body.querySelector('#cMsg'); const btn=body.querySelector('#cCalc'); btn.disabled=true;
+        msg.innerHTML=`<div class="pst"><span class="spin"></span> Lese ${files.length} Datei${files.length>1?'en':''} … <span id="cPct"></span></div>`;
+        const prog=t=>{ const el=document.querySelector('#cPct'); if(el) el.textContent=t; };
+        try{ const imgs=files.filter(f=>/^image\//.test(f.type)), docs=files.filter(f=>!/^image\//.test(f.type)); let pos=[], info='';
+          for(const f of docs) pos.push(...await readBom(f,p=>prog(p+' %')));
+          if(imgs.length){ const r=await readBomImages(imgs,prog); pos.push(...r.pos); if(r.total) info=` – ${r.pos.length} von ${r.total} Zeilen erkannt${r.pos.length<r.total?', fehlende bitte in der Tabelle prüfen oder sauberen Screenshot nachlegen':''}`; }
+          pos=pos.map(p=>({...p,cat:classify(p.text)}));
+          if(!pos.length) throw new Error('Keine Positionen mit Menge gefunden – bitte Screenshot (Windows + Umschalt + S) statt Handyfoto, oder Excel mit „Menge“ und „Bezeichnung“');
+          const cc=getCab(); const o=dr(cc); o.pos=pos; o.file=files.map(f=>f.name).join(', '); ['psp','vrg','bez'].forEach(k=>{ const v=body.querySelector('#c'+k[0].toUpperCase()+k.slice(1))?.value.trim(); if(v) o[k]=v; }); if(!o.bez) o.bez=files[0].name.replace(/\.[^.]+$/,'');
+          setCab(cc); cabQ.forEach(f=>cabUrls.has(f)&&URL.revokeObjectURL(cabUrls.get(f))); cabQ=[]; refreshSheet();
+          const m2=document.querySelector('#cMsg'); if(m2) m2.innerHTML=`<div class="pst ok">✓ ${pos.length} Positionen gelesen${info}</div>`; toast(`${pos.length} Positionen gelesen`); }
+        catch(err){ const m2=document.querySelector('#cMsg'); if(m2) m2.innerHTML=`<div class="pst warn">${esc(err.message||String(err))}</div>`; const b2=document.querySelector('#cCalc'); if(b2) b2.disabled=false; } });
       body.querySelector('#cNew')?.addEventListener('click',()=>upd(cc=>{ cc.draft={psp:'',vrg:'',bez:'',pos:[]}; }));
       body.querySelectorAll('.cCat').forEach(s=>s.onchange=()=>upd(cc=>{ dr(cc).pos[+s.dataset.i].cat=s.value; }));
       body.querySelectorAll('.cOn').forEach(s=>s.onchange=()=>upd(cc=>{ dr(cc).pos[+s.dataset.i].off=!s.checked; }));
