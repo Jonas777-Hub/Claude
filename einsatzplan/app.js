@@ -1663,10 +1663,14 @@ const getCab=()=>{ try{ return JSON.parse(localStorage.getItem(CAB_KEY))||{}; }c
 const setCab=c=>{ try{ localStorage.setItem(CAB_KEY,JSON.stringify(c)); }catch(e){ toast('Speichern fehlgeschlagen – Browser-Speicher voll?'); } };
 /* Kategorie: id, Name, Erkennung, Aufbau-Minuten je Stück (bzw. je Meter), Anschlüsse im Schrank je Stück, Einheit */
 const CABCAT=[
- ['end','Endhalter / Abdeckung',/end(halter|winkel|klammer|platte|deckel)|abdeckplatte|\bE\/UK|\bCLIPFIX|\bD-(UT|PT|ST)/i,.3,0],
+ ['end','Endhalter / Abdeckung',/end(halter|winkel|klammer|platte|deckel|kappe)|\bEL ?9011|abdeckplatte|\bE\/UK|\bCLIPFIX|\bD-(UT|PT|ST)/i,.3,0],
  ['bruecke','Brücke / Querverbinder',/brücke|bruecke|querverbind|\bFBS\b|\bFBST?\b|jumper|\bEB \d/i,.4,0],
+ ['busk','Busklemme / E/A-Klemme',/busfunktionsklemme|busklemme|e\/a-klemme|(?<![\dA-DG-Z])[EK][LS]\d{4}|\bEP\d{4}|\bKL\d{4}|\b750-\d{3}|\b753-\d{3}/i,1.5,6],
+ ['fleiste','Federleiste / Stecker',/federle|stiftleiste|steckerleiste|buchsenleiste|\b769-\d{3}\/|\b2092-|\b231-/i,.5,2],
+ ['entst','Entstörglied / Aufsteckmodul',/entstör|ri?c-?glied|varistor|überspannungsbegrenz|\b3RT29\d6|\b3RT\d916/i,.5,0],
+ ['leitung','Leitung / Kabel (konfektioniert)',/leitung(?!s(schutz|kanal))|\bkabel\b|patchkabel|\bC9900-|\bZK\d{4}|\bGK\d{5}/i,4,2],
  ['etage','Etagenklemme',/etagen|doppelstock|mehrstock|\bUTTB|\bPTTB|\bSTTB/i,1,2],
- ['klemme','Reihenklemme',/klemme|reihenkl|terminal block|\b(UT|PT|ST|UK|PIT)\s?\d|\b200[12]-|\b28[0-2]-|\bWDU|\bZDU/i,.8,1],
+ ['klemme','Reihenklemme',/klemme|reihenkl|terminal block|\b(UT|PT|ST|UK|PIT)\s?\d|\b200[12]-|\b28[0-2]-|\bWDU|\bZDU|(?<!\d)1[0-9]{9}(?!\d)/i,.8,1],
  ['fi','FI / RCD',/\bFI\b|fehlerstrom|\bRCD|\bRCBO|\bFIP\b|\b5SV/i,4,4],
  ['ls','Leitungsschutzschalter',/leitungsschutz|sicherungsautomat|\bLS[- ]?schalter|\bMCB\b|\bFAZ|\bS20[1-4]|\b5SY|\bPL[67]-/i,2.5,2],
  ['motor','Motorschutzschalter',/motorschutz|\bPKZ|\b3RV|\bGV2|\bMS1[13]\d/i,4,6],
@@ -1674,8 +1678,8 @@ const CABCAT=[
  ['schuetz','Schütz',/schütz|schuetz|contactor|\b3RT|\b3RH|\bDIL[AM]|\bLC1|\bAF\d/i,3,8],
  ['relais','Relais / Koppelrelais',/relais|relay|koppel|optokoppler|\bPLC-[RO]|\bRIF\b|\b3RQ|\b78[89]-|\b85[78]-/i,1.5,5],
  ['nt','Netzteil',/netzteil|stromversorgung|power supply|\bQUINT|\bSITOP|\bTRIO|\b787-/i,6,6],
- ['fu','Umrichter / Antrieb',/umrichter|frequenz|servo|antriebsregler|\bG1[12]0|\bVLT|\bACS\d|\bSINAMICS|\bMOVI/i,20,12],
- ['sps','SPS / E/A-Modul',/\bSPS\b|\bCPU\b|\bPLC\b|baugruppe|E\/A|\bI\/O|\bIO-|digital|analog|\bET ?200|\b6ES7|\b75[03]-|buskoppler|feldbus|eingangs|ausgangs/i,4,12],
+ ['fu','Umrichter / Antrieb',/umrichter|frequenz|servo|antriebsregler|leistungsmodul|einspeisemodul|\bAX\d{4}|\bG1[12]0|\bVLT|\bACS\d|\bSINAMICS|\bMOVI/i,20,12],
+ ['sps','SPS / E/A-Modul',/\bSPS\b|\bCPU\b|\bPLC\b|\bPC\b|industrie-?pc|\bC60\d\d|\bEK1\d{3}|anschaltung|baugruppe|E\/A|\bI\/O|\bIO-|digital|analog|\bET ?200|\b6ES7|\b75[03]-|buskoppler|feldbus|eingangs|ausgangs/i,4,12],
  ['haupt','Haupt- / Lasttrennschalter',/hauptschalter|lasttrenn|trennschalter|reparaturschalter|\b3LD|\b3KD|\bP[13]-\d/i,12,6],
  ['trafo','Trafo',/transformator|\btrafo/i,15,4],
  ['befehl','Taster / Leuchtmelder / Not-Halt',/taster|leuchtmelder|not-?halt|not-?aus|wahlschalter|schlüsselschalter|signalleuchte|befehlsgerät|\b3SU|\bM22|\bXB[45]/i,6,3],
@@ -1686,7 +1690,7 @@ const CABCAT=[
  ['kanal','Kabelkanal',/kabelkanal|verdrahtungskanal|leitungskanal|\bkanal\b|wiring duct/i,6,0,'m'],
  ['schiene','Tragschiene',/tragschiene|hutschiene|normschiene|din rail|\b(TS|NS) ?35/i,4,0,'m'],
  ['verschr','Kabelverschraubung',/verschraubung|kabelverschr|skintop|kabeleinführ|kabeldurchführ/i,3,0],
- ['schrank','Schrank / Montageplatte',/schrank|gehäuse|montageplatte|sockel|\bVX ?25|\bAE ?1|\bTS ?8/i,45,0],
+ ['schrank','Schrank / Montageplatte',/schrank|gehäuse|montageplatte|^\S*\s*platte\b|\bplatte$|sockel|\bVX ?25|\bAE ?1|\bTS ?8/i,45,0],
  ['klein','Kleinteile / Zubehör',/schild|beschriftung|marker|kabelbinder|schraube|mutter|scheibe|aderendhülse|hülse|label|halter|winkel|clip|abstandsbolzen|zubehör|erdungsband|erdung|blende|bezeichnung/i,.3,0],
  ['sonst','Sonstiges – bitte zuordnen',/$^/,3,2]];
 const CABDEF={mv:4,za:15,zv:10,ka:1,kv:1,mlen:2};
@@ -1694,14 +1698,14 @@ function cabCfg(){ const c=getCab().cfg||{}; const cat={}; CABCAT.forEach(([id,,
 const catName=id=>(CABCAT.find(c=>c[0]===id)||[])[1]||id;
 const catUnit=id=>(CABCAT.find(c=>c[0]===id)||[])[5]||'Stk';
 function poles(t){ const m=t.match(/\b([1-4])\s*-?\s*(pol|polig|P\b|p\b)|\/\s*([1-4])\s*-?\s*pol|\b[BCDK]\s?\d{1,3}\s*\/\s*([1-4])\b|\b([1-4])\s*\+\s*N\b/i); return m?Number(m[1]||m[3]||m[4]||m[5])+(/\+\s*N\b/i.test(t)?1:0):1; }
-function chans(t){ const m=t.match(/\b(?:DI|DO|AI|AO|DQ|AQ|DE|DA)\s?(\d{1,2})\b|\b(\d{1,2})\s?x\s?\d*\s?(?:24|230|V|DC|AC)|\b(\d{1,2})\s?(?:DI|DO|AI|AO|DQ|AQ|-?kanal|kan\.|channel)/i); const n=m?Number(m[1]||m[2]||m[3]):0; return n>0&&n<=64?n:0; }
+function chans(t){ const bk=t.match(/\bE[LP]([1-4])\d(\d)(\d)\b/); if(bk){ const d=Number(bk[3]); if(d===9) return 16; if(d===8) return 8; if(d>=1&&d<=4) return d; } const m=t.match(/\b(?:DI|DO|AI|AO|DQ|AQ|DE|DA)\s?(\d{1,2})\b|\b(\d{1,2})\s?x\s?\d*\s?(?:24|230|V|DC|AC)|\b(\d{1,2})\s?(?:DI|DO|AI|AO|DQ|AQ|-?kanal|kan\.|channel)/i); const n=m?Number(m[1]||m[2]||m[3]):0; return n>0&&n<=64?n:0; }
 function classify(t){ for(const c of CABCAT) if(c[2].test(t)) return c[0]; return 'sonst'; }
 function calcCab(pos,cfg=cabCfg()){
   let a=0,n=0; const by={};
   for(const p of pos){ if(p.off) continue; const cat=cfg.cat[p.cat]||cfg.cat.sonst; let q=Number(p.menge)||0;
     if(catUnit(p.cat)==='m'&&!/^m/i.test(p.einh||'')) q*=( /mm/i.test(p.einh||'')?0.001:cfg.mlen ); 
-    const pl=['ls','fi','motor','haupt'].includes(p.cat)?poles(p.text):1;
-    const ch=p.cat==='sps'?chans(p.text):0;
+    const fp=p.cat==='fleiste'&&String(p.text).match(/(\d{1,2})\s*-?\s*pol/i); const pl=['ls','fi','motor','haupt'].includes(p.cat)?poles(p.text):fp?Math.max(1,Number(fp[1])/2):1;
+    const ch=(p.cat==='sps'||p.cat==='busk')?chans(p.text):0;
     const am=q*cat.a*(1+0.4*(pl-1)), an=q*(ch?ch+2:cat.n*pl);
     a+=am; n+=an; const b=by[p.cat]||(by[p.cat]={q:0,a:0,n:0}); b.q+=q; b.a+=am; b.n+=an; }
   const ver=n/2; const aMin=a*(1+cfg.za/100)*cfg.ka, vMin=ver*cfg.mv*(1+cfg.zv/100)*cfg.kv;
@@ -1730,7 +1734,7 @@ function rowsToPos(rows){
   let hi=-1, cm=-1, ce=-1, ct=[];
   for(let i=0;i<Math.min(25,rows.length);i++){ const r=rows[i].map(c=>String(c).toLowerCase());
     const m=r.findIndex(c=>/^(menge|anzahl|stück|stueck|stk\.?|qty|quantity|anz\.?)$|menge|anzahl/.test(c));
-    const t=r.map((c,j)=>/bezeichnung|benennung|beschreibung|text|artikel|typ|bestell|hersteller|description|teilenummer|material/.test(c)&&j!==m?j:-1).filter(j=>j>=0);
+    const t=r.map((c,j)=>/bezeichnung|benennung|beschreibung|text|artikel|typ|bestell|hersteller|description|teilenummer|material|ident/.test(c)&&j!==m?j:-1).filter(j=>j>=0);
     if(m>=0&&t.length){ hi=i; cm=m; ct=t; ce=r.findIndex(c=>/^(einheit|me|unit|eh)$/.test(c)); break; } }
   if(hi<0) return linesToPos(rows.map(r=>r.join(' ')));
   return rows.slice(hi+1).map(r=>({menge:numDE(r[cm]),einh:ce>=0?String(r[ce]||''):'',text:ct.map(j=>String(r[j]||'').trim()).filter(Boolean).join(' · ')})).filter(p=>p.text&&p.menge>0);
@@ -1744,6 +1748,37 @@ function linesToPos(lines){ const out=[];
     else { const n=l.match(/^(\d+)\s+(\d+(?:[.,]\d+)?)\s+(.*)$/)||l.match(/^()(\d+(?:[.,]\d+)?)\s+(.*)$/); if(!n) continue; menge=numDE(n[2]); text=n[3]; }
     text=text.replace(/^\d+\s+/,'').trim(); if(menge>0&&menge<100000&&text.length>2) out.push({menge,einh,text}); }
   return out; }
+/* SAP-Stücklisten-Cockpit (Screenshot): Zeilen „POS Menge ST … Material(7-stellig) Identnummer Bezeichnung MA“ */
+function sapPos(lines){
+  const out=[]; let total=null; const seen=new Set();
+  for(let l of lines){ l=String(l).replace(/\s+/g,' ');
+    const g=l.match(/Gesamtzeilen\W*(\d+)/i); if(g){ total=Number(g[1]); continue; }
+    const m=l.match(/(\d{1,6})(?:\s*[\/|'’.]\s*(\d{1,3})|\s+(\d{1,3}))?\.?\s+(?:ST|5T|S7|St|M|MTR|PAA|STK)\b(.*)$/); if(!m) continue;
+    let pos=null, q;
+    if(m[2]||m[3]){ pos=m[1].slice(-4); q=Number(m[2]||m[3]); }
+    else { const d=m[1]; if(d.length===5){ pos=d.slice(0,4); q=Number(d.slice(4)); } else if(d.length===6){ pos=d.slice(0,4); q=Number(d.slice(4)); } else q=Number(d); }
+    const mt=m[4].match(/(\d{7,8})\b\s*(.*)$/); if(!mt) continue;
+    const mat=mt[1].slice(-7);
+    let toks=mt[2].replace(/\b(hinzu|entf)\W.*$/i,'').split(' '); const cut=toks.findIndex((t,i)=>i>0&&/^\d{1,3}[.;:]?$/.test(t)); if(cut>0) toks=toks.slice(0,cut);
+    const text=toks.filter(t=>/[A-Za-z0-9]{2}/.test(t)).join(' ').replace(/^[^A-Za-z0-9]+/,'').trim();
+    if(!text||!(q>0&&q<1000)||seen.has(mat)) continue; seen.add(mat);
+    out.push({pos,menge:q,einh:'Stk',mat,text}); }
+  return {pos:out,total};
+}
+async function readBomImages(files,onp){
+  await loadTess(); const base=new URL('./vendor/tess/',location.href).href; let cur=0;
+  const w=await Tesseract.createWorker('deu',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base.replace(/\/$/,''),workerBlobURL:false,logger:m=>{ if(m.status==='recognizing text') onp&&onp(`Bild ${cur+1}/${files.length} · ${Math.round(m.progress*100)} %`); }});
+  const all=[]; let total=null, sap=0;
+  try{ await w.setParameters({preserve_interword_spaces:'1'});
+    for(cur=0;cur<files.length;cur++){ const o=await ocrImage(w,files[cur]); URL.revokeObjectURL(o.url);
+      const rows=stapRowsFromWords(o.words,o.lines).map(r=>r.t); const r=sapPos(rows);
+      if(r.total) total=r.total;
+      if(r.pos.length>=3){ sap++; all.push(...r.pos); } else all.push(...linesToPos(o.text.split('\n'))); } }
+  finally{ await w.terminate(); }
+  const seen=new Set(), pos=[]; for(const p of all){ const k=p.mat||(p.menge+'|'+p.text); if(seen.has(k)) continue; seen.add(k); pos.push(p); }
+  pos.sort((a,b)=>(Number(a.pos)||1e9)-(Number(b.pos)||1e9));
+  return {pos,total,sap};
+}
 async function readBom(file,onp){
   const nm=file.name.toLowerCase();
   if(/\.xlsx$|\.xlsm$/.test(nm)) return rowsToPos(await xlsxRows(await file.arrayBuffer()));
@@ -1756,6 +1791,8 @@ async function readBom(file,onp){
   throw new Error('Dateityp nicht unterstützt – bitte Excel (.xlsx), CSV, PDF oder Bild');
 }
 /* --- Ansicht --- */
+let cabQ=[]; const cabUrls=new WeakMap();
+const cabUrl=f=>{ if(!cabUrls.has(f)) cabUrls.set(f,URL.createObjectURL(f)); return cabUrls.get(f); };
 function cabView(b){
   return {key:'cab',title:'Schrank berechnen',short:'Schrank',icon:'🧮',color:BCOL[b]||'#ec4899',sub:'Stückliste hochladen → geschätzte Aufbau- und Verdrahtungszeit · alles nur in diesem Browser',
     render:body=>{
@@ -1763,7 +1800,8 @@ function cabView(b){
       const r=calcCab(d.pos,cfg); const nS=d.pos.filter(p=>p.cat==='sonst'&&!p.off).length;
       const opts=sel=>CABCAT.map(([id,n])=>`<option value="${id}" ${id===sel?'selected':''}>${esc(n)}</option>`).join('');
       let h=section('Schrank',`<div class="cabf"><label>PSP-Element<input id="cPsp" value="${esc(d.psp)}" placeholder="z. B. U12345-GM1234/01-001"></label><label>Vorgang<input id="cVrg" value="${esc(d.vrg)}" placeholder="z. B. 1630"></label><label class="w">Bezeichnung<input id="cBez" value="${esc(d.bez)}" placeholder="z. B. Hauptschrank Pult 3"></label></div>
-        <div class="pup"><label class="btn primary" for="cFile">📄 Stückliste hochladen</label><input type="file" id="cFile" accept=".xlsx,.xlsm,.csv,.txt,.pdf,image/*" hidden>${d.pos.length?'<button class="btn small" id="cNew">＋ Neuer Schrank</button>':''}<span class="note">Excel (.xlsx), CSV, PDF oder Screenshot. Wird nur im Browser gelesen.</span></div><div id="cMsg"></div>`);
+        <div class="pup"><label class="btn ${cabQ.length?'':'primary'}" for="cFile">📷 ${cabQ.length?'Weitere Bilder':'Stückliste hinzufügen'}</label><input type="file" id="cFile" accept=".xlsx,.xlsm,.csv,.txt,.pdf,image/*" multiple hidden>${cabQ.length?`<button class="btn primary" id="cCalc">🧮 Berechnen <span class="cnt2">${cabQ.length}</span></button>`:''}${d.pos.length&&!cabQ.length?'<button class="btn small" id="cNew">＋ Neuer Schrank</button>':''}<span class="note">Mehrere Screenshots der Stückliste (z. B. SAP Stücklisten-Cockpit, runtergescrollt) nacheinander hinzufügen, dann <b>Berechnen</b>. Auch Excel, CSV oder PDF. Wird nur im Browser gelesen.</span></div>
+        ${cabQ.length?`<div class="cabq">${cabQ.map((f,i)=>`<div class="cqi">${/^image\//.test(f.type)?`<img src="${cabUrl(f)}" alt="">`:`<span class="cqf">📄</span>`}<small>${esc(f.name)}</small><button class="cqx" data-cq="${i}" title="Entfernen">✕</button></div>`).join('')}</div>`:''}<div id="cMsg"></div>`);
       if(d.pos.length){
         h+=`<div class="tiles cabt"><div class="tile t-U"><div class="k">Aufbau</div><div class="v">${h1(r.aH)} h</div><div class="h">Montage inkl. ${cfg.za} % Zuschlag</div></div><div class="tile t-ZA"><div class="k">Verdrahtung</div><div class="v">${h1(r.vH)} h</div><div class="h">≈ ${r.conn} Verbindungen × ${fmtN(cfg.mv)} min</div></div><div class="tile t-X"><div class="k">Gesamt</div><div class="v">${h1(r.aH+r.vH)} h</div><div class="h">≈ ${fmtN(Math.round((r.aH+r.vH)/hpd()*10)/10)} Personentage à ${hpd()} h</div></div><div class="tile ${nS?'t-K':''}"><div class="k">Positionen</div><div class="v">${d.pos.filter(p=>!p.off).length}</div><div class="h">${nS?`${nS} nicht zugeordnet ⚠`:'alle zugeordnet'}</div></div></div>`;
         const cats=Object.entries(r.by).sort((x,y)=>(y[1].a+y[1].n)-(x[1].a+x[1].n));
@@ -1788,13 +1826,20 @@ function cabView(b){
       const upd=fn=>{ const cc=getCab(); fn(cc); setCab(cc); refreshSheet(); };
       const dr=cc=>cc.draft||(cc.draft={psp:'',vrg:'',bez:'',pos:[]});
       [['cPsp','psp'],['cVrg','vrg'],['cBez','bez']].forEach(([id,k])=>body.querySelector('#'+id).onchange=e=>{ const cc=getCab(); dr(cc)[k]=e.target.value.trim(); setCab(cc); });
-      body.querySelector('#cFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; const msg=body.querySelector('#cMsg');
-        msg.innerHTML=`<div class="pst"><span class="spin"></span> Lese ${esc(f.name)} … <span id="cPct"></span></div>`;
-        try{ const pos=(await readBom(f,p=>{ const el=document.querySelector('#cPct'); if(el) el.textContent=p+' %'; })).map(p=>({...p,cat:classify(p.text)}));
-          if(!pos.length) throw new Error('Keine Positionen mit Menge gefunden – bitte Excel mit Spalten „Menge“ und „Bezeichnung“ verwenden');
-          const cc=getCab(); const o=dr(cc); o.pos=pos; o.file=f.name; if(!o.bez) o.bez=f.name.replace(/\.[^.]+$/,''); ['psp','vrg','bez'].forEach(k=>{ const v=body.querySelector('#c'+k[0].toUpperCase()+k.slice(1))?.value.trim(); if(v) o[k]=v; });
-          setCab(cc); refreshSheet(); toast(`${pos.length} Positionen gelesen`); }
-        catch(err){ const m2=document.querySelector('#cMsg'); if(m2) m2.innerHTML=`<div class="pst warn">${esc(err.message||String(err))}</div>`; } };
+      body.querySelector('#cFile').onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; if(!fs.length) return; cabQ.push(...fs); refreshSheet(); };
+      body.querySelectorAll('[data-cq]').forEach(x=>x.onclick=()=>{ const f=cabQ.splice(+x.dataset.cq,1)[0]; if(f&&cabUrls.has(f)) URL.revokeObjectURL(cabUrls.get(f)); refreshSheet(); });
+      body.querySelector('#cCalc')?.addEventListener('click',async()=>{ const files=[...cabQ]; if(!files.length) return; const msg=body.querySelector('#cMsg'); const btn=body.querySelector('#cCalc'); btn.disabled=true;
+        msg.innerHTML=`<div class="pst"><span class="spin"></span> Lese ${files.length} Datei${files.length>1?'en':''} … <span id="cPct"></span></div>`;
+        const prog=t=>{ const el=document.querySelector('#cPct'); if(el) el.textContent=t; };
+        try{ const imgs=files.filter(f=>/^image\//.test(f.type)), docs=files.filter(f=>!/^image\//.test(f.type)); let pos=[], info='';
+          for(const f of docs) pos.push(...await readBom(f,p=>prog(p+' %')));
+          if(imgs.length){ const r=await readBomImages(imgs,prog); pos.push(...r.pos); if(r.total) info=` – ${r.pos.length} von ${r.total} Zeilen erkannt${r.pos.length<r.total?', fehlende bitte in der Tabelle prüfen oder sauberen Screenshot nachlegen':''}`; }
+          pos=pos.map(p=>({...p,cat:classify(p.text)}));
+          if(!pos.length) throw new Error('Keine Positionen mit Menge gefunden – bitte Screenshot (Windows + Umschalt + S) statt Handyfoto, oder Excel mit „Menge“ und „Bezeichnung“');
+          const cc=getCab(); const o=dr(cc); o.pos=pos; o.file=files.map(f=>f.name).join(', '); ['psp','vrg','bez'].forEach(k=>{ const v=body.querySelector('#c'+k[0].toUpperCase()+k.slice(1))?.value.trim(); if(v) o[k]=v; }); if(!o.bez) o.bez=files[0].name.replace(/\.[^.]+$/,'');
+          setCab(cc); cabQ.forEach(f=>cabUrls.has(f)&&URL.revokeObjectURL(cabUrls.get(f))); cabQ=[]; refreshSheet();
+          const m2=document.querySelector('#cMsg'); if(m2) m2.innerHTML=`<div class="pst ok">✓ ${pos.length} Positionen gelesen${info}</div>`; toast(`${pos.length} Positionen gelesen`); }
+        catch(err){ const m2=document.querySelector('#cMsg'); if(m2) m2.innerHTML=`<div class="pst warn">${esc(err.message||String(err))}</div>`; const b2=document.querySelector('#cCalc'); if(b2) b2.disabled=false; } });
       body.querySelector('#cNew')?.addEventListener('click',()=>upd(cc=>{ cc.draft={psp:'',vrg:'',bez:'',pos:[]}; }));
       body.querySelectorAll('.cCat').forEach(s=>s.onchange=()=>upd(cc=>{ dr(cc).pos[+s.dataset.i].cat=s.value; }));
       body.querySelectorAll('.cOn').forEach(s=>s.onchange=()=>upd(cc=>{ dr(cc).pos[+s.dataset.i].off=!s.checked; }));
