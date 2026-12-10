@@ -618,11 +618,20 @@ const pdfInput=document.getElementById('filePdf');
 document.getElementById('btnPdf2').onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); pdfInput.click(); } };
 pdfInput.onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f) loadPdfFile(f); };
 let dragDepth=0;
-addEventListener('dragenter',e=>{ if([...(e.dataTransfer?.types||[])].includes('Files')){ dragDepth++; document.body.classList.add('filedrag'); } });
-addEventListener('dragleave',e=>{ if([...(e.dataTransfer?.types||[])].includes('Files') && --dragDepth<=0){ dragDepth=0; document.body.classList.remove('filedrag'); } });
-addEventListener('dragover',e=>{ if([...(e.dataTransfer?.types||[])].includes('Files')) e.preventDefault(); });
-addEventListener('drop',e=>{ const f=e.dataTransfer?.files?.[0]; if(!f) return; e.preventDefault(); dragDepth=0; document.body.classList.remove('filedrag');
-  if(/\.json$/i.test(f.name)) importJson(f); else loadPdfFile(f); });
+/* Dateien per Drag & Drop: im offenen Fenster auf jedes Upload-Feld (Wochenprogramm, Produktionssitzung, Schrank …), sonst PDF/Sicherung */
+const isFileDrag=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+function dropZoneAt(t){ for(let el=t; el&&el!==document.body; el=el.parentElement){ if(el.matches?.('.pup,.pvl,.sec2,.psx')&&el.querySelector('input[type=file]')) return el; if(el.classList?.contains('sheet')) break; } return null; }
+let dzCur=null; const dzSet=z=>{ if(dzCur===z) return; dzCur?.classList.remove('dz'); dzCur=z; z?.classList.add('dz'); };
+addEventListener('dragenter',e=>{ if(isFileDrag(e)&&!sheet.bg){ dragDepth++; document.body.classList.add('filedrag'); } });
+addEventListener('dragleave',e=>{ if(isFileDrag(e) && --dragDepth<=0){ dragDepth=0; document.body.classList.remove('filedrag'); } if(isFileDrag(e)&&!e.relatedTarget) dzSet(null); });
+addEventListener('dragover',e=>{ if(!isFileDrag(e)) return; e.preventDefault(); if(sheet.bg){ const z=dropZoneAt(e.target); dzSet(z); e.dataTransfer.dropEffect=z?'copy':'none'; } });
+addEventListener('drop',e=>{ const fs=e.dataTransfer?.files; if(!fs||!fs.length) return; e.preventDefault(); dragDepth=0; document.body.classList.remove('filedrag');
+  if(sheet.bg){ const z=dropZoneAt(e.target); dzSet(null); if(!z){ toast('Bitte direkt auf ein Upload-Feld ziehen'); return; }
+    const inp=z.querySelector('input[type=file]'); const acc=(inp.accept||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+    const ok=[...fs].filter(f=>!acc.length||acc.some(a=>a.endsWith('/*')?f.type.startsWith(a.slice(0,-1)):a.startsWith('.')?f.name.toLowerCase().endsWith(a):f.type===a));
+    if(!ok.length){ toast('Dieser Dateityp passt hier nicht'); return; } if(ok.length<fs.length) toast(`${fs.length-ok.length} Datei(en) übersprungen – falscher Typ`);
+    const dt=new DataTransfer(); (inp.multiple?ok:ok.slice(0,1)).forEach(f=>dt.items.add(f)); inp.files=dt.files; inp.dispatchEvent(new Event('change',{bubbles:true})); return; }
+  const f=fs[0]; if(/\.json$/i.test(f.name)) importJson(f); else loadPdfFile(f); });
 async function loadPdfFile(file){
   if(!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)){ toast('Bitte eine PDF-Datei wählen'); return; }
   const ov=document.getElementById('loading'); const msg=document.getElementById('loadingMsg');
@@ -1482,6 +1491,7 @@ function psStore(b,allOps,allDays,texts,shots,ok){
   nb.innerHTML=`<div class="pocr">${shots}<div class="pinfo">${msg}<details><summary>Erkannter Text</summary><pre>${esc(texts.join('\n---\n'))}</pre></details></div></div>`;
   nb.querySelectorAll('[data-psp]').forEach(x=>x.onclick=()=>{ const [k,kw]=x.dataset.psp.split('|'); openSheet(projView(b,Number(kw),k),true); });
 }
+let psQ=[];
 function psSection(b){
   const pr=getProg(); const all=Object.entries(pr[b]?.ps||{}).sort((x,y)=>y[0].localeCompare(x[0],undefined,{numeric:true}));
   const T=psTarget(); const cur=pr[b]?.ps?.[T.key];
@@ -1494,8 +1504,9 @@ function psSection(b){
         <td>${wp!=null?`${fmtN(wp)} h<small>${e.soll-wp>=0?'+':''}${fmtN(Math.round((e.soll-wp)*10)/10)} h zur Planung</small>`:'<small>–</small>'}</td>
         <td class="nw"><button class="lnk" data-psp="${key}|${e.kw}">🏭 ${e.rows.length}</button> <button class="lnk del" data-psdel="${key}">🗑</button></td></tr>`; }).join('');
   return `<details class="pvl psx" ${pr.psOpen?'open':''}><summary><b>🏭 Produktionssitzung</b> <span class="note">– das verbindliche Programm, das sicher geschafft werden muss</span>${cur?` <span class="psb ${psLocked(cur)?'lk':''}">KW ${cur.kw}: ${fmtN(cur.soll)} h</span>`:''}</summary>
-    <div class="pup"><label class="btn primary" for="psFile">📷 Produktionssitzung hochladen</label><input type="file" id="psFile" accept="image/*,.xlsx,.xlsm,.csv" multiple hidden>${(()=>{ const l=pr[b]?.psLast; const e=l&&pr[b]?.[l.t]?.[l.key]; return e?`<button class="btn" id="psDel" data-tip="Zuletzt hochgeladenes Bild samt Auswertung entfernen">🗑 Bild löschen</button>`:''; })()}
+    <div class="pup"><label class="btn ${psQ.length?'':'primary'}" for="psFile">📷 ${psQ.length?'Weitere Bilder':'Bilder hinzufügen'}</label>${psQ.length?`<button class="btn primary" id="psGo">🔍 Analysieren <span class="cnt2">${psQ.length}</span></button>`:''}<input type="file" id="psFile" accept="image/*,.xlsx,.xlsm,.csv" multiple hidden>${(()=>{ const l=pr[b]?.psLast; const e=l&&pr[b]?.[l.t]?.[l.key]; return e?`<button class="btn" id="psDel" data-tip="Zuletzt hochgeladenes Bild samt Auswertung entfernen">🗑 Bild löschen</button>`:''; })()}
       <span class="note"><b>Power-BI-Bericht</b> („Rückblick Produktionssitzung“, Screenshot oder Excel-Export) → Fertigstellung in %. <b>Steuertafel</b>: Mittwoch früh hochladen. Gilt für <b>KW ${T.kw}</b> (ab Mo ${fmt(T.mon)}). Bis <b>Mo ${fmt(T.mon)} 13:00</b> kannst du noch aktualisieren (einfach neu hochladen) – danach ist das Programm festgeschrieben. Gezählt werden alle Vorgänge mit Termin bis Ende KW ${T.kw}.</span></div>
+    ${psQ.length?`<div class="cabq">${psQ.map((f,i)=>`<div class="cqi">${/^image\//.test(f.type)?`<img src="${cabUrl(f)}" alt="">`:`<span class="cqf">📄</span>`}<small>${esc(f.name)}</small><button class="cqx" data-psq="${i}" title="Entfernen">✕</button></div>`).join('')}</div>`:''}
     <div id="psOcr"></div>
     ${pbiSection(b)}
     ${all.length?`<div class="ptw"><table class="ptbl pstbl"><thead><tr><th>Woche</th><th>Verbindlich</th><th>Kapazität</th><th>Auslastung</th><th>Wochen&shy;programm</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:(Object.keys(pr[b]?.pbi||{}).length?'':'<div class="note">Noch keine Produktionssitzung hochgeladen.</div>')}</details>`;
@@ -1503,8 +1514,12 @@ function psSection(b){
 function psWire(body,b){
   const det=body.querySelector('.psx'); if(!det) return;
   det.addEventListener('toggle',()=>{ const pr=getProg(); if(!!pr.psOpen!==det.open){ pr.psOpen=det.open; setProg(pr); } });
-  body.querySelector('#psFile').onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; const img=fs.filter(f=>/^image\//.test(f.type)), tab=fs.filter(f=>!/^image\//.test(f.type));
-    if(tab.length) pbiUploadSheet(tab,b,body); else if(img.length) progUpload(img,b,body,'ps'); };
+  body.querySelector('#psFile').onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; if(!fs.length) return; psQ.push(...fs); const pr=getProg(); pr.psOpen=true; setProg(pr); refreshSheet(); };
+  body.querySelectorAll('[data-psq]').forEach(x=>x.onclick=()=>{ const f=psQ.splice(+x.dataset.psq,1)[0]; if(f&&cabUrls.has(f)) URL.revokeObjectURL(cabUrls.get(f)); refreshSheet(); });
+  body.querySelector('#psGo')?.addEventListener('click',async()=>{ const fs=[...psQ]; psQ=[]; const img=fs.filter(f=>/^image\//.test(f.type)), tab=fs.filter(f=>!/^image\//.test(f.type));
+    refreshSheet(); const nb=document.querySelector('.sh-body')||body; if(!nb.querySelector('#psOcr')) return;
+    if(img.length) await progUpload(img,b,nb,'ps'); else if(tab.length) await pbiUploadSheet(tab,b,nb);
+    if(img.length&&tab.length) toast('Bilder ausgewertet – Excel/CSV bitte getrennt analysieren'); });
   const pd=body.querySelector('#psDel'); if(pd) pd.onclick=()=>{ const pr=getProg(); const l=pr[b]?.psLast; const e=l&&pr[b]?.[l.t]?.[l.key]; if(!e) return;
     if(!confirm(`Hochgeladenes Bild und Auswertung KW ${e.kw} löschen?`)) return; delete pr[b][l.t][l.key]; delete pr[b].psLast; setProg(pr); toast('Bild und Auswertung gelöscht'); refreshSheet(); };
   body.querySelectorAll('.psx [data-pbi]').forEach(x=>x.onclick=()=>openSheet(pbiView(b,x.dataset.pbi),true));
