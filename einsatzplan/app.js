@@ -1450,7 +1450,7 @@ function psStore(b,allOps,allDays,texts,shots,ok){
   const days={}; for(const [d,v] of Object.entries(allDays)) if(d<=T.to) days[d]=v;
   const old=pr[b].ps[T.key]; let msg;
   if(ok&&rows.length){ const ent={rows,days,src:'stap',at:new Date().toISOString(),first:old?.first||new Date().toISOString(),ups:(old?.ups||0)+1,kw:T.kw,mon:T.mon,from:T.from,to:T.to,lock:T.lock};
-    ent.soll=stapSoll(ent); pr[b].ps[T.key]=ent; setProg(pr);
+    ent.soll=stapSoll(ent); pr[b].ps[T.key]=ent; pr[b].psLast={t:'ps',key:T.key}; setProg(pr);
     const c=psCap(b,ent); const pct=c&&c.h?Math.round(ent.soll/c.h*100):null; const v=c?loadVerdict(ent.soll,c):null; const later=allOps.filter(o=>o.end&&o.end>T.to).length;
     msg=`<div class="pres ${v?v.cls:''}"><b>KW ${T.kw}: ${fmtN(ent.soll)} h</b> verbindlich${psBack(ent)?` (davon ${fmtN(psBack(ent))} h aus Vorwochen)`:''}${c?` · Kapazität ${fmtN(c.h)} h → <b>${pct} %</b> <span class="ld ${v.cls}">${v.t}</span>`:' · KW nicht im Einsatzplan'}<button class="lnk" data-psp="${T.key}|${T.kw}">🏭 ${rows.length} Vorgänge</button></div>
       <div class="note">${old?`Update Nr. ${ent.ups-1} – ersetzt den Stand vom ${new Date(old.at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}. `:''}Änderbar bis Mo ${fmt(T.mon)} 13:00, danach festgeschrieben.${later?` ${later} Vorgänge mit späterem Termin (nach KW ${T.kw}) wurden nicht mitgezählt.`:''}</div>`; }
@@ -1471,7 +1471,7 @@ function psSection(b){
         <td>${wp!=null?`${fmtN(wp)} h<small>${e.soll-wp>=0?'+':''}${fmtN(Math.round((e.soll-wp)*10)/10)} h zur Planung</small>`:'<small>–</small>'}</td>
         <td class="nw"><button class="lnk" data-psp="${key}|${e.kw}">🏭 ${e.rows.length}</button> <button class="lnk del" data-psdel="${key}">🗑</button></td></tr>`; }).join('');
   return `<details class="pvl psx" ${pr.psOpen?'open':''}><summary><b>🏭 Produktionssitzung</b> <span class="note">– das verbindliche Programm, das sicher geschafft werden muss</span>${cur?` <span class="psb ${psLocked(cur)?'lk':''}">KW ${cur.kw}: ${fmtN(cur.soll)} h</span>`:''}</summary>
-    <div class="pup"><label class="btn primary" for="psFile">📷 Produktionssitzung hochladen</label><input type="file" id="psFile" accept="image/*,.xlsx,.xlsm,.csv" multiple hidden>
+    <div class="pup"><label class="btn primary" for="psFile">📷 Produktionssitzung hochladen</label><input type="file" id="psFile" accept="image/*,.xlsx,.xlsm,.csv" multiple hidden>${(()=>{ const l=pr[b]?.psLast; const e=l&&pr[b]?.[l.t]?.[l.key]; return e?`<button class="btn" id="psDel" data-tip="Zuletzt hochgeladenes Bild samt Auswertung entfernen">🗑 Bild löschen</button>`:''; })()}
       <span class="note"><b>Power-BI-Bericht</b> („Rückblick Produktionssitzung“, Screenshot oder Excel-Export) → Fertigstellung in %. <b>Steuertafel</b>: Mittwoch früh hochladen. Gilt für <b>KW ${T.kw}</b> (ab Mo ${fmt(T.mon)}). Bis <b>Mo ${fmt(T.mon)} 13:00</b> kannst du noch aktualisieren (einfach neu hochladen) – danach ist das Programm festgeschrieben. Gezählt werden alle Vorgänge mit Termin bis Ende KW ${T.kw}.</span></div>
     <div id="psOcr"></div>
     ${pbiSection(b)}
@@ -1482,8 +1482,10 @@ function psWire(body,b){
   det.addEventListener('toggle',()=>{ const pr=getProg(); if(!!pr.psOpen!==det.open){ pr.psOpen=det.open; setProg(pr); } });
   body.querySelector('#psFile').onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; const img=fs.filter(f=>/^image\//.test(f.type)), tab=fs.filter(f=>!/^image\//.test(f.type));
     if(tab.length) pbiUploadSheet(tab,b,body); else if(img.length) progUpload(img,b,body,'ps'); };
+  const pd=body.querySelector('#psDel'); if(pd) pd.onclick=()=>{ const pr=getProg(); const l=pr[b]?.psLast; const e=l&&pr[b]?.[l.t]?.[l.key]; if(!e) return;
+    if(!confirm(`Hochgeladenes Bild und Auswertung KW ${e.kw} löschen?`)) return; delete pr[b][l.t][l.key]; delete pr[b].psLast; setProg(pr); toast('Bild und Auswertung gelöscht'); refreshSheet(); };
   body.querySelectorAll('.psx [data-pbi]').forEach(x=>x.onclick=()=>openSheet(pbiView(b,x.dataset.pbi),true));
-  body.querySelectorAll('[data-pbidel]').forEach(x=>x.onclick=()=>{ const pr=getProg(); const e=pr[b]?.pbi?.[x.dataset.pbidel]; if(!e||!confirm(`Rückblick KW ${e.kw} löschen?`)) return; delete pr[b].pbi[x.dataset.pbidel]; setProg(pr); toast('Rückblick gelöscht'); refreshSheet(); });
+  body.querySelectorAll('[data-pbidel]').forEach(x=>x.onclick=()=>{ const pr=getProg(); const e=pr[b]?.pbi?.[x.dataset.pbidel]; if(!e||!confirm(`Rückblick KW ${e.kw} löschen?`)) return; delete pr[b].pbi[x.dataset.pbidel]; if(pr[b].psLast?.key===x.dataset.pbidel) delete pr[b].psLast; setProg(pr); toast('Rückblick gelöscht'); refreshSheet(); });
   body.querySelectorAll('.psx [data-psp]').forEach(x=>x.onclick=()=>{ const [k,kw]=x.dataset.psp.split('|'); openSheet(projView(b,Number(kw),k),true); });
   body.querySelectorAll('[data-psdel]').forEach(x=>x.onclick=()=>{ const pr=getProg(); const e=pr[b]?.ps?.[x.dataset.psdel]; if(!e) return;
     if(!confirm(`Produktionssitzung KW ${e.kw} für ${b} löschen?${psLocked(e)?' Sie ist bereits festgeschrieben.':''}`)) return; delete pr[b].ps[x.dataset.psdel]; setProg(pr); toast(`Produktionssitzung KW ${e.kw} gelöscht`); refreshSheet(); });
@@ -1581,7 +1583,7 @@ function pbiStore(b,parts,texts,shots){
   const pr=getProg(); pr[b]=pr[b]||{}; pr[b].pbi=pr[b].pbi||{}; pr.psOpen=true;
   const old=pr[b].pbi[key]; const e={kw,at:new Date().toISOString(),ref,kpi,rows,hist:(old?.hist||[]).slice(-29)};
   const s=pbiStats(e); e.hist.push({at:e.at,q:s.q,done:s.done,n:s.n,started:s.started});
-  pr[b].pbi[key]=e; setProg(pr);
+  pr[b].pbi[key]=e; pr[b].psLast={t:'pbi',key}; setProg(pr);
   refreshSheet(); const nb=document.querySelector('.sh-body #psOcr'); if(!nb) return;
   const miss=kpi?.n&&rows.length<kpi.n?kpi.n-rows.length:0;
   nb.innerHTML=`<div class="pocr">${shots}<div class="pinfo"><div class="pres ${s.cls}"><b>KW ${kw}: ${s.q} % fertig</b> · ${s.done} von ${s.n} Vorgängen fertig · ${s.started} begonnen${s.soll!=null?` · Soll bis heute ${s.soll} % → <span class="ld ${s.cls}">${s.txt}</span>`:''}<button class="lnk" data-pbi="${key}">📋 ${rows.length} Vorgänge</button></div>
