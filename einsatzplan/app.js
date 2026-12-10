@@ -117,7 +117,7 @@ const dayTip=(p,d)=>{ const x=dayOf(p,d); if(closedFor(p,d)) return CLOSED_TXT; 
 function cellClass(p,d){ if(closedFor(p,d)) return 'cl'; const x=dayOf(p,d); if(x) return 's-'+x.s+(x.h?' half':''); if(isHol(d)) return 'hol'; if(isWE(d)) return 'we'; return ''; }
 function cellText(p,d){ if(closedFor(p,d)) return 'zu'; const x=dayOf(p,d); if(!x) return isHol(d)?'F':''; if(x.h) return '½'; return ST[x.s].sh; }
 function sortPeople(a){ return a.sort((x,y)=>FIRMEN.indexOf(x.firma)-FIRMEN.indexOf(y.firma) || x.nach.localeCompare(y.nach,'de') || x.vor.localeCompare(y.vor,'de')); }
-const rank = p => (p.ts?2:0)+(p.tl?1:0);
+const rank = p => (p.ts?4:0)+(p.tl?2:0)+(p.etl?1:0);
 const fmtN = n => (Math.round(n*10)/10)%1 ? (Math.round(n*10)/10).toFixed(1).replace('.',',') : String(Math.round(n));
 
 /* ---------- motion helpers ---------- */
@@ -262,11 +262,15 @@ function renderBoard(anim){
   const prev=flipCapture(board);
   board.innerHTML='';
   const vis=visible(); const days=selDays(); const wdays=days.filter(isWorkday);
+  const refD=wdays.find(d=>d>=todayISO())||wdays[0]||todayISO(); const refL=refD===todayISO()?'heute':`am ${WD[wdIdx(refD)]} ${fmt(refD)}`;
   const bs = F.bereich.size ? BEREICHE.filter(b=>F.bereich.has(b)) : BEREICHE;
   board.style.gridTemplateColumns=`repeat(${bs.length},minmax(180px,1fr))`; board.style.setProperty('--cols',bs.length);
   bs.forEach((b,ci)=>{
     const ppl=sortPeople(vis.filter(p=>p.bereich===b)).sort((x,y)=>rank(y)-rank(x));
     const tls=ppl.filter(p=>p.ts||p.tl);
+    // Teamleiter heute weg → Ersatz-Teamleiter nach oben
+    const tlOff=p=>p.tl&&present(p,refD)===0, tlAll=ppl.filter(p=>p.tl);
+    if(tlAll.length&&tlAll.every(tlOff)) tls.push(...ppl.filter(p=>p.etl&&!p.tl));
     const col=document.createElement('div'); col.className='col'; col.dataset.b=b; col.style.setProperty('--bc',BCOL[b]);
     const byF={}; ppl.forEach(p=>byF[p.firma]=(byF[p.firma]||0)+1);
     const avg = wdays.length ? (wdays.reduce((s,d)=>s+ppl.reduce((t,p)=>t+present(p,d),0),0)/wdays.length) : 0;
@@ -276,7 +280,9 @@ function renderBoard(anim){
       <div class="avail big" data-tip="Ø ${fmtN(avg)} von ${ppl.length} anwesend pro Arbeitstag (${wl})"><div class="pv"><b>${ppl.length?pct+' %':'–'}</b><span>anwesend<br><small>${wl} · Ø ${fmtN(avg)}/${ppl.length}</small></span></div><div class="bar"><i style="width:0"></i></div></div>
       <div class="firms">${Object.entries(byF).map(([f,n])=>`<span class="fpill" ${OPEN('firm',f)} data-tip="${esc(f)}: ${n} in ${esc(b)} – antippen für Details"><span class="dot" style="background:${FCOL[f]||'#999'}"></span>${esc(f)} <b>${n}</b></span>`).join('')||'<span class="note">niemand</span>'}</div>
       ${minBadge(b,wdays)}
-      ${tls.length?`<div class="tlh">${tls.map(p=>`<span class="tlchip${p.ts?' ts':''}" ${OPEN('person',p.id)} data-tip="${p.ts?'Teamsprecher (eigenes Personal)':'Teamleiter (Externe)'}"><svg viewBox="0 0 24 24"><path d="${p.ts?'M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z':'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z'}"/></svg>${esc(fullName(p))}</span>`).join('')}</div>`:''}
+      ${tls.length?`<div class="tlh">${tls.map(p=>{ const off=(p.tl||p.etl)&&present(p,refD)===0; const x=dayOf(p,refD); const why=off?(x&&ST[x.s]?ST[x.s].n:'nicht da'):'';
+        const tip=p.ts?'Teamsprecher (eigenes Personal)':p.tl?(off?`Teamleiter – ${refL} weg (${why}), Ersatz übernimmt`:'Teamleiter (Externe)'):(off?`Ersatz-Teamleiter – ${refL} auch weg (${why})!`:`Ersatz-Teamleiter – vertritt ${refL}`);
+        return `<span class="tlchip${p.ts?' ts':''}${p.etl&&!p.tl?' etl':''}${off?' off':''}" ${OPEN('person',p.id)} data-tip="${esc(tip)}"><svg viewBox="0 0 24 24"><path d="${p.ts?'M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z':'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z'}"/></svg>${esc(fullName(p))}${p.etl&&!p.tl?'<small>Vertretung</small>':''}${off?`<small>${esc(why)}</small>`:''}</span>`; }).join('')}</div>`:''}
       </div><div class="cards"></div>`;
     col.querySelector('.colhead').dataset.open='bereich:'+encodeURIComponent(b); col.querySelector('.colhead').tabIndex=0;
     const cards=col.querySelector('.cards');
@@ -284,7 +290,7 @@ function renderBoard(anim){
     for(const p of ppl){
       const c=document.createElement('div'); c.className='card'+(p.ts?' ts':p.tl?' tl':''); c.draggable=true; c.dataset.key=p.id; c.dataset.open='person:'+encodeURIComponent(p.id); c.tabIndex=0; c.style.setProperty('--fc',FCOL[p.firma]||'#999');
       const u=absDays(p,days,['U','AB','ZA']), k=absDays(p,days,['K']);
-      c.innerHTML=`<div class="top">${avatarHTML(p)}<span class="nm">${esc(fullName(p))}</span>${p.ts?'<span class="badge tsb">Teamsprecher</span>':''}${p.tl?'<span class="badge tlb">Teamleiter</span>':''}${vacBadge(p)}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div>
+      c.innerHTML=`<div class="top">${avatarHTML(p)}<span class="nm">${esc(fullName(p))}</span>${p.ts?'<span class="badge tsb">Teamsprecher</span>':''}${p.tl?'<span class="badge tlb">Teamleiter</span>':''}${p.etl&&!p.tl?'<span class="badge etlb">Ersatz-TL</span>':''}${vacBadge(p)}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div>
         <div class="fm">${esc(p.firma)} · ${esc(p.pnr)}</div>
         <div class="strip">${days.map(d=>`<i class="${cellClass(p,d)}" data-open="person:${encodeURIComponent(p.id+'|'+d)}" data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${esc(dayTip(p,d))}"></i>`).join('')}</div>`;
       c.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',p.id);e.dataTransfer.effectAllowed='move';requestAnimationFrame(()=>c.classList.add('dragging'));});
@@ -344,12 +350,26 @@ function applyStatus(p,days,k,h,txt){
     p.days[d]={s:k,t,m:1}; if(h) p.days[d].h=1;
   }
 }
+/* Teamleiter und Ersatz-Teamleiter dürfen nicht gleichzeitig fehlen */
+function tlGap(b,days){ const ppl=active().filter(x=>x.bereich===b); const tl=ppl.filter(x=>x.tl), et=ppl.filter(x=>x.etl&&!x.tl);
+  if(!tl.length||!et.length) return []; return days.filter(d=>isWorkday(d)&&tl.every(x=>present(x,d)===0)&&et.every(x=>present(x,d)===0)); }
+function setStatus(p,days,k,h,txt){
+  if(!(p.tl||p.etl)||!k||k==='X'||k==='S'||h){ applyStatus(p,days,k,h,txt); return true; }
+  const before=tlGap(p.bereich,days); const old={}; for(const d of days) old[d]=p.days[d];
+  applyStatus(p,days,k,h,txt); const gap=tlGap(p.bereich,days).filter(d=>!before.includes(d));
+  if(!gap.length) return true;
+  const ls=gap.slice(0,8).map(d=>`${WD[wdIdx(d)]} ${fmt(d)}`).join(', ')+(gap.length>8?` … (${gap.length} Tage)`:'');
+  if(k==='K'){ toast(`⚠ Achtung: ${p.bereich} hat am ${ls} weder Teamleiter noch Ersatz-Teamleiter`); return true; }
+  for(const d of days){ if(old[d]) p.days[d]=old[d]; else delete p.days[d]; }
+  alert(`❌ Das geht nicht!\n\nIn ${p.bereich} wären an diesen Tagen Teamleiter UND Ersatz-Teamleiter gleichzeitig weg:\n${ls}\n\nDer Eintrag wurde NICHT gespeichert. Bitte Urlaub mit dem ${p.tl?'Ersatz-Teamleiter':'Teamleiter'} abstimmen.`);
+  return false;
+}
 function lastAct(p){ const c={}; Object.values(p.days).forEach(x=>{if(x.s==='X'&&x.t)c[x.t]=(c[x.t]||0)+1;}); return Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0]; }
 function cellEditor(anchor,pid,days){
   closePop(); const p=state.people.find(x=>x.id===pid);
   popEl=document.createElement('div'); popEl.className='pop';
   popEl.innerHTML=`<h4>${esc(fullName(p))} · ${WD[wdIdx(days[0])]} ${fmtY(days[0])}</h4><div class="note" style="margin-bottom:8px">${esc(dayOf(p,days[0])?.t||'—')}</div>`;
-  popEl.append(statusButtons((k,h)=>{applyStatus(p,days,k,h);closePop();save('Gespeichert');}));
+  popEl.append(statusButtons((k,h)=>{ const ok=setStatus(p,days,k,h); closePop(); if(ok) save('Gespeichert'); }));
   const more=document.createElement('button'); more.className='btn small'; more.style.marginTop='10px'; more.textContent='Alle Details zu '+p.vor+' ›';
   more.onclick=e=>{ e.stopPropagation(); closePop(); openSheet(personView(p.id,days[0])); }; popEl.append(more);
   placePop(anchor);
@@ -424,6 +444,7 @@ function renderPersonBody(p,b,focus){
     <label>Firma <select id="mFirma">${FIRMEN.map(x=>`<option ${x===p.firma?'selected':''}>${x}</option>`).join('')}</select></label>
     <label class="tlcheck"><input type="checkbox" id="mTS" ${p.ts?'checked':''}> Teamsprecher <span class="note">(eigenes Personal, zuständig für die Externen)</span></label>
     <label class="tlcheck"><input type="checkbox" id="mTL" ${p.tl?'checked':''}> Teamleiter <span class="note">(Chef der Externen)</span></label>
+    <label class="tlcheck"><input type="checkbox" id="mETL" ${p.etl?'checked':''}> Ersatz-Teamleiter <span class="note">(springt ein, wenn der Teamleiter fehlt)</span></label>
     <label class="tlcheck"><input type="checkbox" id="mEX" ${p.ex?'checked':''}> Nicht berücksichtigen <span class="note">(im Plan ausblenden, nicht mitzählen)</span></label></div>`);
   h+=section('Abwesenheiten im Plan',rg.length?`<div class="rlist">${rg.map(r=>`<div class="rg s-${r.lbl.includes('Urlaub')?'U':r.lbl.includes('Krank')?'K':r.lbl.includes('Zeitaus')?'ZA':'AB'}"><b>${WD[wdIdx(r.from)]} ${fmt(r.from)}${r.to!==r.from?` – ${WD[wdIdx(r.to)]} ${fmt(r.to)}`:''}</b><span>${esc(r.lbl)}</span><em>${fmtN(r.n)} T</em></div>`).join('')}</div>`:'<div class="empty">Keine Abwesenheiten eingetragen</div>');
   h+=`<section class="sec2"><div class="sec2-h"><h3>Kalender</h3><span class="note">Tage antippen zum Auswählen, dann unten Status wählen</span></div><div class="cal"><div></div>${WD.map(w=>`<div class="h">${w}</div>`).join('')}`;
@@ -450,11 +471,12 @@ function renderPersonBody(p,b,focus){
   b.querySelector('#mFirma').onchange=e=>{p.firma=e.target.value;save('Firma geändert');};
   b.querySelector('#mTS').onchange=e=>{p.ts=e.target.checked;rememberPerson(p);save(p.ts?`${fullName(p)} ist Teamsprecher`:'Teamsprecher entfernt');};
   b.querySelector('#mEX').onchange=e=>{p.ex=e.target.checked;rememberPerson(p);save(p.ex?`${fullName(p)} wird nicht berücksichtigt`:`${fullName(p)} wird wieder berücksichtigt`);};
-  b.querySelector('#mTL').onchange=e=>{p.tl=e.target.checked;rememberPerson(p);save(p.tl?`${fullName(p)} ist Teamleiter`:'Teamleiter entfernt');};
+  b.querySelector('#mTL').onchange=e=>{p.tl=e.target.checked; if(p.tl) p.etl=false; rememberPerson(p);save(p.tl?`${fullName(p)} ist Teamleiter`:'Teamleiter entfernt');};
+  b.querySelector('#mETL').onchange=e=>{p.etl=e.target.checked; if(p.etl) p.tl=false; rememberPerson(p);save(p.etl?`${fullName(p)} ist Ersatz-Teamleiter`:'Ersatz-Teamleiter entfernt');};
   b.querySelectorAll('.day').forEach(el=>el.onclick=()=>{toggle(selDaysSet,el.dataset.d);el.classList.toggle('sel');upd();});
   const rng=()=>{ const f=b.querySelector('#rFrom').value,t=b.querySelector('#rTo').value; if(!f||!t) return; const we=b.querySelector('#rWE').checked; selDaysSet=new Set(DAYS.filter(d=>d>=f&&d<=t&&(we||isWorkday(d)))); b.querySelectorAll('.day').forEach(el=>el.classList.toggle('sel',selDaysSet.has(el.dataset.d))); upd(); };
   ['#rFrom','#rTo','#rWE'].forEach(s=>b.querySelector(s).onchange=rng);
-  b.querySelector('#stb').append(statusButtons((k,h)=>{ if(!selDaysSet.size){toast('Bitte zuerst Tage auswählen');return;} const changed=[...selDaysSet]; applyStatus(p,changed,k,h,b.querySelector('#rTxt').value.trim()); selDaysSet=new Set(); save('Gespeichert');
+  b.querySelector('#stb').append(statusButtons((k,h)=>{ if(!selDaysSet.size){toast('Bitte zuerst Tage auswählen');return;} const changed=[...selDaysSet]; if(!setStatus(p,changed,k,h,b.querySelector('#rTxt').value.trim())) return; selDaysSet=new Set(); save('Gespeichert');
     if(!RM) changed.forEach(d=>{const el=sheet.panel?.querySelector(`.day[data-d="${d}"]`); el&&el.animate([{transform:'scale(.9)',filter:'brightness(1.15)'},{transform:'none',filter:'none'}],{duration:450,easing:'cubic-bezier(.34,1.56,.64,1)'});}); }));
 }
 function toggle(set,v){ set.has(v)?set.delete(v):set.add(v); }
@@ -614,7 +636,7 @@ async function loadPdfFile(file){
       const old=new Map(state.people.map(p=>[p.id,p]));
       const hasEdits=state.people.some(p=>Object.entries(p.days).some(([d,x])=>x.m && data.days.includes(d)));
       keepEdits = hasEdits && confirm('Du hast manuelle Änderungen im Plan. Sollen sie in den neuen Plan übernommen werden?\n\nOK = übernehmen · Abbrechen = alles aus der neuen PDF nehmen');
-      for(const p of people){ const o=old.get(p.id); if(!o) continue; p.bereich=o.bereich; if(o.tl) p.tl=true; if(o.ts) p.ts=true;
+      for(const p of people){ const o=old.get(p.id); if(!o) continue; p.bereich=o.bereich; if(o.tl) p.tl=true; if(o.ts) p.ts=true; if(o.etl) p.etl=true;
         if(keepEdits) for(const [d,x] of Object.entries(o.days)) if(x.m && data.days.includes(d)) p.days[d]=x; }
       for(const o of state.people) if(String(o.id).startsWith('neu-') && !people.some(p=>p.id===o.id)) people.push(o);
     }
@@ -1137,10 +1159,11 @@ const BER_ALIAS=[['Klemmkasten',/^klemm/],['Verdrahtung',/^verdraht/],['Pult',/^
 function berOf(tok){ const n=norm(tok); for(const [b,re] of BER_ALIAS) if(re.test(n)) return b; return null; }
 const TL_RE=/^(teamleiter(in)?|tl|teamleitung|leiter(in)?|vorarbeiter(in)?)$/;
 const TS_RE=/^(teamsprecher(in)?|ts|sprecher(in)?)$/;
+const ETL_RE=/^(ersatz ?(teamleiter(in)?|tl|leiter(in)?)?|stellvertret(er|erin|ung|ender|ende)( ?(teamleiter(in)?|tl))?|stv ?(tl|teamleiter)?|vertretung( ?tl)?|vize ?(teamleiter|tl)?)$/;
 const EX_RE=/(nicht.*(einbezogen|einbeziehen|beruecksichtig|berucksichtig|beachten|zaehlen|zahlen|mitzahlen|planen))|ausgeschlossen|ausnahmen|ignorieren|nicht dabei/;
 // Tippfehler bei Rollen tolerieren („Temsprecher“, „Temleiter“)
-function roleOf(n){ if(TL_RE.test(n)) return 'tl'; if(TS_RE.test(n)) return 'ts'; if(n.includes(' ')) return null;
-  if(n.length>=7){ if(ratio(n,'teamsprecher')>=0.75) return 'ts'; if(ratio(n,'teamleiter')>=0.75) return 'tl'; } return null; }
+function roleOf(n){ if(ETL_RE.test(n)) return 'etl'; if(TL_RE.test(n)) return 'tl'; if(TS_RE.test(n)) return 'ts'; if(n.includes(' ')) return null;
+  if(n.length>=7){ if(n.length>=12&&ratio(n,'ersatzteamleiter')>=0.75) return 'etl'; if(ratio(n,'teamsprecher')>=0.75) return 'ts'; if(ratio(n,'teamleiter')>=0.75) return 'tl'; } return null; }
 // aus Excel kopiert (Spalten mit Tabs) → je Spalte untereinander
 function normRosterText(t){
   t=String(t||'').replace(/\r/g,'');
@@ -1159,9 +1182,9 @@ function parseRoster(text){
     if(berOf(head) && norm(head).split(' ').length<=2 && !/[;\t]/.test(line)){ cur=berOf(head); continue; }
     line=line.replace(/\(([^)]*)\)/g,(m,x)=>{ const n=norm(x); return (roleOf(n)||berOf(x)&&n.split(' ').length<=2)?' ; '+x:' '; }).trim();
     let toks=line.split(/\t|;|\s[|–—-]\s|:\s*/).map(t=>t.trim()).filter(Boolean);
-    let ber=null, tl=false, ts=false, exT=false; const nameParts=[];
+    let ber=null, tl=false, ts=false, etl=false, exT=false; const nameParts=[];
     for(const t of toks){ const n=norm(t);
-      const ro=roleOf(n); if(ro==='tl'){ tl=true; continue; } if(ro==='ts'){ ts=true; continue; }
+      const ro=roleOf(n); if(ro==='etl'){ etl=true; continue; } if(ro==='tl'){ tl=true; continue; } if(ro==='ts'){ ts=true; continue; }
       if(EX_RE.test(n)){ exT=true; continue; }
       if(/\b(teamsprecher(in)?|ts)\b/.test(n) && n.split(' ').length>1){ ts=true; const rest=n.replace(/\b(teamsprecher(in)?|ts)\b/g,'').trim(); const b2=berOf(rest); if(b2&&rest.split(' ').length<=2){ ber=b2; continue; } if(rest) nameParts.push(t.replace(/\b(Teamsprecher(in)?|TS)\b/gi,'').trim()); continue; }
       if(/\b(teamleiter(in)?|tl)\b/.test(n) && n.split(' ').length>1){ tl=true; const rest=n.replace(/\b(teamleiter(in)?|tl)\b/g,'').trim(); const b2=berOf(rest); if(b2&&rest.split(' ').length<=2){ ber=b2; continue; } nameParts.push(t.replace(/\b(Teamleiter(in)?|TL)\b/gi,'').trim()); continue; }
@@ -1169,7 +1192,7 @@ function parseRoster(text){
       nameParts.push(t);
     }
     const name=nameParts.join(' ').trim(); if(!name) continue;
-    const ex=exT || (cur==='EX' && !ber); out.push({name, ber:ex?null:(ber||cur), tl, ts, ex, exT, li, inl:!!ber});
+    const ex=exT || (cur==='EX' && !ber); out.push({name, ber:ex?null:(ber||cur), tl, ts, etl, ex, exT, li, inl:!!ber});
   }
   return out;
 }
@@ -1209,13 +1232,13 @@ function applyRoster(people,text=getRoster()){
   for(const e of list){ const p=matchPerson(people,e.name);
     if(!p){ miss.push(e); continue; }
     const fix=norm(e.name).split(' ').sort().join(' ')!==(norm(p.nach)+' '+norm(p.vor)).split(' ').filter(Boolean).sort().join(' ');
-    if(e.ber) p.bereich=e.ber; p.tl=!!e.tl; p.ts=!!e.ts; p.ex=!!e.ex; p.ros=1; hit.push({...e,p,fix}); }
+    if(e.ber) p.bereich=e.ber; p.tl=!!e.tl; p.ts=!!e.ts; p.etl=!!e.etl&&!e.tl; p.ex=!!e.ex; p.ros=1; hit.push({...e,p,fix}); }
   return {list,hit,miss};
 }
 // Manuelle Zuordnung merken → steht in der Abteilungsliste und gilt für alle künftigen PDFs
 function rememberPerson(p){
   const lines=normRosterText(getRoster()).split('\n'); let done=false;
-  const entry=[canon(p),p.bereich,p.ts?'Teamsprecher':null,p.tl?'Teamleiter':null,p.ex?'nicht berücksichtigt':null].filter(Boolean).join('; ');
+  const entry=[canon(p),p.bereich,p.ts?'Teamsprecher':null,p.tl?'Teamleiter':null,p.etl?'Ersatzteamleiter':null,p.ex?'nicht berücksichtigt':null].filter(Boolean).join('; ');
   const parsed=parseRoster(lines.join('\n'));
   for(const e of parsed){ if(matchPerson([p],e.name)===p && norm(e.name).split(' ').every(x=>(norm(p.nach)+' '+norm(p.vor)).includes(x))){ lines[e.li]=entry; done=true; } }
   if(!done){ if(lines.length && lines.at(-1).trim()!=='') lines.push(''); lines.push(entry); }
@@ -1224,8 +1247,8 @@ function rememberPerson(p){
 function correctedRoster(text,people){
   const r=applyRoster(structuredClone(people),text); if(!r) return text;
   const lines=normRosterText(text).split('\n');
-  for(const h of r.hit) if(h.fix) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.ts?'Teamsprecher':null, h.tl?'Teamleiter':null, h.exT?'nicht berücksichtigt':null].filter(Boolean).join('; ');
-  for(const h of r.hit) if(!h.fix && /:|\(/.test(lines[h.li])) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.ts?'Teamsprecher':null, h.tl?'Teamleiter':null].filter(Boolean).join('; ');
+  for(const h of r.hit) if(h.fix) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.ts?'Teamsprecher':null, h.tl?'Teamleiter':null, h.etl?'Ersatzteamleiter':null, h.exT?'nicht berücksichtigt':null].filter(Boolean).join('; ');
+  for(const h of r.hit) if(!h.fix && /:|\(/.test(lines[h.li])) lines[h.li]=[canon(h.p), h.inl?h.ber:null, h.ts?'Teamsprecher':null, h.tl?'Teamleiter':null, h.etl?'Ersatzteamleiter':null].filter(Boolean).join('; ');
   return lines.join('\n');
 }
 function rosterSection(body){
