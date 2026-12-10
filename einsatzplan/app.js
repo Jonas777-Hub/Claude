@@ -618,11 +618,20 @@ const pdfInput=document.getElementById('filePdf');
 document.getElementById('btnPdf2').onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); pdfInput.click(); } };
 pdfInput.onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f) loadPdfFile(f); };
 let dragDepth=0;
-addEventListener('dragenter',e=>{ if([...(e.dataTransfer?.types||[])].includes('Files')){ dragDepth++; document.body.classList.add('filedrag'); } });
-addEventListener('dragleave',e=>{ if([...(e.dataTransfer?.types||[])].includes('Files') && --dragDepth<=0){ dragDepth=0; document.body.classList.remove('filedrag'); } });
-addEventListener('dragover',e=>{ if([...(e.dataTransfer?.types||[])].includes('Files')) e.preventDefault(); });
-addEventListener('drop',e=>{ const f=e.dataTransfer?.files?.[0]; if(!f) return; e.preventDefault(); dragDepth=0; document.body.classList.remove('filedrag');
-  if(/\.json$/i.test(f.name)) importJson(f); else loadPdfFile(f); });
+/* Dateien per Drag & Drop: im offenen Fenster auf jedes Upload-Feld (Wochenprogramm, Produktionssitzung, Schrank …), sonst PDF/Sicherung */
+const isFileDrag=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+function dropZoneAt(t){ for(let el=t; el&&el!==document.body; el=el.parentElement){ if(el.matches?.('.pup,.pvl,.sec2,.psx')&&el.querySelector('input[type=file]')) return el; if(el.classList?.contains('sheet')) break; } return null; }
+let dzCur=null; const dzSet=z=>{ if(dzCur===z) return; dzCur?.classList.remove('dz'); dzCur=z; z?.classList.add('dz'); };
+addEventListener('dragenter',e=>{ if(isFileDrag(e)&&!sheet.bg){ dragDepth++; document.body.classList.add('filedrag'); } });
+addEventListener('dragleave',e=>{ if(isFileDrag(e) && --dragDepth<=0){ dragDepth=0; document.body.classList.remove('filedrag'); } if(isFileDrag(e)&&!e.relatedTarget) dzSet(null); });
+addEventListener('dragover',e=>{ if(!isFileDrag(e)) return; e.preventDefault(); if(sheet.bg){ const z=dropZoneAt(e.target); dzSet(z); e.dataTransfer.dropEffect=z?'copy':'none'; } });
+addEventListener('drop',e=>{ const fs=e.dataTransfer?.files; if(!fs||!fs.length) return; e.preventDefault(); dragDepth=0; document.body.classList.remove('filedrag');
+  if(sheet.bg){ const z=dropZoneAt(e.target); dzSet(null); if(!z){ toast('Bitte direkt auf ein Upload-Feld ziehen'); return; }
+    const inp=z.querySelector('input[type=file]'); const acc=(inp.accept||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+    const ok=[...fs].filter(f=>!acc.length||acc.some(a=>a.endsWith('/*')?f.type.startsWith(a.slice(0,-1)):a.startsWith('.')?f.name.toLowerCase().endsWith(a):f.type===a));
+    if(!ok.length){ toast('Dieser Dateityp passt hier nicht'); return; } if(ok.length<fs.length) toast(`${fs.length-ok.length} Datei(en) übersprungen – falscher Typ`);
+    const dt=new DataTransfer(); (inp.multiple?ok:ok.slice(0,1)).forEach(f=>dt.items.add(f)); inp.files=dt.files; inp.dispatchEvent(new Event('change',{bubbles:true})); return; }
+  const f=fs[0]; if(/\.json$/i.test(f.name)) importJson(f); else loadPdfFile(f); });
 async function loadPdfFile(file){
   if(!/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)){ toast('Bitte eine PDF-Datei wählen'); return; }
   const ov=document.getElementById('loading'); const msg=document.getElementById('loadingMsg');

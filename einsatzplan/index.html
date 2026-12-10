@@ -891,6 +891,9 @@ html.nomotion .sr{opacity:1;transform:none;filter:none}
 .cpos td:nth-child(2){white-space:nowrap}.cpos td:nth-child(2) small{display:inline}
 .ctab .nw{white-space:nowrap}
 .cabsave{margin:14px 0;align-items:center;gap:12px}
+.dz{outline:2px dashed var(--accent);outline-offset:3px;border-radius:12px;background:color-mix(in srgb,var(--accent) 8%,transparent)!important;position:relative}
+.dz::after{content:"Hier loslassen";position:absolute;right:12px;top:10px;z-index:3;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--accent);color:#111;pointer-events:none}
+.pup .note::after{content:" · Dateien auch per Drag & Drop hierher ziehen.";opacity:.85}
 .cabq{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .cqi{position:relative;width:118px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--soft)}
 .cqi img{display:block;width:100%;height:78px;object-fit:cover}
