@@ -200,3 +200,21 @@ function buildPerson({ pnr, nach, vor, firma, nums, dayMap }) {
   const topAct = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
   return { id: pnr || (nach + '|' + vor), pnr: pnr || '–', nach, vor, firma, bereich: null, act: topAct, info, days };
 }
+
+/* Text einer beliebigen PDF zeilenweise (z. B. Stückliste) */
+export async function pdfLines(arrayBuffer) {
+  const doc = await pdfjs.getDocument({ data: arrayBuffer }).promise;
+  const out = [];
+  for (let pn = 1; pn <= doc.numPages; pn++) {
+    const page = await doc.getPage(pn);
+    const tc = await page.getTextContent();
+    const items = tc.items.filter(i => i.str && i.str.trim()).map(i => ({ s: i.str.trim(), x: i.transform[4], y: -i.transform[5] }));
+    items.sort((a, b) => a.y - b.y || a.x - b.x);
+    let cur = null;
+    for (const it of items) {
+      if (!cur || Math.abs(it.y - cur.y) > 3) { cur = { y: it.y, parts: [] }; out.push(cur); }
+      cur.parts.push(it);
+    }
+  }
+  return out.map(l => l.parts.sort((a, b) => a.x - b.x).map(p => p.s));
+}
