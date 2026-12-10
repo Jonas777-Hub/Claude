@@ -818,7 +818,8 @@ function bereichView(b){
       }
       h+=section(`Mitarbeiter <span class="cnt2">${ppl.length}</span>`,peopleList(ppl,days));
       const cabBtn=/verdrahtung/i.test(b)?section('🧮 Schrank berechnen',`<div class="optrow"><span>Stückliste eines Schaltschranks hochladen<span class="note">PSP-Element, Vorgang und Bezeichnung eintragen – die App schätzt Aufbau- und Verdrahtungszeit.</span></span><button class="btn primary" id="cabOpen">🧮 Schrank berechnen</button></div>`):'';
-      body.innerHTML=progSection(b)+cabBtn+minSection(b)+h;
+      body.innerHTML=progSection(b)+psSection(b)+cabBtn+minSection(b)+h;
+      psWire(body,b);
       body.querySelector('#cabOpen')?.addEventListener('click',()=>openSheet(cabView(b),true));
       progWire(body,b); minWire(body,b);
     }};
@@ -970,8 +971,8 @@ async function ocrImage(worker,file,onp){
   for(const bl of r.data.blocks||[]) for(const pa of bl.paragraphs||[]) for(const li of pa.lines||[]){ lines.push(li.baseline); for(const w of li.words||[]) words.push({t:w.text,x0:w.bbox.x0,x1:w.bbox.x1,y0:w.bbox.y0,y1:w.bbox.y1}); }
   return {url,text:r.data.text||'',words,lines};
 }
-async function progUpload(files,b,body){
-  const box=body.querySelector('#pOcr');
+async function progUpload(files,b,body,mode){
+  const box=body.querySelector(mode==='ps'?'#psOcr':'#pOcr');
   box.innerHTML=`<div class="pocr"><div class="pinfo"><div class="pst"><span class="spin"></span> Lese ${files.length} Bild${files.length>1?'er':''} … <span id="pPct"></span></div></div></div>`;
   let worker;
   try{
@@ -991,6 +992,7 @@ async function progUpload(files,b,body){
     if(!ok&&parseProg(texts.join('\n')).total==null){ await worker.setParameters({tessedit_pageseg_mode:'11'}); for(const f of files) texts.push((await worker.recognize(f)).data.text||''); }
     await worker.terminate(); worker=null;
     const shots=`<div class="pshots">${urls.map(u=>`<img src="${u}" alt="Screenshot">`).join('')}</div>`;
+    if(mode==='ps'){ psStore(b,allOps,allDays,texts,shots,ok); return; }
     if(!ok){
       // kein Steuertafel-Format erkannt → einfache Zahlensuche
       const r=parseProg(texts.join('\n')); const target=Number(body.dataset.pk)||(r.kwsIn.find(k=>KWS.includes(k)))||(F.kw.size===1?[...F.kw][0]:KWS.find(k=>daysOfKW(k).some(d=>d>=todayISO()))||KWS[0]);
@@ -1022,21 +1024,23 @@ async function progUpload(files,b,body){
     nb.querySelectorAll('[data-proj2]').forEach(x=>x.onclick=()=>openSheet(projView(b,Number(x.dataset.proj2)),true));
   }catch(err){ try{ worker&&await worker.terminate(); }catch(e){} box.innerHTML=`<div class="pst warn">Texterkennung fehlgeschlagen (${esc(err.message||String(err))}). Bitte die Stunden unten eintippen.</div>`; }
 }
-function projView(b,k){
-  return {key:'pj'+b+k,title:`Wochenprogramm KW ${k}`,short:`KW ${k}`,icon:'📄',color:BCOL[b],sub:`${b} · Vorgänge aus der Steuertafel`,
-    actions:[{label:'🗑 Wochenprogramm löschen',onClick:()=>{ if(!confirm(`Wochenprogramm KW ${k} für ${b} löschen?`)) return; progSave(b,k,''); closeSheet(); toast(`KW ${k} gelöscht`); }}],
+function projView(b,k,psKey){
+  const PS=!!psKey;
+  return {key:'pj'+b+k+(PS?'ps':''),title:`${PS?'Produktionssitzung':'Wochenprogramm'} KW ${k}`,short:`KW ${k}`,icon:PS?'🏭':'📄',color:BCOL[b],sub:`${b} · Vorgänge aus der Steuertafel${PS?' · verbindlich':''}`,
+    actions:[{label:`🗑 ${PS?'Produktionssitzung':'Wochenprogramm'} löschen`,onClick:()=>{ if(!confirm(`${PS?'Produktionssitzung':'Wochenprogramm'} KW ${k} für ${b} löschen?`)) return; if(PS){ const pr=getProg(); if(pr[b]?.ps) delete pr[b].ps[psKey]; setProg(pr); } else progSave(b,k,''); closeSheet(); toast(`KW ${k} gelöscht`); }}],
     render:body=>{
-      const pr=getProg(); const e=pr[b]?.[progKey(k)];
-      if(!e||!e.rows){ body.innerHTML='<div class="empty">Kein Wochenprogramm für diese Woche.</div>'; return; }
-      const c=capFor(b,k); const v=loadVerdict(e.soll,c); const rs=restMode(k)?backlog(e):0;
+      const pr=getProg(); const e=PS?pr[b]?.ps?.[psKey]:pr[b]?.[progKey(k)];
+      if(!e||!e.rows){ body.innerHTML='<div class="empty">Kein Programm für diese Woche.</div>'; return; }
+      const locked=PS&&psLocked(e);
+      const c=PS?psCap(b,e):capFor(b,k); const v=c?loadVerdict(e.soll,c):{cls:'none',t:'KW nicht im Einsatzplan',d:''}; const rs=PS?psBack(e):restMode(k)?backlog(e):0;
       const ds=[...new Set([...e.rows.map(r=>r.end||'—'),...Object.keys(e.days||{})])].sort();
       const tcode=ywCode(todayISO());
-      const dayName=d=>{ if(d==='—') return 'ohne Datum'; if(restMode(k)&&d<tcode) return `⏪ Rückstand (${d})`; const n=Number(d.split('.')[1]); return `${['','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][n]||''} (${d})`; };
-      let h=tiles([{k:'Soll laut Steuertafel',v:fmtN(e.soll)+' h',h:rs?`davon Rückstand ${fmtN(rs)} h`:''},{k:restMode(k)?`Kapazität ab ${WD[wdIdx(todayISO())]}`:'Kapazität',v:fmtN(c.h)+' h',cls:'t-X',h:`${c.wd} Arbeitstage`},{k:'Ergebnis',v:`<span class="ld ${v.cls}">${v.t}</span>`,h:v.d},{k:'Vorgänge',v:e.rows.length}]);
+      const dayName=d=>{ if(d==='—') return 'ohne Datum'; if(PS?d<e.from:(restMode(k)&&d<tcode)) return `⏪ ${PS?'aus Vorwochen':'Rückstand'} (${d})`; const n=Number(d.split('.')[1]); return `${['','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'][n]||''} (${d})`; };
+      let h=(PS?`<div class="psst ${locked?'lk':''}">${locked?`🔒 Festgeschrieben seit Mo ${fmt(e.mon)} 13:00 – das ist das verbindliche Programm.`:`🔓 Änderbar bis Mo ${fmt(e.mon)} 13:00 (letztes Update in der Produktionssitzung)`}</div>`:'')+tiles([{k:'Soll laut Steuertafel',v:fmtN(e.soll)+' h',h:rs?`davon ${PS?'aus Vorwochen':'Rückstand'} ${fmtN(rs)} h`:''},{k:!PS&&restMode(k)?`Kapazität ab ${WD[wdIdx(todayISO())]}`:'Kapazität',v:c?fmtN(c.h)+' h':'–',cls:'t-X',h:c?`${c.wd} Arbeitstage`:''},{k:'Ergebnis',v:`<span class="ld ${v.cls}">${v.t}</span>`,h:v.d},{k:'Vorgänge',v:e.rows.length}]);
       h+=ds.map(d=>{ const rs=e.rows.map((r,i)=>[r,i]).filter(([r])=>(r.end||'—')===d); const sum=rs.reduce((s,[r])=>s+(r.off?0:(r.plan||0)),0); const tot=e.days?.[d];
         return `<section class="sec2"><div class="sec2-h"><h3>${dayName(d)} <span class="cnt2">${rs.length}</span></h3><span class="note">${tot!=null&&!rs.some(([r])=>r.off||r.ed)?`Tagessumme <b>${fmtN(tot)} h</b> (gelbe Zeile)${Math.abs(tot-sum)>0.05?` · Zeilen ergeben ${fmtN(sum)} h`:''}`:`Summe <b>${fmtN(sum)} h</b>${tot!=null?` (geändert, gelbe Zeile war ${fmtN(tot)} h)`:''}`}</span></div>
           <div class="ptw"><table class="ptbl pjt"><thead><tr><th>PSP-Element</th><th>Vorgang</th><th>Kurztext</th><th>Anmerkung</th><th>E-Plan h</th><th></th></tr></thead><tbody>
-          ${rs.map(([r,i])=>`<tr class="${r.off?'off':''}"><td><b>${esc(r.psp||'?')}</b><small>${esc(r.auftr||'')}</small></td><td>${esc(r.vrg||'')}</td><td>${esc(r.kurz||'')}</td><td>${esc(r.anm||'')}</td><td><input type="text" inputmode="decimal" class="pjh" data-i="${i}" value="${r.plan!=null?String(r.plan).replace('.',','):''}"></td><td><button class="lnk del" data-pjx="${i}" title="Zeile ${r.off?'wieder mitzählen':'nicht mitzählen'}">${r.off?'↺':'✕'}</button></td></tr>`).join('')||'<tr><td colspan="6" class="note">Nur Tagessumme erkannt</td></tr>'}
+          ${rs.map(([r,i])=>`<tr class="${r.off?'off':''}"><td><b>${esc(r.psp||'?')}</b><small>${esc(r.auftr||'')}</small></td><td>${esc(r.vrg||'')}</td><td>${esc(r.kurz||'')}</td><td>${esc(r.anm||'')}</td><td><input type="text" inputmode="decimal" class="pjh" data-i="${i}" value="${r.plan!=null?String(r.plan).replace('.',','):''}" ${locked?'disabled':''}></td><td><button class="lnk del" data-pjx="${i}" ${locked?'disabled':''} title="Zeile ${r.off?'wieder mitzählen':'nicht mitzählen'}">${r.off?'↺':'✕'}</button></td></tr>`).join('')||'<tr><td colspan="6" class="note">Nur Tagessumme erkannt</td></tr>'}
           </tbody></table></div></section>`; }).join('');
       body.innerHTML=h;
       const save=()=>{ e.soll=stapSoll(e); setProg(pr); refreshSheet(); };
@@ -1427,6 +1431,55 @@ function renderTbInfo(){
   document.getElementById('tbTop').onclick=()=>{ if(document.body.classList.contains('vt')&&matchMedia('(max-width:760px)').matches) switchView('board'); setTimeout(()=>document.querySelector('.filters')?.scrollIntoView({behavior:'smooth',block:'start'}),50); };
   document.getElementById('tbPrint').onclick=()=>document.getElementById('btnPrint').click();
 }
+/* ---------- Produktionssitzung: verbindliches Programm (Upload Mittwoch früh, änderbar bis Montag 13:00) ---------- */
+const isoLocal=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function psTarget(now=new Date()){ const d=new Date(now); const dow=(d.getDay()+6)%7; const m=new Date(d.getFullYear(),d.getMonth(),d.getDate()+(dow===0&&d.getHours()<13?0:7-dow));
+  const mon=isoLocal(m); const code=ywCode(mon); const lock=new Date(m.getFullYear(),m.getMonth(),m.getDate(),13,0,0);
+  return {mon,kw:isoWeek(mon),key:keyOfYW(code),from:code.slice(0,4)+'.1',to:code.slice(0,4)+'.7',lock:lock.toISOString()}; }
+const psLocked=e=>Date.now()>=Date.parse(e.lock);
+const psBack=e=>Math.round((e.rows||[]).filter(r=>r.end&&r.end<e.from&&!r.off&&r.plan!=null).reduce((s,r)=>s+r.plan,0)*10)/10;
+function psCap(b,e){ return KWS.includes(e.kw)&&daysOfKW(e.kw).length?capacity(b,e.kw,null):null; }
+function psStore(b,allOps,allDays,texts,shots,ok){
+  const T=psTarget(); const pr=getProg(); pr[b]=pr[b]||{}; pr[b].ps=pr[b].ps||{}; pr.psOpen=true;
+  const rows=allOps.filter(o=>!o.end||o.end<=T.to).map(({psp,auftr,vrg,kurz,anm,bez,plan,end})=>({psp,auftr,vrg,kurz,anm,bez,plan,end:end||null}));
+  const days={}; for(const [d,v] of Object.entries(allDays)) if(d<=T.to) days[d]=v;
+  const old=pr[b].ps[T.key]; let msg;
+  if(ok&&rows.length){ const ent={rows,days,src:'stap',at:new Date().toISOString(),first:old?.first||new Date().toISOString(),ups:(old?.ups||0)+1,kw:T.kw,mon:T.mon,from:T.from,to:T.to,lock:T.lock};
+    ent.soll=stapSoll(ent); pr[b].ps[T.key]=ent; setProg(pr);
+    const c=psCap(b,ent); const pct=c&&c.h?Math.round(ent.soll/c.h*100):null; const v=c?loadVerdict(ent.soll,c):null; const later=allOps.filter(o=>o.end&&o.end>T.to).length;
+    msg=`<div class="pres ${v?v.cls:''}"><b>KW ${T.kw}: ${fmtN(ent.soll)} h</b> verbindlich${psBack(ent)?` (davon ${fmtN(psBack(ent))} h aus Vorwochen)`:''}${c?` · Kapazität ${fmtN(c.h)} h → <b>${pct} %</b> <span class="ld ${v.cls}">${v.t}</span>`:' · KW nicht im Einsatzplan'}<button class="lnk" data-psp="${T.key}|${T.kw}">🏭 ${rows.length} Vorgänge</button></div>
+      <div class="note">${old?`Update Nr. ${ent.ups-1} – ersetzt den Stand vom ${new Date(old.at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}. `:''}Änderbar bis Mo ${fmt(T.mon)} 13:00, danach festgeschrieben.${later?` ${later} Vorgänge mit späterem Termin (nach KW ${T.kw}) wurden nicht mitgezählt.`:''}</div>`; }
+  else { setProg(pr); msg=`<div class="pst warn">Keine Steuertafel mit Plan-Stunden erkannt – ist die Spalte „≡Plan“ im Screenshot zu sehen?</div>`; }
+  refreshSheet(); const nb=document.querySelector('.sh-body #psOcr'); if(!nb) return;
+  nb.innerHTML=`<div class="pocr">${shots}<div class="pinfo">${msg}<details><summary>Erkannter Text</summary><pre>${esc(texts.join('\n---\n'))}</pre></details></div></div>`;
+  nb.querySelectorAll('[data-psp]').forEach(x=>x.onclick=()=>{ const [k,kw]=x.dataset.psp.split('|'); openSheet(projView(b,Number(kw),k),true); });
+}
+function psSection(b){
+  const pr=getProg(); const all=Object.entries(pr[b]?.ps||{}).sort((x,y)=>y[0].localeCompare(x[0],undefined,{numeric:true}));
+  const T=psTarget(); const cur=pr[b]?.ps?.[T.key];
+  const rows=all.map(([key,e])=>{ const c=psCap(b,e); const pct=c&&c.h?Math.round(e.soll/c.h*100):null; const v=c?loadVerdict(e.soll,c):{cls:'none',t:'KW nicht im Einsatzplan',d:''}; const lk=psLocked(e);
+      const wp=pr[b]?.[key]?.soll; const bk=psBack(e);
+      return `<tr class="${lk?'':'cur'}"><td><b>KW ${e.kw}</b><small>${fmt(e.mon)} – ${fmt(isoLocal(new Date(Date.parse(e.mon+'T12:00:00')+6*864e5)))}</small><span class="psb ${lk?'lk':''}">${lk?'🔒 fest':'🔓 bis Mo 13:00'}</span></td>
+        <td><b>${fmtN(e.soll)} h</b>${bk?`<small>davon ${fmtN(bk)} h aus Vorwochen</small>`:''}<small>Stand ${new Date(e.at).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${e.ups>1?` · ${e.ups-1} Update${e.ups>2?'s':''}`:''}</small></td>
+        <td>${c?fmtN(c.h)+' h':'–'}${c?`<small>${fmtN(c.pt)} Pers.-Tage</small>`:''}</td>
+        <td>${pct!=null?`<div class="pspct ${v.cls}">${pct} %</div>`:''}<span class="ld ${v.cls}">${v.t}</span><small>${v.d}</small></td>
+        <td>${wp!=null?`${fmtN(wp)} h<small>${e.soll-wp>=0?'+':''}${fmtN(Math.round((e.soll-wp)*10)/10)} h zur Planung</small>`:'<small>–</small>'}</td>
+        <td class="nw"><button class="lnk" data-psp="${key}|${e.kw}">🏭 ${e.rows.length}</button> <button class="lnk del" data-psdel="${key}">🗑</button></td></tr>`; }).join('');
+  return `<details class="pvl psx" ${pr.psOpen?'open':''}><summary><b>🏭 Produktionssitzung</b> <span class="note">– das verbindliche Programm, das sicher geschafft werden muss</span>${cur?` <span class="psb ${psLocked(cur)?'lk':''}">KW ${cur.kw}: ${fmtN(cur.soll)} h</span>`:''}</summary>
+    <div class="pup"><label class="btn primary" for="psFile">📷 Produktionssitzung hochladen</label><input type="file" id="psFile" accept="image/*" multiple hidden>
+      <span class="note">Mittwoch früh die Steuertafel hochladen. Gilt für <b>KW ${T.kw}</b> (ab Mo ${fmt(T.mon)}). Bis <b>Mo ${fmt(T.mon)} 13:00</b> kannst du noch aktualisieren (einfach neu hochladen) – danach ist das Programm festgeschrieben. Gezählt werden alle Vorgänge mit Termin bis Ende KW ${T.kw}.</span></div>
+    <div id="psOcr"></div>
+    ${all.length?`<div class="ptw"><table class="ptbl pstbl"><thead><tr><th>Woche</th><th>Verbindlich</th><th>Kapazität</th><th>Auslastung</th><th>Wochen&shy;programm</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="note">Noch keine Produktionssitzung hochgeladen.</div>'}</details>`;
+}
+function psWire(body,b){
+  const det=body.querySelector('.psx'); if(!det) return;
+  det.addEventListener('toggle',()=>{ const pr=getProg(); if(!!pr.psOpen!==det.open){ pr.psOpen=det.open; setProg(pr); } });
+  body.querySelector('#psFile').onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; if(fs.length) progUpload(fs,b,body,'ps'); };
+  body.querySelectorAll('.psx [data-psp]').forEach(x=>x.onclick=()=>{ const [k,kw]=x.dataset.psp.split('|'); openSheet(projView(b,Number(kw),k),true); });
+  body.querySelectorAll('[data-psdel]').forEach(x=>x.onclick=()=>{ const pr=getProg(); const e=pr[b]?.ps?.[x.dataset.psdel]; if(!e) return;
+    if(!confirm(`Produktionssitzung KW ${e.kw} für ${b} löschen?${psLocked(e)?' Sie ist bereits festgeschrieben.':''}`)) return; delete pr[b].ps[x.dataset.psdel]; setProg(pr); toast(`Produktionssitzung KW ${e.kw} gelöscht`); refreshSheet(); });
+}
+
 /* ---------- Schrank berechnen: Stückliste → Aufbau- und Verdrahtungszeit ---------- */
 const CAB_KEY=LS_KEY+'_cab';
 const getCab=()=>{ try{ return JSON.parse(localStorage.getItem(CAB_KEY))||{}; }catch(e){ return {}; } };
