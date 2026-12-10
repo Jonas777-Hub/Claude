@@ -889,6 +889,21 @@ html.nomotion .sr{opacity:1;transform:none;filter:none}
 /* Produktionssitzung */
 .psx{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .psx summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pbil{display:grid;gap:8px;margin:10px 0}
+.pbic{display:flex;align-items:center;gap:14px;padding:10px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
+.pbiq{font-size:30px;font-weight:800;letter-spacing:-.02em;min-width:86px;text-align:center;line-height:1}
+.pbiq.ok{color:#059669}.pbiq.under{color:#d97706}.pbiq.over{color:#dc2626}
+.pbim{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.pbim small{color:var(--muted);font-size:12px}
+.pbim .bad,.pbit .bad{color:#dc2626}.pbit .good{color:#059669}
+.pbibar{position:relative;display:flex;height:9px;border-radius:99px;background:color-mix(in srgb,var(--muted) 22%,transparent);overflow:visible;margin:3px 0}
+.pbibar i{display:block;height:100%}.pbibar i.d{background:#10b981;border-radius:99px 0 0 99px}.pbibar i.s{background:#f59e0b}
+.pbibar em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);border-radius:2px}
+.pbist{position:relative;width:74px;height:18px;border-radius:6px;background:color-mix(in srgb,var(--muted) 20%,transparent);overflow:hidden}
+.pbist i{position:absolute;inset:0 auto 0 0}.pbist.sd i{background:#10b981}.pbist.ss i{background:#f59e0b}
+.pbist span{position:relative;font-size:11px;font-weight:700;padding-left:6px;line-height:18px}
+tr.pbad td{background:color-mix(in srgb,#ef4444 10%,transparent)}
+@media (max-width:760px){.pbic{flex-wrap:wrap}.pbiq{font-size:24px;min-width:64px}}
 .psb{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;background:#d1fae5;color:#065f46;margin-left:4px}
 .psb.lk{background:#e2e8f0;color:#334155}
 td .psb{margin:4px 0 0;display:inline-block}

@@ -984,13 +984,15 @@ async function progUpload(files,b,body,mode){
     worker=await Tesseract.createWorker('deu',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base.replace(/\/$/,''),workerBlobURL:false,
       logger:m=>{ const el=document.querySelector('.sh-body #pPct'); if(el&&m.status==='recognizing text') el.textContent=`Bild ${cur+1}/${files.length} · ${Math.round(m.progress*100)} %`; }});
     await worker.setParameters({preserve_interword_spaces:'1'});
-    const allOps=[], allDays={}, texts=[], urls=[]; const seen=new Set();
+    const allOps=[], allDays={}, texts=[], urls=[]; const seen=new Set(); const pbis=[];
     for(cur=0;cur<files.length;cur++){
       const o=await ocrImage(worker,files[cur]); urls.push(o.url); texts.push(o.text);
+      if(mode==='ps'){ const pb=pbiFromWords(o.words); if(pb){ pbis.push(pb); continue; } }
       const {ops,days}=parseStap(stapRowsFromWords(o.words,o.lines));
       Object.assign(allDays,days);
       for(const op of ops){ const k=op.auftr&&op.vrg?op.auftr+'|'+op.vrg+'|'+(op.bez||''):null; if(k){ if(seen.has(k)) continue; seen.add(k); } allOps.push(op); }
     }
+    if(pbis.length){ await worker.terminate(); worker=null; pbiStore(b,pbis,texts,`<div class="pshots">${urls.map(u=>`<img src="${u}" alt="Screenshot">`).join('')}</div>`); return; }
     const ok=allOps.some(o=>o.end)||Object.keys(allDays).length;
     if(!ok&&parseProg(texts.join('\n')).total==null){ await worker.setParameters({tessedit_pageseg_mode:'11'}); for(const f of files) texts.push((await worker.recognize(f)).data.text||''); }
     await worker.terminate(); worker=null;
@@ -1469,18 +1471,165 @@ function psSection(b){
         <td>${wp!=null?`${fmtN(wp)} h<small>${e.soll-wp>=0?'+':''}${fmtN(Math.round((e.soll-wp)*10)/10)} h zur Planung</small>`:'<small>–</small>'}</td>
         <td class="nw"><button class="lnk" data-psp="${key}|${e.kw}">🏭 ${e.rows.length}</button> <button class="lnk del" data-psdel="${key}">🗑</button></td></tr>`; }).join('');
   return `<details class="pvl psx" ${pr.psOpen?'open':''}><summary><b>🏭 Produktionssitzung</b> <span class="note">– das verbindliche Programm, das sicher geschafft werden muss</span>${cur?` <span class="psb ${psLocked(cur)?'lk':''}">KW ${cur.kw}: ${fmtN(cur.soll)} h</span>`:''}</summary>
-    <div class="pup"><label class="btn primary" for="psFile">📷 Produktionssitzung hochladen</label><input type="file" id="psFile" accept="image/*" multiple hidden>
-      <span class="note">Mittwoch früh die Steuertafel hochladen. Gilt für <b>KW ${T.kw}</b> (ab Mo ${fmt(T.mon)}). Bis <b>Mo ${fmt(T.mon)} 13:00</b> kannst du noch aktualisieren (einfach neu hochladen) – danach ist das Programm festgeschrieben. Gezählt werden alle Vorgänge mit Termin bis Ende KW ${T.kw}.</span></div>
+    <div class="pup"><label class="btn primary" for="psFile">📷 Produktionssitzung hochladen</label><input type="file" id="psFile" accept="image/*,.xlsx,.xlsm,.csv" multiple hidden>
+      <span class="note"><b>Power-BI-Bericht</b> („Rückblick Produktionssitzung“, Screenshot oder Excel-Export) → Fertigstellung in %. <b>Steuertafel</b>: Mittwoch früh hochladen. Gilt für <b>KW ${T.kw}</b> (ab Mo ${fmt(T.mon)}). Bis <b>Mo ${fmt(T.mon)} 13:00</b> kannst du noch aktualisieren (einfach neu hochladen) – danach ist das Programm festgeschrieben. Gezählt werden alle Vorgänge mit Termin bis Ende KW ${T.kw}.</span></div>
     <div id="psOcr"></div>
-    ${all.length?`<div class="ptw"><table class="ptbl pstbl"><thead><tr><th>Woche</th><th>Verbindlich</th><th>Kapazität</th><th>Auslastung</th><th>Wochen&shy;programm</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="note">Noch keine Produktionssitzung hochgeladen.</div>'}</details>`;
+    ${pbiSection(b)}
+    ${all.length?`<div class="ptw"><table class="ptbl pstbl"><thead><tr><th>Woche</th><th>Verbindlich</th><th>Kapazität</th><th>Auslastung</th><th>Wochen&shy;programm</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:(Object.keys(pr[b]?.pbi||{}).length?'':'<div class="note">Noch keine Produktionssitzung hochgeladen.</div>')}</details>`;
 }
 function psWire(body,b){
   const det=body.querySelector('.psx'); if(!det) return;
   det.addEventListener('toggle',()=>{ const pr=getProg(); if(!!pr.psOpen!==det.open){ pr.psOpen=det.open; setProg(pr); } });
-  body.querySelector('#psFile').onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; if(fs.length) progUpload(fs,b,body,'ps'); };
+  body.querySelector('#psFile').onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; const img=fs.filter(f=>/^image\//.test(f.type)), tab=fs.filter(f=>!/^image\//.test(f.type));
+    if(tab.length) pbiUploadSheet(tab,b,body); else if(img.length) progUpload(img,b,body,'ps'); };
+  body.querySelectorAll('.psx [data-pbi]').forEach(x=>x.onclick=()=>openSheet(pbiView(b,x.dataset.pbi),true));
+  body.querySelectorAll('[data-pbidel]').forEach(x=>x.onclick=()=>{ const pr=getProg(); const e=pr[b]?.pbi?.[x.dataset.pbidel]; if(!e||!confirm(`Rückblick KW ${e.kw} löschen?`)) return; delete pr[b].pbi[x.dataset.pbidel]; setProg(pr); toast('Rückblick gelöscht'); refreshSheet(); });
   body.querySelectorAll('.psx [data-psp]').forEach(x=>x.onclick=()=>{ const [k,kw]=x.dataset.psp.split('|'); openSheet(projView(b,Number(kw),k),true); });
   body.querySelectorAll('[data-psdel]').forEach(x=>x.onclick=()=>{ const pr=getProg(); const e=pr[b]?.ps?.[x.dataset.psdel]; if(!e) return;
     if(!confirm(`Produktionssitzung KW ${e.kw} für ${b} löschen?${psLocked(e)?' Sie ist bereits festgeschrieben.':''}`)) return; delete pr[b].ps[x.dataset.psdel]; setProg(pr); toast(`Produktionssitzung KW ${e.kw} gelöscht`); refreshSheet(); });
+}
+
+/* ---------- Produktionssitzung: Power-BI-Bericht („Rückblick Produktionssitzung“) lesen → Fertigstellung in % ---------- */
+const PBI_STEP=v=>v!=null&&v>=0&&v<=100&&v%5===0;
+function pbiDate(t,ref){
+  if(t==null||t==='') return null;
+  if(typeof t==='number'||/^\d{5}(\.\d+)?$/.test(String(t).trim())){ const n=Number(t); if(n>30000&&n<80000) return new Date(Date.UTC(1899,11,30)+Math.round(n)*864e5).toISOString().slice(0,10); }
+  const s=String(t).trim(); let m=s.match(/(\d{4})-(\d{2})-(\d{2})/); if(m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m=s.match(/(\d{1,2})[.,](\d{1,2})[.,]?(\d{2,4})?/); if(!m) return null;
+  const d=Number(m[1]), mo=Number(m[2]); if(d<1||d>31||mo<1||mo>12) return null;
+  const R=ref||new Date(); let best=null;
+  for(const y of [R.getFullYear()-1,R.getFullYear(),R.getFullYear()+1]){ const iso=`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`; const dist=Math.abs(Date.parse(iso)-R.getTime()); if(!best||dist<best.dist) best={iso,dist}; }
+  if(m[3]&&/^2\d$/.test(m[3])){ const iso=`20${m[3]}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`; if(Math.abs(Date.parse(iso)-R.getTime())<400*864e5) return iso; }
+  return best.iso;
+}
+function pbiFromWords(words){
+  const W=words.filter(w=>w.t&&w.t.trim()&&w.x1>w.x0).map(w=>({...w,t:w.t.trim(),cx:(w.x0+w.x1)/2,cy:(w.y0+w.y1)/2}));
+  const sameRow=(a,re)=>W.some(w=>re.test(w.t)&&w!==a&&Math.abs(w.cy-a.cy)<(a.y1-a.y0)*1.5);
+  const efab=W.find(w=>/^EFAB$/i.test(w.t)&&sameRow(w,/^status$/i)&&sameRow(w,/^prognose$/i));
+  const anchor=efab||W.find(p=>/^Prognose$/i.test(p.t)&&sameRow(p,/^status$/i));
+  if(!anchor) return null;
+  const hh=anchor.y1-anchor.y0||20, hy=anchor.cy;
+  const hdr=W.filter(w=>Math.abs(w.cy-hy)<hh*1.6).sort((a,b)=>a.x0-b.x0);
+  const H=re=>hdr.find(w=>re.test(w.t));
+  const st=H(/^status$/i)||efab; const pr=hdr.filter(w=>/^prognose$/i.test(w.t)&&w.x0>st.x0); const alt=pr[0], neu=pr[1];
+  if(!st||!alt) return null;
+  const mk=H(/^merkmal$/i), typ=H(/^stationstyp$/i), psp=H(/^PSP/i), prio=H(/^prio$/i), ws=H(/^WS$/i);
+  const lastCol=mk||neu||alt;
+  const det=W.find(w=>/^Detailansicht$/i.test(w.t)&&w.x0>lastCol.x1);
+  const right=Math.min(hdr.find(w=>/^PSP/i.test(w.t)&&w.x0>lastCol.x1)?.x0??Infinity, det?.x0??Infinity, lastCol.x1+(lastCol.x1-lastCol.x0)*4);
+  const pLo=prio?prio.x1+8:psp?psp.x0-(st.x0-psp.x0)*.5:0, pHi=typ?typ.x0-40:st.x0-30;
+  const C={st:[st.x0-30,alt.x0-5],alt:[alt.x0-40,(neu?neu.x0:alt.x1+160)-8],neu:neu?[neu.x0-40,(mk?mk.x0:neu.x1+140)-8]:null,mk:mk?[mk.x0-40,Math.min(right-15,mk.x1+(mk.x1-mk.x0)*.8)]:null,typ:typ?[typ.x0-80,st.x0-30]:null,psp:[pLo,pHi],ws:ws?[ws.x0-30,(prio?prio.x0:ws.x1+30)]:null};
+  const inC=(w,c)=>c&&w.cx>=c[0]&&w.cx<c[1];
+  const body=W.filter(w=>w.y0>hy+hh*.6&&w.cx<right).sort((a,b)=>a.cy-b.cy);
+  const rh=body.map(w=>w.y1-w.y0).sort((a,b)=>a-b)[body.length>>1]||hh;
+  const groups=[]; let cur=[], last=null;
+  for(const w of body){ if(last!=null&&w.cy-last>rh*.7){ groups.push(cur); cur=[]; } cur.push(w); last=cur.reduce((s,x)=>s+x.cy,0)/cur.length; }
+  if(cur.length) groups.push(cur);
+  // Stand-Datum (Datenaktualisierung) als Bezug fürs Jahr
+  const di=W.findIndex(w=>/^Datenaktualisierung/i.test(w.t)); let ref=new Date();
+  if(di>=0){ const dw=W.slice(di,di+4).find(w=>/\d{1,2}\.\d{1,2}\.\d{2}/.test(w.t)); const d=dw&&pbiDate(dw.t); if(d) ref=new Date(d+'T12:00:00'); }
+  const rows=[];
+  for(const g of groups){ g.sort((a,b)=>a.x0-b.x0);
+    const txt=c=>g.filter(w=>inC(w,c)).map(w=>w.t).join(' ').trim();
+    const sv=g.filter(w=>inC(w,C.st)).map(w=>w.t.replace(/\D/g,'')).filter(Boolean).map(Number).find(PBI_STEP);
+    const a=pbiDate(txt(C.alt),ref), n=C.neu?pbiDate(txt(C.neu),ref):null;
+    if(sv==null||(!a&&!n)) continue;
+    let p=txt(C.psp).replace(/^[^A-Za-z0-9]+/,'').replace(/[^A-Za-z0-9]+$/,'');
+    rows.push({psp:p,typ:txt(C.typ).replace(/[^\wÄÖÜäöüß\- ]/g,'').trim(),st:sv,alt:a,neu:n||a,mk:txt(C.mk).split(/\s+/).filter(x=>/[A-Za-zÄÖÜäöü]{4,}/.test(x)).join(' ').replace(/[^\wÄÖÜäöüß\- ]/g,'').trim(),ws:!!(C.ws&&g.some(w=>inC(w,C.ws)&&/[!|]/.test(w.t)))});
+  }
+  // Kennzahlen-Kacheln (große Zahlen über der Tabelle): Vorgänge · Fertige · Begonnene · Quote % · Rückmeldungen
+  const big=W.filter(w=>w.y1<hy-hh*1.5&&w.cx<right&&(w.y1-w.y0)>rh*1.9&&/^[\d%]+$/.test(w.t)).sort((a,b)=>a.x0-b.x0);
+  const toks=[]; for(const w of big){ const l=toks.at(-1); const h=w.y1-w.y0; if(l&&w.x0-l.x1<h*.7&&Math.abs(w.cy-l.cy)<h*.5){ l.t+=w.t; l.x1=w.x1; } else toks.push({...w}); }
+  let kpi=null; const pc=toks.find(t=>/\d%$/.test(t.t));
+  if(pc){ const row=toks.filter(t=>Math.abs(t.cy-pc.cy)<(pc.y1-pc.y0)*.6); const i=row.indexOf(pc); const pre=row.slice(0,i).map(t=>Number(t.t));
+    const q=Number(pc.t.replace('%','')); if(pre.length>=3){ const [n,done,started]=pre.slice(-3); if(done<=n&&started<=n) kpi={n,done,started,q}; }
+    else if(q<=100) kpi={q};
+    const after=row[i+1]; if(kpi&&after&&/^\d+$/.test(after.t)) kpi.rm=Number(after.t); }
+  if(!rows.length&&!kpi) return null;
+  return {rows,kpi,ref:isoLocal(ref)};
+}
+function pbiFromTable(rows){
+  const hi=rows.findIndex(r=>r.some(c=>/status/i.test(c))&&r.some(c=>/prognose/i.test(c))); if(hi<0) return null;
+  const h=rows[hi].map(c=>String(c||'').trim()); const col=re=>h.findIndex(c=>re.test(c));
+  const ci={psp:col(/psp/i),typ:col(/stationstyp|^typ/i),st:col(/status/i),alt:col(/prognose.*a\s*lt|^alt/i),neu:col(/prognose.*neu|^neu/i),mk:col(/merkmal/i),ws:col(/^ws$/i)};
+  if(ci.st<0||ci.alt<0) return null;
+  const out=[];
+  for(const r of rows.slice(hi+1)){ if(!r.some(c=>String(c||'').trim())) continue; const g=k=>ci[k]>=0?String(r[ci[k]]??'').trim():'';
+    let sv=Number(g('st').replace(',','.').replace('%','')); if(sv>0&&sv<=1&&/[.,]/.test(g('st'))) sv=Math.round(sv*100); if(isNaN(sv)||sv<0||sv>100) continue;
+    const a=pbiDate(g('alt')), n=pbiDate(g('neu'))||a; if(!a&&!n) continue;
+    out.push({psp:g('psp'),typ:g('typ'),st:sv,alt:a,neu:n,mk:g('mk'),ws:/!/.test(g('ws'))}); }
+  return out.length?{rows:out,kpi:null,ref:todayISO()}:null;
+}
+function pbiStats(e){
+  const R=e.rows||[], k=e.kpi||{}; const t=todayISO();
+  const n=k.n??R.length, done=k.done??R.filter(r=>r.st>=100).length, started=k.started??R.filter(r=>r.st>0&&r.st<100).length;
+  const q=k.q??(n?Math.round(done/n*100):0);
+  const avg=R.length?Math.round(R.reduce((s,r)=>s+r.st,0)/R.length):null;
+  const full=R.length&&(!k.n||R.length>=k.n); const due=R.filter(r=>r.neu&&r.neu<=t), soll=full?Math.round(due.length/R.length*100):null;
+  const over=R.filter(r=>r.st<100&&r.neu&&r.neu<t), moved=R.filter(r=>r.alt&&r.neu&&r.neu>r.alt), early=R.filter(r=>r.alt&&r.neu&&r.neu<r.alt);
+  const cls=soll==null?'none':q>=soll?'ok':q>=soll-10?'under':'over';
+  const txt=soll==null?'':q>=soll?'im Plan':q>=soll-10?'knapp hinter Plan':'hinter Plan';
+  return {n,done,started,open:Math.max(0,n-done-started),q,avg,soll,over,moved,early,cls,txt,vis:R.length};
+}
+function pbiStore(b,parts,texts,shots){
+  const rows=[]; const cnt=new Map(); let kpi=null, ref=null;
+  for(const p of parts){ const loc=new Map(); for(const r of p.rows){ const k=[r.psp,r.typ,r.st,r.alt,r.neu,r.mk].join('|'); const c=(loc.get(k)||0)+1; loc.set(k,c); if(c>(cnt.get(k)||0)){ cnt.set(k,c); rows.push(r); } }
+    if(p.kpi&&(!kpi||(p.kpi.n&&!kpi.n))) kpi=p.kpi; ref=ref||p.ref; }
+  const ds=rows.map(r=>r.alt||r.neu).filter(Boolean); const byW={}; for(const d of ds){ const k=keyOfYW(ywCode(d)); byW[k]=(byW[k]||0)+1; }
+  const key=Object.entries(byW).sort((a,b)=>b[1]-a[1])[0]?.[0]||keyOfYW(ywCode(ref||todayISO()));
+  const kw=Number(key.split('-')[1]);
+  const pr=getProg(); pr[b]=pr[b]||{}; pr[b].pbi=pr[b].pbi||{}; pr.psOpen=true;
+  const old=pr[b].pbi[key]; const e={kw,at:new Date().toISOString(),ref,kpi,rows,hist:(old?.hist||[]).slice(-29)};
+  const s=pbiStats(e); e.hist.push({at:e.at,q:s.q,done:s.done,n:s.n,started:s.started});
+  pr[b].pbi[key]=e; setProg(pr);
+  refreshSheet(); const nb=document.querySelector('.sh-body #psOcr'); if(!nb) return;
+  const miss=kpi?.n&&rows.length<kpi.n?kpi.n-rows.length:0;
+  nb.innerHTML=`<div class="pocr">${shots}<div class="pinfo"><div class="pres ${s.cls}"><b>KW ${kw}: ${s.q} % fertig</b> · ${s.done} von ${s.n} Vorgängen fertig · ${s.started} begonnen${s.soll!=null?` · Soll bis heute ${s.soll} % → <span class="ld ${s.cls}">${s.txt}</span>`:''}<button class="lnk" data-pbi="${key}">📋 ${rows.length} Vorgänge</button></div>
+    <div class="note">${kpi?.n?'Kennzahlen aus den Kacheln des Berichts gelesen. ':''}${rows.length} Zeilen aus „Übersicht Stationen“ erkannt${miss?` – ${miss} Vorgänge sind im Bild nicht sichtbar (Tabelle runterscrollen und weiteren Screenshot dazu hochladen, oder in Power BI „Daten exportieren“ und die Excel-Datei hochladen)`:''}.${old?` Ersetzt den Stand vom ${new Date(old.at).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}.`:''}</div>
+    ${texts.length?`<details><summary>Erkannter Text</summary><pre>${esc(texts.join('\n---\n'))}</pre></details>`:''}</div></div>`;
+  nb.querySelectorAll('[data-pbi]').forEach(x=>x.onclick=()=>openSheet(pbiView(b,x.dataset.pbi),true));
+}
+function pbiSection(b){
+  const all=Object.entries(getProg()[b]?.pbi||{}).sort((x,y)=>y[0].localeCompare(x[0],undefined,{numeric:true}));
+  if(!all.length) return '';
+  return `<div class="pbil">${all.map(([key,e])=>{ const s=pbiStats(e); const h=e.hist||[]; const prev=h.length>1?h.at(-2):null;
+    return `<div class="pbic sr"><div class="pbiq ${s.cls}"><span data-count="${s.q}">${s.q}</span>&#8239;%</div><div class="pbim"><div><b>KW ${e.kw} · Fertigstellung</b>${s.soll!=null?` <span class="ld ${s.cls}">${s.txt}</span>`:''}</div>
+      <div class="pbibar"><i class="d" style="width:${s.n?s.done/s.n*100:0}%"></i><i class="s" style="width:${s.n?s.started/s.n*100:0}%"></i>${s.soll!=null?`<em style="left:${s.soll}%" title="Soll bis heute"></em>`:''}</div>
+      <small>${s.done} fertig · ${s.started} begonnen · ${s.open} offen · ${s.n} gesamt${s.soll!=null?` · Soll bis heute ${s.soll} %`:''}${s.over.length?` · <b class="bad">${s.over.length} überfällig</b>`:''}${prev?` · seit letztem Stand ${s.q-prev.q>=0?'+':''}${s.q-prev.q} %`:''}</small>
+      <small>Stand ${new Date(e.at).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small></div>
+      <div class="nw"><button class="lnk" data-pbi="${key}">📋 ${e.rows.length}</button> <button class="lnk del" data-pbidel="${key}">🗑</button></div></div>`; }).join('')}</div>`;
+}
+function pbiView(b,key){
+  return {key:'pbi'+b+key,title:'Produktionssitzung · Rückblick',short:'Rückblick',icon:'🏭',color:BCOL[b],sub:`${b} · aus dem Power-BI-Bericht`,
+    actions:[{label:'🗑 Rückblick löschen',onClick:()=>{ if(!confirm('Diesen Rückblick löschen?')) return; const pr=getProg(); if(pr[b]?.pbi) delete pr[b].pbi[key]; setProg(pr); closeSheet(); toast('Rückblick gelöscht'); }}],
+    render:body=>{
+      const e=getProg()[b]?.pbi?.[key]; if(!e){ body.innerHTML='<div class="empty">Nicht mehr vorhanden.</div>'; return; }
+      const s=pbiStats(e); const t=todayISO();
+      let h=tiles([{k:'Fertigstellung',v:s.q+' %',h:`${s.done} von ${s.n} Vorgängen fertig`,cls:s.cls==='over'?'t-K':s.cls==='ok'?'t-ok':''},
+        {k:'Soll bis heute',v:s.soll!=null?s.soll+' %':'–',h:s.soll!=null?'Anteil mit Prognose bis heute':`nur ${s.vis} von ${s.n} Zeilen im Bild`},
+        {k:'Begonnen',v:String(s.started),h:s.avg!=null?`Ø Status ${s.avg} %`:''},
+        {k:'Überfällig',v:String(s.over.length),h:'Prognose vorbei, nicht fertig',cls:s.over.length?'t-K':''},
+        {k:'Verschoben',v:String(s.moved.length),h:`${s.early.length} früher fertig geplant`}]);
+      const days=[...new Set(e.rows.map(r=>r.neu).filter(Boolean))].sort();
+      h+=section('Nach Prognose-Tag',`<div class="ptw"><table class="ptbl"><thead><tr><th>Tag</th><th>Vorgänge</th><th>fertig</th><th>Ø Status</th></tr></thead><tbody>${days.map(d=>{ const l=e.rows.filter(r=>r.neu===d); const f=l.filter(r=>r.st>=100).length;
+        return `<tr class="${d<t&&f<l.length?'pbad':''}"><td><b>${WD[wdIdx(d)]} ${fmt(d)}</b>${d===t?' <span class="psb">heute</span>':''}</td><td>${l.length}</td><td>${f} <small>(${Math.round(f/l.length*100)} %)</small></td><td>${Math.round(l.reduce((s2,r)=>s2+r.st,0)/l.length)} %</td></tr>`; }).join('')}</tbody></table></div>`);
+      const rs=[...e.rows].sort((x,y)=>((y.st<100&&y.neu<t)-(x.st<100&&x.neu<t))||String(x.neu).localeCompare(String(y.neu))||x.st-y.st);
+      h+=section('Vorgänge',`<div class="ptw"><table class="ptbl pbit"><thead><tr><th></th><th>PSP</th><th>Stationstyp</th><th>Status</th><th>Prognose alt</th><th>Prognose neu</th><th>Merkmal</th></tr></thead><tbody>${rs.map(r=>{ const od=r.st<100&&r.neu&&r.neu<t; const mv=r.alt&&r.neu&&r.neu!==r.alt;
+        return `<tr class="${od?'pbad':''}"><td>${r.ws?'<b class="bad">!</b>':''}</td><td>${esc(r.psp||'–')}</td><td>${esc(r.typ||'')}</td><td><div class="pbist s${r.st>=100?'d':r.st>0?'s':'o'}"><i style="width:${r.st}%"></i><span>${r.st}</span></div></td><td>${r.alt?fmt(r.alt):'–'}</td><td>${r.neu?fmt(r.neu):'–'}${mv?` <small class="${r.neu>r.alt?'bad':'good'}">${r.neu>r.alt?'später':'früher'}</small>`:''}${od?' <small class="bad">überfällig</small>':''}</td><td>${esc(r.mk||'')}</td></tr>`; }).join('')}</tbody></table></div>`);
+      if((e.hist||[]).length>1) h+=section('Verlauf',`<div class="ptw"><table class="ptbl"><thead><tr><th>Stand</th><th>Fertig</th><th>Begonnen</th><th>Quote</th></tr></thead><tbody>${[...e.hist].reverse().map(x=>`<tr><td>${new Date(x.at).toLocaleString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${x.done} / ${x.n}</td><td>${x.started??''}</td><td><b>${x.q} %</b></td></tr>`).join('')}</tbody></table></div>`);
+      body.innerHTML=h;
+    }};
+}
+async function pbiUploadSheet(files,b,body){
+  const box=body.querySelector('#psOcr'); box.innerHTML='<div class="pocr"><div class="pinfo"><div class="pst"><span class="spin"></span> Lese Datei …</div></div></div>';
+  try{ const parts=[];
+    for(const f of files){ const nm=f.name.toLowerCase(); let rows;
+      if(/\.xlsx$|\.xlsm$/.test(nm)) rows=await xlsxRows(await f.arrayBuffer()); else if(/\.(csv|txt)$/.test(nm)) rows=csvRows(await f.text());
+      else throw new Error(/\.xls$/.test(nm)?'Alte Excel-Datei (.xls): bitte als .xlsx oder .csv speichern':'Dateityp nicht unterstützt');
+      const p=pbiFromTable(rows); if(p) parts.push(p); }
+    if(!parts.length) throw new Error('Keine Spalten „Status“ und „Prognose“ gefunden');
+    pbiStore(b,parts,[],'');
+  }catch(err){ box.innerHTML=`<div class="pst warn">${esc(err.message||String(err))}</div>`; }
 }
 
 /* ---------- Schrank berechnen: Stückliste → Aufbau- und Verdrahtungszeit ---------- */
