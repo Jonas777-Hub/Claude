@@ -1504,7 +1504,7 @@ function psSection(b){
         <td>${wp!=null?`${fmtN(wp)} h<small>${e.soll-wp>=0?'+':''}${fmtN(Math.round((e.soll-wp)*10)/10)} h zur Planung</small>`:'<small>–</small>'}</td>
         <td class="nw"><button class="lnk" data-psp="${key}|${e.kw}">🏭 ${e.rows.length}</button> <button class="lnk del" data-psdel="${key}">🗑</button></td></tr>`; }).join('');
   return `<details class="pvl psx" ${pr.psOpen?'open':''}><summary><b>🏭 Produktionssitzung</b> <span class="note">– das verbindliche Programm, das sicher geschafft werden muss</span>${cur?` <span class="psb ${psLocked(cur)?'lk':''}">KW ${cur.kw}: ${fmtN(cur.soll)} h</span>`:''}</summary>
-    <div class="pup"><label class="btn ${psQ.length?'':'primary'}" for="psFile">📷 ${psQ.length?'Weitere Bilder':'Bilder hinzufügen'}</label>${psQ.length?`<button class="btn primary" id="psGo">🔍 Analysieren <span class="cnt2">${psQ.length}</span></button>`:''}<input type="file" id="psFile" accept="image/*,.xlsx,.xlsm,.csv" multiple hidden>${(()=>{ const l=pr[b]?.psLast; const e=l&&pr[b]?.[l.t]?.[l.key]; return e?`<button class="btn" id="psDel" data-tip="Zuletzt hochgeladenes Bild samt Auswertung entfernen">🗑 Bild löschen</button>`:''; })()}
+    <div class="pup"><label class="btn ${psQ.length?'':'primary'}" for="psFile">📷 ${psQ.length?'Weitere Bilder':'Bilder hinzufügen'}</label>${psQ.length?`<button class="btn primary" id="psGo">🔍 Analysieren <span class="cnt2">${psQ.length}</span></button>`:''}<input type="file" id="psFile" accept="image/*,.xlsx,.xlsm,.xls,.csv" multiple hidden>${(()=>{ const l=pr[b]?.psLast; const e=l&&pr[b]?.[l.t]?.[l.key]; return e?`<button class="btn" id="psDel" data-tip="Zuletzt hochgeladenes Bild samt Auswertung entfernen">🗑 Bild löschen</button>`:''; })()}
       <span class="note"><b>Power-BI-Bericht</b> („Rückblick Produktionssitzung“, Screenshot oder Excel-Export) → Fertigstellung in %. <b>Steuertafel</b>: Mittwoch früh hochladen. Gilt für <b>KW ${T.kw}</b> (ab Mo ${fmt(T.mon)}). Bis <b>Mo ${fmt(T.mon)} 13:00</b> kannst du noch aktualisieren (einfach neu hochladen) – danach ist das Programm festgeschrieben. Gezählt werden alle Vorgänge mit Termin bis Ende KW ${T.kw}.</span></div>
     ${psQ.length?`<div class="cabq">${psQ.map((f,i)=>`<div class="cqi">${/^image\//.test(f.type)?`<img src="${cabUrl(f)}" alt="">`:`<span class="cqf">📄</span>`}<small>${esc(f.name)}</small><button class="cqx" data-psq="${i}" title="Entfernen">✕</button></div>`).join('')}</div>`:''}
     <div id="psOcr"></div>
@@ -1664,8 +1664,8 @@ async function pbiUploadSheet(files,b,body){
   const box=body.querySelector('#psOcr'); box.innerHTML='<div class="pocr"><div class="pinfo"><div class="pst"><span class="spin"></span> Lese Datei …</div></div></div>';
   try{ const parts=[];
     for(const f of files){ const nm=f.name.toLowerCase(); let rows;
-      if(/\.xlsx$|\.xlsm$/.test(nm)) rows=await xlsxRows(await f.arrayBuffer()); else if(/\.(csv|txt)$/.test(nm)) rows=csvRows(await f.text());
-      else throw new Error(/\.xls$/.test(nm)?'Alte Excel-Datei (.xls): bitte als .xlsx oder .csv speichern':'Dateityp nicht unterstützt');
+      if(/\.xlsx$|\.xlsm$/.test(nm)) rows=await xlsxRows(await f.arrayBuffer()); else if(/\.xls$/.test(nm)) rows=xlsRows(await f.arrayBuffer()); else if(/\.(csv|txt)$/.test(nm)) rows=csvRows(await f.text());
+      else throw new Error('Dateityp nicht unterstützt');
       const p=pbiFromTable(rows); if(p) parts.push(p); }
     if(!parts.length) throw new Error('Keine Spalten „Status“ und „Prognose“ gefunden');
     pbiStore(b,parts,[],'');
@@ -1688,6 +1688,7 @@ const CABCAT=[
  ['klemme','Reihenklemme',/klemme|reihenkl|terminal block|\b(UT|PT|ST|UK|PIT)\s?\d|\b200[12]-|\b28[0-2]-|\bWDU|\bZDU|(?<!\d)1[0-9]{9}(?!\d)/i,.8,1],
  ['fi','FI / RCD',/\bFI\b|fehlerstrom|\bRCD|\bRCBO|\bFIP\b|\b5SV/i,4,4],
  ['ls','Leitungsschutzschalter',/leitungsschutz|sicherungsautomat|\bLS[- ]?schalter|\bMCB\b|\bFAZ|\bS20[1-4]|\b5SY|\bPL[67]-/i,2.5,2],
+ ['hilfs','Hilfsschalter / Aufsteckblock',/hilfsschalter|hilfskontaktblock|hilfsschaltblock|aufsteckblock|\b3RV2901|\b3RV2902|\b3RH29\d\d|\b3RT29\d6-1[A-Z]/i,.5,4],
  ['motor','Motorschutzschalter',/motorschutz|\bPKZ|\b3RV|\bGV2|\bMS1[13]\d/i,4,6],
  ['sich','Sicherheitsrelais',/sicherheits(relais|schalt|steuer)|\bPNOZ|\b3SK|\bPSR-|safety relay/i,3,10],
  ['schuetz','Schütz',/schütz|schuetz|contactor|\b3RT|\b3RH|\bDIL[AM]|\bLC1|\bAF\d/i,3,8],
@@ -1705,8 +1706,9 @@ const CABCAT=[
  ['kanal','Kabelkanal',/kabelkanal|verdrahtungskanal|leitungskanal|\bkanal\b|wiring duct/i,6,0,'m'],
  ['schiene','Tragschiene',/tragschiene|hutschiene|normschiene|din rail|\b(TS|NS) ?35/i,4,0,'m'],
  ['verschr','Kabelverschraubung',/verschraubung|kabelverschr|skintop|kabeleinführ|kabeldurchführ/i,3,0],
+ ['tuer','Tür / Seitenwand / Dach',/(^|[^a-zäöü])(tür|tuer|türe|seitenwand|rückwand|dachblech|dachplatte)(?![a-zäöü])/i,15,0],
  ['schrank','Schrank / Montageplatte',/schrank|gehäuse|montageplatte|^\S*\s*platte\b|\bplatte$|sockel|\bVX ?25|\bAE ?1|\bTS ?8/i,45,0],
- ['klein','Kleinteile / Zubehör',/schild|beschriftung|marker|kabelbinder|schraube|mutter|scheibe|aderendhülse|hülse|label|halter|winkel|clip|abstandsbolzen|zubehör|erdungsband|erdung|blende|bezeichnung/i,.3,0],
+ ['klein','Kleinteile / Zubehör',/schild|beschriftung|marker|kabelbinder|kupferband|erdungslitze|scheibe|zahnscheibe|sechskant|schraube|mutter|scheibe|aderendhülse|hülse|label|halter|winkel|clip|abstandsbolzen|zubehör|erdungsband|erdung|blende|bezeichnung/i,.3,0],
  ['sonst','Sonstiges – bitte zuordnen',/$^/,3,2]];
 const CABDEF={mv:4,za:15,zv:10,ka:1,kv:1,mlen:2};
 function cabCfg(){ const c=getCab().cfg||{}; const cat={}; CABCAT.forEach(([id,,,a,n])=>{ const o=(c.cat||{})[id]||{}; cat[id]={a:o.a??a,n:o.n??n}; }); return {...CABDEF,...c,cat}; }
@@ -1750,7 +1752,9 @@ function rowsToPos(rows){
   for(let i=0;i<Math.min(25,rows.length);i++){ const r=rows[i].map(c=>String(c).toLowerCase());
     const m=r.findIndex(c=>/^(menge|anzahl|stück|stueck|stk\.?|qty|quantity|anz\.?)$|menge|anzahl/.test(c));
     const t=r.map((c,j)=>/bezeichnung|benennung|beschreibung|text|artikel|typ|bestell|hersteller|description|teilenummer|material|ident/.test(c)&&j!==m?j:-1).filter(j=>j>=0);
-    if(m>=0&&t.length){ hi=i; cm=m; ct=t; ce=r.findIndex(c=>/^(einheit|me|unit|eh)$/.test(c)); break; } }
+    if(m>=0&&t.length){ hi=i; cm=m; ct=t;
+      // SAP-Export: nur aussagekräftige Spalten (Identnummer, Bezeichnung, Hersteller) – keine Status-/Typ-/Text-Spalten
+      if(r.some(c=>/ident|bezeichnung/.test(c))){ const keep=t.filter(j=>/ident|bezeichnung|hersteller ?name|herst.*typ/.test(r[j])&&!/norm|status|positionstyp|einheit/.test(r[j])); if(keep.length) ct=keep; } ce=r.findIndex(c=>/^(einheit|me|unit|eh)$/.test(c)); break; } }
   if(hi<0) return linesToPos(rows.map(r=>r.join(' ')));
   return rows.slice(hi+1).map(r=>({menge:numDE(r[cm]),einh:ce>=0?String(r[ce]||''):'',text:ct.map(j=>String(r[j]||'').trim()).filter(Boolean).join(' · ')})).filter(p=>p.text&&p.menge>0);
 }
@@ -1794,10 +1798,53 @@ async function readBomImages(files,onp){
   pos.sort((a,b)=>(Number(a.pos)||1e9)-(Number(b.pos)||1e9));
   return {pos,total,sap};
 }
+/* Alte Excel-Dateien (.xls, BIFF8 – z. B. SAP-Export) ohne Bibliothek lesen: erstes Tabellenblatt → Zeilen */
+function xlsRows(buf){
+  const u=new Uint8Array(buf), dv=new DataView(buf);
+  if(!(u[0]===0xD0&&u[1]===0xCF&&u[2]===0x11&&u[3]===0xE0)){ // SAP speichert manchmal Text/HTML mit .xls-Endung
+    const t=new TextDecoder(/[\u0080-ÿ]/.test(String.fromCharCode(...u.slice(0,400)))?'windows-1252':'utf-8').decode(u);
+    if(/<table/i.test(t)){ const d=new DOMParser().parseFromString(t,'text/html'); return [...d.querySelectorAll('tr')].map(tr=>[...tr.children].map(td=>td.textContent.trim())); }
+    return csvRows(t); }
+  const ss=1<<dv.getUint16(30,true), nFat=dv.getUint32(44,true), dirStart=dv.getUint32(48,true);
+  const sec=id=>512+id*ss; const fatIds=[]; for(let i=0;i<109&&fatIds.length<nFat;i++) fatIds.push(dv.getUint32(76+i*4,true));
+  let dif=dv.getUint32(68,true); while(fatIds.length<nFat&&dif<0xFFFFFFFA){ for(let i=0;i<ss/4-1&&fatIds.length<nFat;i++) fatIds.push(dv.getUint32(sec(dif)+i*4,true)); dif=dv.getUint32(sec(dif)+ss-4,true); }
+  const fat=[]; for(const f of fatIds) for(let i=0;i<ss/4;i++) fat.push(dv.getUint32(sec(f)+i*4,true));
+  const stream=(start,size)=>{ const out=new Uint8Array(size); let o=0, s=start, guard=0; while(s<0xFFFFFFFA&&o<size&&guard++<1e6){ const n=Math.min(ss,size-o); out.set(u.subarray(sec(s),sec(s)+n),o); o+=n; s=fat[s]; } return out; };
+  const dirB=stream(dirStart,ss*64*4); let wb=null;
+  for(let o=0;o+128<=dirB.length;o+=128){ const nl=dirB[o+64]|dirB[o+65]<<8; if(!nl) continue; let n=''; for(let i=0;i<nl/2-1;i++) n+=String.fromCharCode(dirB[o+i*2]|dirB[o+i*2+1]<<8);
+    if(/^(workbook|book)$/i.test(n)){ const d2=new DataView(dirB.buffer,dirB.byteOffset+o,128); wb={start:d2.getUint32(116,true),size:d2.getUint32(120,true)}; break; } }
+  if(!wb) throw new Error('Excel-Datei nicht lesbar (kein Arbeitsblatt gefunden)');
+  if(wb.size<4096) throw new Error('Excel-Datei zu klein / unbekanntes Format – bitte als .xlsx speichern');
+  const B=stream(wb.start,wb.size), bv=new DataView(B.buffer);
+  const recs=[]; for(let p=0;p+4<=B.length;){ const t=bv.getUint16(p,true), l=bv.getUint16(p+2,true); recs.push({t,p:p+4,l}); p+=4+l; }
+  const sst=[]; let sheetOff=null;
+  for(let i=0;i<recs.length;i++){ const r=recs[i];
+    if(r.t===0x85&&sheetOff==null) sheetOff=bv.getUint32(r.p,true);
+    if(r.t===0xFC){ const ch=[B.subarray(r.p,r.p+r.l)]; for(let j=i+1;j<recs.length&&recs[j].t===0x3C;j++) ch.push(B.subarray(recs[j].p,recs[j].p+recs[j].l));
+      let ci=0, p=8; const total=new DataView(ch[0].buffer,ch[0].byteOffset).getUint32(4,true);
+      const cur=()=>ch[ci]; const u8=()=>{ if(p>=cur().length){ ci++; p=0; } return cur()[p++]; }; const u16=()=>u8()|u8()<<8; const u32=()=>(u16()|u16()<<16)>>>0;
+      for(let k=0;k<total&&ci<ch.length;k++){ const cch=u16(); let fl=u8(); const rt=fl&8?u16():0, sz=fl&4?u32():0; let s='', left=cch;
+        while(left>0&&ci<ch.length){ if(p>=cur().length){ ci++; p=0; if(ci>=ch.length) break; fl=cur()[p++]; } const w=fl&1; const n=Math.min(left,w?(cur().length-p)>>1:cur().length-p);
+          for(let q=0;q<n;q++){ s+=String.fromCharCode(w?cur()[p]|cur()[p+1]<<8:cur()[p]); p+=w?2:1; } left-=n; }
+        let sk=rt*4+sz; while(sk>0&&ci<ch.length){ if(p>=cur().length){ ci++; p=0; continue; } const n=Math.min(sk,cur().length-p); p+=n; sk-=n; }
+        sst.push(s); } } }
+  const rows=[]; const put=(r,c,v)=>{ (rows[r]=rows[r]||[])[c]=v; };
+  const rk=v=>{ let n; if(v&2) n=v>>2; else { const t=new DataView(new ArrayBuffer(8)); t.setUint32(4,v&0xFFFFFFFC,true); n=t.getFloat64(0,true); } return v&1?n/100:n; };
+  const start=recs.findIndex(r=>r.p-4===sheetOff); if(start<0) throw new Error('Excel-Datei nicht lesbar');
+  for(let i=start+1;i<recs.length;i++){ const r=recs[i], p=r.p; if(r.t===0x0A) break;
+    const row=bv.getUint16(p,true), col=bv.getUint16(p+2,true);
+    if(r.t===0xFD) put(row,col,sst[bv.getUint32(p+6,true)]??'');
+    else if(r.t===0x203) put(row,col,bv.getFloat64(p+6,true));
+    else if(r.t===0x27E) put(row,col,rk(bv.getUint32(p+6,true)));
+    else if(r.t===0xBD){ const last=bv.getUint16(p+r.l-2,true); for(let c=col,o=p+4;c<=last;c++,o+=6) put(row,c,rk(bv.getUint32(o+2,true))); }
+    else if(r.t===0x204){ const n=bv.getUint16(p+6,true), w=B[p+8]&1; let s=''; for(let q=0;q<n;q++) s+=String.fromCharCode(w?bv.getUint16(p+9+q*2,true):B[p+9+q]); put(row,col,s); }
+    else if(r.t===0x06){ if(bv.getUint16(p+12,true)!==0xFFFF) put(row,col,bv.getFloat64(p+6,true)); } }
+  return [...rows].map(r=>[...(r||[])].map(v=>v==null?'':typeof v==='number'?String(v).replace('.',','):String(v)));
+}
 async function readBom(file,onp){
   const nm=file.name.toLowerCase();
   if(/\.xlsx$|\.xlsm$/.test(nm)) return rowsToPos(await xlsxRows(await file.arrayBuffer()));
-  if(/\.xls$/.test(nm)) throw new Error('Alte Excel-Datei (.xls): bitte in Excel als .xlsx oder .csv speichern');
+  if(/\.xls$/.test(nm)) return rowsToPos(xlsRows(await file.arrayBuffer()));
   if(/\.(csv|txt)$/.test(nm)) return rowsToPos(csvRows(await file.text()));
   if(/\.pdf$/.test(nm)||file.type==='application/pdf'){ const ls=await pdfLines(await file.arrayBuffer()); const p=rowsToPos(ls); return p.length?p:linesToPos(ls); }
   if(/^image\//.test(file.type)){ await loadTess(); const base=new URL('./vendor/tess/',location.href).href;
@@ -1815,7 +1862,7 @@ function cabView(b){
       const r=calcCab(d.pos,cfg); const nS=d.pos.filter(p=>p.cat==='sonst'&&!p.off).length;
       const opts=sel=>CABCAT.map(([id,n])=>`<option value="${id}" ${id===sel?'selected':''}>${esc(n)}</option>`).join('');
       let h=section('Schrank',`<div class="cabf"><label>PSP-Element<input id="cPsp" value="${esc(d.psp)}" placeholder="z. B. U12345-GM1234/01-001"></label><label>Vorgang<input id="cVrg" value="${esc(d.vrg)}" placeholder="z. B. 1630"></label><label class="w">Bezeichnung<input id="cBez" value="${esc(d.bez)}" placeholder="z. B. Hauptschrank Pult 3"></label></div>
-        <div class="pup"><label class="btn ${cabQ.length?'':'primary'}" for="cFile">📷 ${cabQ.length?'Weitere Bilder':'Stückliste hinzufügen'}</label><input type="file" id="cFile" accept=".xlsx,.xlsm,.csv,.txt,.pdf,image/*" multiple hidden>${cabQ.length?`<button class="btn primary" id="cCalc">🧮 Berechnen <span class="cnt2">${cabQ.length}</span></button>`:''}${d.pos.length&&!cabQ.length?'<button class="btn small" id="cNew">＋ Neuer Schrank</button>':''}<span class="note">Mehrere Screenshots der Stückliste (z. B. SAP Stücklisten-Cockpit, runtergescrollt) nacheinander hinzufügen, dann <b>Berechnen</b> – die Zeiten schätzt die App selbst. Auch Excel, CSV oder PDF. Wird nur im Browser gelesen.</span></div>
+        <div class="pup"><label class="btn ${cabQ.length?'':'primary'}" for="cFile">📷 ${cabQ.length?'Weitere Bilder':'Stückliste hinzufügen'}</label><input type="file" id="cFile" accept=".xlsx,.xlsm,.xls,.csv,.txt,.pdf,image/*" multiple hidden>${cabQ.length?`<button class="btn primary" id="cCalc">🧮 Berechnen <span class="cnt2">${cabQ.length}</span></button>`:''}${d.pos.length&&!cabQ.length?'<button class="btn small" id="cNew">＋ Neuer Schrank</button>':''}<span class="note">Mehrere Screenshots der Stückliste (z. B. SAP Stücklisten-Cockpit, runtergescrollt) nacheinander hinzufügen, dann <b>Berechnen</b> – die Zeiten schätzt die App selbst. Auch Excel, CSV oder PDF. Wird nur im Browser gelesen.</span></div>
         ${cabQ.length?`<div class="cabq">${cabQ.map((f,i)=>`<div class="cqi">${/^image\//.test(f.type)?`<img src="${cabUrl(f)}" alt="">`:`<span class="cqf">📄</span>`}<small>${esc(f.name)}</small><button class="cqx" data-cq="${i}" title="Entfernen">✕</button></div>`).join('')}</div>`:''}<div id="cMsg"></div>`);
       if(d.pos.length){
         h+=`<div class="tiles cabt"><div class="tile t-U"><div class="k">Aufbau</div><div class="v">${h1(r.aH)} h</div><div class="h">Montage inkl. ${cfg.za} % Zuschlag</div></div><div class="tile t-ZA"><div class="k">Verdrahtung</div><div class="v">${h1(r.vH)} h</div><div class="h">≈ ${r.conn} Verbindungen × ${fmtN(cfg.mv)} min</div></div><div class="tile t-X"><div class="k">Gesamt</div><div class="v">${h1(r.aH+r.vH)} h</div><div class="h">≈ ${fmtN(Math.round((r.aH+r.vH)/hpd()*10)/10)} Personentage à ${hpd()} h</div></div><div class="tile ${nS?'t-K':''}"><div class="k">Positionen</div><div class="v">${d.pos.filter(p=>!p.off).length}</div><div class="h">${nS?`${nS} nicht zugeordnet ⚠`:'alle zugeordnet'}</div></div></div>`;
