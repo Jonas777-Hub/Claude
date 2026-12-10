@@ -1853,6 +1853,8 @@ async function readBom(file,onp){
   throw new Error('Dateityp nicht unterstützt – bitte Excel (.xlsx), CSV, PDF oder Bild');
 }
 /* --- Ansicht --- */
+// Bezeichnung nur anzeigen, wenn selbst eingetragen (nicht der Dateiname wie „Tabelle von ALV“)
+const cabBez=x=>{ const b=(x.bez||'').trim(); if(!b) return ''; const fs=String(x.file||'').split(', ').map(f=>f.replace(/\.[^.]+$/,'')); return fs.includes(b)||/^tabelle von alv/i.test(b)?'':b; };
 let cabQ=[]; const cabUrls=new WeakMap();
 const cabUrl=f=>{ if(!cabUrls.has(f)) cabUrls.set(f,URL.createObjectURL(f)); return cabUrls.get(f); };
 function cabView(b){
@@ -1861,7 +1863,7 @@ function cabView(b){
       const c=getCab(), cfg=cabCfg(), d=c.draft||{psp:'',vrg:'',bez:'',pos:[]};
       const r=calcCab(d.pos,cfg); const nS=d.pos.filter(p=>p.cat==='sonst'&&!p.off).length;
       const opts=sel=>CABCAT.map(([id,n])=>`<option value="${id}" ${id===sel?'selected':''}>${esc(n)}</option>`).join('');
-      let h=section('Schrank',`<div class="cabf"><label>PSP-Element<input id="cPsp" value="${esc(d.psp)}" placeholder="z. B. U12345-GM1234/01-001"></label><label>Vorgang<input id="cVrg" value="${esc(d.vrg)}" placeholder="z. B. 1630"></label><label class="w">Bezeichnung<input id="cBez" value="${esc(d.bez)}" placeholder="z. B. Hauptschrank Pult 3"></label></div>
+      let h=section('Schrank',`<div class="cabf"><label>PSP-Element<input id="cPsp" value="${esc(d.psp)}" placeholder="z. B. U12345-GM1234/01-001"></label><label>Vorgang<input id="cVrg" value="${esc(d.vrg)}" placeholder="z. B. 1630"></label><label class="w">Bezeichnung<input id="cBez" value="${esc(cabBez(d))}" placeholder="z. B. Hauptschrank Pult 3"></label></div>
         <div class="pup"><label class="btn ${cabQ.length?'':'primary'}" for="cFile">📷 ${cabQ.length?'Weitere Bilder':'Stückliste hinzufügen'}</label><input type="file" id="cFile" accept=".xlsx,.xlsm,.xls,.csv,.txt,.pdf,image/*" multiple hidden>${cabQ.length?`<button class="btn primary" id="cCalc">🧮 Berechnen <span class="cnt2">${cabQ.length}</span></button>`:''}${d.pos.length&&!cabQ.length?'<button class="btn small" id="cNew">＋ Neuer Schrank</button>':''}<span class="note">Mehrere Screenshots der Stückliste (z. B. SAP Stücklisten-Cockpit, runtergescrollt) nacheinander hinzufügen, dann <b>Berechnen</b> – die Zeiten schätzt die App selbst. Auch Excel, CSV oder PDF. Wird nur im Browser gelesen.</span></div>
         ${cabQ.length?`<div class="cabq">${cabQ.map((f,i)=>`<div class="cqi">${/^image\//.test(f.type)?`<img src="${cabUrl(f)}" alt="">`:`<span class="cqf">📄</span>`}<small>${esc(f.name)}</small><button class="cqx" data-cq="${i}" title="Entfernen">✕</button></div>`).join('')}</div>`:''}<div id="cMsg"></div>`);
       if(d.pos.length){
@@ -1873,7 +1875,7 @@ function cabView(b){
       }
       const L=c.list||[];
       if(L.length){ const rows=L.map(x=>{ const e=calcCab(x.pos,cfg); const dev=(ist,est)=>ist?`<span class="ld ${Math.abs(ist/est-1)<.1?'ok':ist>est?'over':'under'}">${ist>est?'+':''}${Math.round((ist/est-1)*100)} %</span>`:'';
-          return `<tr><td><b>${esc(x.bez||'–')}</b><small>${esc(x.psp||'')}${x.vrg?' · Vrg '+esc(x.vrg):''}</small></td><td>${h1(e.aH)} h</td><td>${h1(e.vH)} h</td><td><b>${h1(e.aH+e.vH)} h</b></td><td><input class="cIst" data-id="${x.id}" data-k="ia" inputmode="decimal" value="${x.ia!=null?String(x.ia).replace('.',','):''}" placeholder="Ist h"> ${dev(x.ia,e.aH)}</td><td><input class="cIst" data-id="${x.id}" data-k="iv" inputmode="decimal" value="${x.iv!=null?String(x.iv).replace('.',','):''}" placeholder="Ist h"> ${dev(x.iv,e.vH)}</td><td class="nw"><button class="lnk" data-copen="${x.id}">öffnen</button> <button class="lnk del" data-cdel="${x.id}">🗑</button></td></tr>`; }).join('');
+          return `<tr><td><b class="cpsp">${esc(x.psp||'– ohne PSP –')}</b><small>${[x.vrg?'Vrg '+esc(x.vrg):'',cabBez(x)?esc(cabBez(x)):''].filter(Boolean).join(' · ')}</small></td><td>${h1(e.aH)} h</td><td>${h1(e.vH)} h</td><td><b>${h1(e.aH+e.vH)} h</b></td><td><input class="cIst" data-id="${x.id}" data-k="ia" inputmode="decimal" value="${x.ia!=null?String(x.ia).replace('.',','):''}" placeholder="Ist h"> ${dev(x.ia,e.aH)}</td><td><input class="cIst" data-id="${x.id}" data-k="iv" inputmode="decimal" value="${x.iv!=null?String(x.iv).replace('.',','):''}" placeholder="Ist h"> ${dev(x.iv,e.vH)}</td><td class="nw"><button class="lnk" data-copen="${x.id}">öffnen</button> <button class="lnk del" data-cdel="${x.id}">🗑</button></td></tr>`; }).join('');
         const wa=L.filter(x=>x.ia), wv=L.filter(x=>x.iv); const sum=(l,k,f)=>l.reduce((s,x)=>s+(k?x[k]:f(calcCab(x.pos,cfg))),0);
         const fa=wa.length?sum(wa,'ia')/sum(wa,null,e=>e.aH):null, fv=wv.length?sum(wv,'iv')/sum(wv,null,e=>e.vH):null;
         h+=section(`Gespeicherte Schränke <span class="cnt2">${L.length}</span>`,`<div class="ptw"><table class="ctab"><thead><tr><th>Schrank</th><th>Aufbau</th><th>Verdr.</th><th>Gesamt</th><th>Ist Aufbau</th><th>Ist Verdr.</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
@@ -1899,7 +1901,7 @@ function cabView(b){
           if(imgs.length){ const r=await readBomImages(imgs,prog); pos.push(...r.pos); if(r.total) info=` – ${r.pos.length} von ${r.total} Zeilen erkannt${r.pos.length<r.total?', fehlende bitte in der Tabelle prüfen oder sauberen Screenshot nachlegen':''}`; }
           pos=pos.map(p=>({...p,cat:classify(p.text)}));
           if(!pos.length) throw new Error('Keine Positionen mit Menge gefunden – bitte Screenshot (Windows + Umschalt + S) statt Handyfoto, oder Excel mit „Menge“ und „Bezeichnung“');
-          const cc=getCab(); const o=dr(cc); o.pos=pos; o.file=files.map(f=>f.name).join(', '); ['psp','vrg','bez'].forEach(k=>{ const v=body.querySelector('#c'+k[0].toUpperCase()+k.slice(1))?.value.trim(); if(v) o[k]=v; }); if(!o.bez) o.bez=files[0].name.replace(/\.[^.]+$/,'');
+          const cc=getCab(); const o=dr(cc); o.pos=pos; o.file=files.map(f=>f.name).join(', '); ['psp','vrg','bez'].forEach(k=>{ const v=body.querySelector('#c'+k[0].toUpperCase()+k.slice(1))?.value.trim(); if(v) o[k]=v; });
           setCab(cc); cabQ.forEach(f=>cabUrls.has(f)&&URL.revokeObjectURL(cabUrls.get(f))); cabQ=[]; refreshSheet();
           const m2=document.querySelector('#cMsg'); if(m2) m2.innerHTML=`<div class="pst ok">✓ ${pos.length} Positionen gelesen${info}</div>`; toast(`${pos.length} Positionen gelesen`); }
         catch(err){ const m2=document.querySelector('#cMsg'); if(m2) m2.innerHTML=`<div class="pst warn">${esc(err.message||String(err))}</div>`; const b2=document.querySelector('#cCalc'); if(b2) b2.disabled=false; } });
