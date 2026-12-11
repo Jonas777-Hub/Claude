@@ -900,6 +900,7 @@ html.nomotion .sr{opacity:1;transform:none;filter:none}
 .cqi .cqf{display:grid;place-items:center;height:78px;font-size:28px}
 .cqi small{display:block;font-size:10.5px;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
 .cqx{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:12px;cursor:pointer;line-height:22px;padding:0}
+.ctab .cpsp{font-size:15px;letter-spacing:.01em}
 .cabcal{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--soft)}
 .cabg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
 .cabg label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
@@ -923,6 +924,47 @@ html.nomotion .sr{opacity:1;transform:none;filter:none}
 .pbist span{position:relative;font-size:11px;font-weight:700;padding-left:6px;line-height:18px}
 tr.pbad td{background:color-mix(in srgb,#ef4444 10%,transparent)}
 @media (max-width:760px){.pbic{flex-wrap:wrap}.pbiq{font-size:24px;min-width:64px}}
+.shop-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:4px 2px 14px}
+.shop-top h2{margin:2px 0 2px;font-size:30px;letter-spacing:-.02em}
+.shop-k{font-size:11.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.shop-act{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.sc-r{display:flex;align-items:center;gap:8px}
+.sc-ppt{border:1px solid var(--line);background:transparent;border-radius:8px;padding:2px 6px;font-size:13px;cursor:pointer;color:inherit;opacity:.75}
+.sc-ppt:hover{opacity:1;border-color:var(--bc)}
+#v-shop:fullscreen .shop-act,#v-shop:fullscreen .sc-ppt{display:none}
+.shop-hero{display:grid;grid-template-columns:auto 1fr minmax(240px,340px);gap:26px;align-items:center;padding:22px 26px;border-radius:22px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);margin-bottom:16px}
+.sh-big{font-size:42px;font-weight:850;letter-spacing:-.03em;line-height:1.05;margin:4px 0 6px}
+.sh-sub{color:var(--ink2);font-size:14.5px}
+.sh-abs{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.sab{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px}
+.sh-firms{display:grid;gap:6px}
+.sf,.sfr{display:grid;grid-template-columns:10px 1fr auto auto;gap:8px;align-items:center;font-size:13.5px}
+.sfr{grid-template-columns:10px minmax(0,1fr) 46px 22px 42px;font-size:12.5px}
+.sf b,.sfr b{text-align:right}
+.sfn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sfp{font-weight:800;text-align:right;min-width:46px}
+.sfp.ok{color:#10b981}.sfp.mid{color:#f59e0b}.sfp.low{color:#ef4444}
+.sfb{height:6px;border-radius:99px;background:color-mix(in srgb,var(--muted) 20%,transparent);overflow:hidden}.sfb i{display:block;height:100%;border-radius:99px}
+.ring{--sz:120px;--rc:#10b981;width:var(--sz);height:var(--sz);border-radius:50%;display:grid;place-items:center;background:radial-gradient(closest-side,var(--panel) 78%,transparent 79% 100%),conic-gradient(var(--rc) calc(var(--p)*1%),color-mix(in srgb,var(--muted) 18%,transparent) 0);flex:none}
+.ring.ok{--rc:#10b981}.ring.mid{--rc:#f59e0b}.ring.low{--rc:#ef4444}
+.ring b{font-size:calc(var(--sz)*.27);font-weight:850;letter-spacing:-.03em}.ring b small{font-size:.5em;margin-left:1px;opacity:.7}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-bottom:16px}
+.shop-c{position:relative;padding:16px 16px 14px;border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);overflow:hidden}
+.shop-c::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--bc)}
+.sc-h{display:flex;justify-content:space-between;align-items:center;font-size:17px;margin-bottom:10px}
+.sc-m{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.sc-n{font-size:20px}
+.sc-f{display:grid;gap:6px;border-top:1px solid var(--line2);padding-top:10px}
+.shop-days{padding:18px 20px;border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow)}
+.sd-bars{display:flex;gap:6px;align-items:flex-end;height:190px;margin-top:12px;overflow-x:auto}
+.sd{flex:1;min-width:30px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.sd i{width:100%;max-width:44px;border-radius:7px 7px 3px 3px;min-height:3px}
+.sd i.ok{background:linear-gradient(#34d399,#10b981)}.sd i.mid{background:linear-gradient(#fbbf24,#f59e0b)}.sd i.low{background:linear-gradient(#f87171,#ef4444)}
+.sd .sdv{font-size:11px;font-weight:800}.sd small{font-size:10px;color:var(--muted);text-align:center;line-height:1.2}
+.sd.today small{color:var(--accent);font-weight:800}
+#v-shop:fullscreen{background:var(--bg);padding:28px;overflow:auto}
+#v-shop:fullscreen .shop-top h2{font-size:40px}
+@media (max-width:900px){.shop-hero{grid-template-columns:1fr;justify-items:start}.sh-big{font-size:32px}}
 .psb{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;background:#d1fae5;color:#065f46;margin-left:4px}
 .psb.lk{background:#e2e8f0;color:#334155}
 td .psb{margin:4px 0 0;display:inline-block}
@@ -994,6 +1036,7 @@ td .psb{margin:4px 0 0;display:inline-block}
       <button class="on" data-v="board">Bereiche</button>
       <button data-v="grid">Kalender</button>
       <button data-v="firms">Firmen</button>
+      <button data-v="shop">Shopfloor</button>
     </div>
     <div class="tb-info" id="tbInfo"></div>
     <span style="flex:1"></span>
@@ -1012,6 +1055,7 @@ td .psb{margin:4px 0 0;display:inline-block}
       <div class="hint">Zelle anklicken = Tag bearbeiten · Name anklicken = Detailansicht · Fußzeile = anwesende Personen pro Tag (gefiltert)</div>
       <div class="panel gridwrap"><table class="grid" id="grid"></table></div>
     </section>
+    <section id="v-shop" class="hidden"><div id="shop"></div></section>
     <section id="v-firms" class="hidden">
       <div class="hint">Pro Firma einen <b>Standard-Bereich</b> festlegen – neue Mitarbeiter dieser Firma landen künftig automatisch dort. Einzelne Personen kannst du jederzeit per Drag &amp; Drop umsetzen; das merkt sich die Seite auch für die nächste PDF.</div>
       <div class="fcards" id="fcards"></div>
