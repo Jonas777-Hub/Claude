@@ -2087,7 +2087,7 @@ function renderToday(anim){
       <div class="bar"><i style="width:${all.length?Math.round(pb/all.length*100):0}%"></i></div>
       <div class="td-st">${m?`<span class="ld ${low?'over':'ok'}">${low?`⚠ unter Minimum ${m}`:`✓ Minimum ${m}`}</span>`:''}${v?`<span class="ld ${v.cls}" data-open="bereich:${encodeURIComponent(b)}">KW ${k}: ${v.t.replace(' – ',' · ')}</span>`:''}${rs?`<span class="ld over">Rückstand ${fmtN(rs)} h</span>`:''}</div>
       ${aw.length?`<div class="td-aw">${aw.map(p=>{ const a=awayOf(p); return `<div class="td-p" ${OPEN('person',p.id)}><span class="nm">${esc(fullName(p))}</span><span class="badge ${a.s==='cl'?'':'s-'+a.s}">${esc(a.l)}</span></div>`; }).join('')}</div>`:'<div class="note">Alle da 👍</div>'}</div>`; }).join('');
-  el.innerHTML=head+kp+`<div class="td-grid">${cards}</div>`;
+  el.innerHTML=head+kp+`<div class="td-grid" style="--n:${Math.max(1,(cards.match(/class="td-card /g)||[]).length)}">${cards}</div>`;
   el.querySelectorAll('[data-td]').forEach(x=>x.onclick=()=>{ const n=Number(x.dataset.td); tDay=n===0?null:DAYS[Math.max(0,Math.min(DAYS.length-1,i+n))]; renderToday(); });
   if(anim==='view') enter(el);
   reveal(el,anim==='vt');
