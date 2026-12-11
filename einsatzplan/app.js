@@ -1967,18 +1967,101 @@ function renderShop(anim){
   const firms=[...new Set(vis.map(p=>p.firma))].sort((a,b)=>vis.filter(p=>p.firma===b).length-vis.filter(p=>p.firma===a).length);
   const absTxt=a=>[['U','Urlaub'],['K','krank'],['AB','abwesend'],['ZA','Zeitausgl.']].filter(([k])=>a[k]>=0.05).map(([k,l])=>`<span class="sab s-${k}">Ø ${fmtN(Math.round(a[k]*10)/10)} ${l}</span>`).join('');
   const range=wd.length?`${WD[wdIdx(wd[0])]} ${fmt(wd[0])} – ${WD[wdIdx(wd.at(-1))]} ${fmt(wd.at(-1))}`:'–';
-  let h=`<div class="shop-top"><div><div class="shop-k">Shopfloor</div><h2>KW ${kws.length>3?kws[0]+' – KW '+kws.at(-1):kws.join(', ')}</h2><div class="note">${range} · ${wd.length} Arbeitstage${F.firma.size||F.bereich.size||F.q?' · gefiltert':''}</div></div><button class="btn small" id="shopFs">⛶ Vollbild</button></div>
+  let h=`<div class="shop-top"><div><div class="shop-k">Shopfloor</div><h2>KW ${kws.length>3?kws[0]+' – KW '+kws.at(-1):kws.join(', ')}</h2><div class="note">${range} · ${wd.length} Arbeitstage${F.firma.size||F.bereich.size||F.q?' · gefiltert':''}</div></div><div class="shop-act"><button class="btn small primary" id="shopPpt" title="Aktuelle Ansicht als PowerPoint-Folie herunterladen">📊 PowerPoint</button><button class="btn small" id="shopFs">⛶ Vollbild</button></div></div>
   <div class="shop-hero sr">${ring(all.pct,190)}<div class="sh-main"><div class="shop-k">Gesamtquote · alle Mitarbeiter</div><div class="sh-big"><span data-count="${all.pct}">${all.pct}</span> % anwesend</div>
     <div class="sh-sub">Ø <b>${fmtN(Math.round(all.avg*10)/10)}</b> von <b>${all.n}</b> Mitarbeitern pro Arbeitstag da · Ø ${fmtN(Math.round((all.n-all.avg)*10)/10)} fehlen</div><div class="sh-abs">${absTxt(all.abs)}</div></div>
     <div class="sh-firms">${firms.map(f=>{ const st=shopStats(vis.filter(p=>p.firma===f),wd); return `<div class="sf"><span class="dot" style="background:${FCOL[f]}"></span><span class="sfn">${esc(f)}</span><b>${st.n}</b><span class="sfp ${shopCls(st.pct)}">${st.pct} %</span></div>`; }).join('')}</div></div>
   <div class="shop-grid">${bs.map((b,i)=>{ const ppl=vis.filter(p=>p.bereich===b); const st=shopStats(ppl,wd); const fs=[...new Set(ppl.map(p=>p.firma))].sort((x,y)=>ppl.filter(p=>p.firma===y).length-ppl.filter(p=>p.firma===x).length);
-    return `<div class="shop-c sr" style="--bc:${BCOL[b]};--d:${i*60}ms"><div class="sc-h"><b>${esc(b)}</b><span class="cnt">${st.n} MA</span></div>
+    return `<div class="shop-c sr" style="--bc:${BCOL[b]};--d:${i*60}ms"><div class="sc-h"><b>${esc(b)}</b><span class="sc-r"><span class="cnt">${st.n} MA</span><button class="sc-ppt" data-b="${esc(b)}" title="Folie nur für ${esc(b)}">📊</button></span></div>
       <div class="sc-m">${ring(st.pct,108,BCOL[b])}<div><div class="sc-n">Ø <b>${fmtN(Math.round(st.avg*10)/10)}</b> / ${st.n}</div><div class="note">anwesend pro Tag</div><div class="sh-abs">${absTxt(st.abs)}</div></div></div>
       <div class="sc-f">${fs.map(f=>{ const fp=ppl.filter(p=>p.firma===f); const fst=shopStats(fp,wd); return `<div class="sfr"><span class="dot" style="background:${FCOL[f]}"></span><span class="sfn">${esc(f)}</span><span class="sfb"><i style="width:${fst.pct}%;background:${FCOL[f]}"></i></span><b>${fp.length}</b><span class="sfp ${shopCls(fst.pct)}">${fst.pct} %</span></div>`; }).join('')}</div></div>`; }).join('')}</div>
   <div class="shop-days sr"><div class="shop-k">Anwesenheit pro Arbeitstag · alle Mitarbeiter</div><div class="sd-bars">${wd.map(d=>{ const pr=vis.reduce((t,p)=>t+present(p,d),0); const pc=vis.length?Math.round(pr/vis.length*100):0;
     return `<div class="sd ${d===todayISO()?'today':''}" title="${WD[wdIdx(d)]} ${fmt(d)}: ${fmtN(pr)} von ${vis.length} (${pc} %)"><span class="sdv">${pc}</span><i class="${shopCls(pc)}" style="height:${pc}%"></i><small>${WD[wdIdx(d)]}<br>${fmt(d).slice(0,6)}</small></div>`; }).join('')}</div></div>`;
   el.innerHTML=h; reveal(el);
+  el.querySelector('#shopPpt').onclick=()=>shopPpt();
+  el.querySelectorAll('.sc-ppt').forEach(x=>x.onclick=()=>shopPpt(x.dataset.b));
   el.querySelector('#shopFs').onclick=()=>{ const v=document.getElementById('v-shop'); if(document.fullscreenElement) document.exitFullscreen(); else v.requestFullscreen?.().catch(()=>toast('Vollbild nicht möglich')); };
+}
+
+/* ---------- Shopfloor → PowerPoint (pptxgenjs, lokal unter vendor/) – nur Zahlen, keine Namen ---------- */
+let pptxP=null;
+function loadPptx(){ if(window.PptxGenJS) return Promise.resolve(); if(pptxP) return pptxP;
+  pptxP=new Promise((res,rej)=>{ const sc=document.createElement('script'); sc.src='./vendor/pptxgen.bundle.js'; sc.onload=res; sc.onerror=()=>{ pptxP=null; rej(new Error('PowerPoint-Modul konnte nicht geladen werden')); }; document.head.append(sc); }); return pptxP; }
+async function shopPpt(only){
+  const btn=document.getElementById('shopPpt'); if(btn){ btn.disabled=true; btn.textContent='⏳ Erstelle …'; }
+  try{
+    await loadPptx();
+    const days=selDays(), wd=days.filter(isWorkday), vis0=visible(), vis=only?vis0.filter(p=>p.bereich===only):vis0;
+    const kws=[...new Set(days.map(isoWeek))]; const kwT='KW '+(kws.length>3?kws[0]+' – KW '+kws.at(-1):kws.join(', '));
+    const range=wd.length?`${WD[wdIdx(wd[0])]} ${fmt(wd[0])} – ${WD[wdIdx(wd.at(-1))]} ${fmt(wd.at(-1))} · ${wd.length} Arbeitstage`:'';
+    const hx=c=>String(c||'#888888').replace('#','').slice(0,6).toUpperCase();
+    const qc=p=>p>=85?'10B981':p>=70?'F59E0B':'EF4444';
+    const n1=v=>fmtN(Math.round(v*10)/10);
+    const all=shopStats(vis,wd);
+    const firmsOf=ppl=>[...new Set(ppl.map(p=>p.firma))].sort((a,b)=>ppl.filter(p=>p.firma===b).length-ppl.filter(p=>p.firma===a).length).map(f=>{ const fp=ppl.filter(p=>p.firma===f); return {f,n:fp.length,pct:shopStats(fp,wd).pct}; });
+    const absL=a=>[['U','Urlaub'],['K','krank'],['AB','abwesend'],['ZA','Zeitausgleich']].filter(([k])=>a[k]>=0.05).map(([k,l])=>`Ø ${n1(a[k])} ${l}`).join('   ·   ');
+    const pptx=new PptxGenJS(); pptx.layout='LAYOUT_WIDE'; pptx.title='Shopfloor '+kwT; pptx.author='Einsatzplan';
+    const sl=pptx.addSlide(); sl.background={color:'FFFFFF'};
+    const F0='Calibri', INK='1F2937', MUT='6B7280', LN='E5E7EB';
+    const acc=only?hx(BCOL[only]):'111827';
+    sl.addShape('rect',{x:0,y:0,w:13.333,h:0.12,fill:{color:acc},line:{color:acc}});
+    sl.addText('SHOPFLOOR'+(only?' · '+only.toUpperCase():''),{x:0.5,y:0.3,w:8,h:0.3,fontFace:F0,fontSize:12,bold:true,color:MUT,charSpacing:3});
+    sl.addText(kwT+(only?' · '+only:''),{x:0.5,y:0.55,w:9,h:0.6,fontFace:F0,fontSize:30,bold:true,color:INK});
+    sl.addText(range+(F.firma.size||(F.bereich.size&&!only)||F.q?' · gefiltert':''),{x:0.5,y:1.12,w:9,h:0.3,fontFace:F0,fontSize:12,color:MUT});
+    sl.addText('Stand '+new Date().toLocaleDateString('de-DE'),{x:9.8,y:0.35,w:3,h:0.3,fontFace:F0,fontSize:11,color:MUT,align:'right'});
+    const ringAt=(x,y,d,pct,col,lbl)=>{
+      sl.addChart(pptx.charts.DOUGHNUT,[{name:'q',labels:['da','fehlt'],values:[pct,Math.max(0,100-pct)]}],{x,y,w:d,h:d,holeSize:72,showLegend:false,showLabel:false,showValue:false,showPercent:false,showTitle:false,chartColors:[col,'E5E7EB'],dataBorder:{pt:0,color:'FFFFFF'}});
+      sl.addText([{text:String(pct),options:{fontSize:Math.round(d*15),bold:true,color:INK}},{text:'%',options:{fontSize:Math.round(d*7),bold:true,color:MUT}}],{x,y:y+d*0.3,w:d,h:d*0.4,fontFace:F0,align:'center',valign:'middle'});
+      if(lbl) sl.addText(lbl,{x:x-0.2,y:y+d+0.02,w:d+0.4,h:0.3,fontFace:F0,fontSize:11,color:MUT,align:'center'}); };
+    // Kopfbereich: Gesamtring + Kennzahlen
+    ringAt(0.5,1.6,2.5,all.pct,qc(all.pct));
+    sl.addText(only?'QUOTE '+only.toUpperCase():'GESAMTQUOTE · ALLE MITARBEITER',{x:3.3,y:1.75,w:4.6,h:0.3,fontFace:F0,fontSize:11,bold:true,color:MUT,charSpacing:2});
+    sl.addText(all.pct+' % anwesend',{x:3.3,y:2.05,w:4.6,h:0.7,fontFace:F0,fontSize:34,bold:true,color:qc(all.pct)});
+    sl.addText([{text:'Ø '+n1(all.avg),options:{bold:true}},{text:' von '},{text:String(all.n),options:{bold:true}},{text:' Mitarbeitern pro Arbeitstag da'},{text:'\nØ '+n1(all.n-all.avg)+' fehlen',options:{color:MUT}}],{x:3.3,y:2.8,w:4.6,h:0.7,fontFace:F0,fontSize:14,color:INK,valign:'top'});
+    const ab=absL(all.abs); if(ab) sl.addText(ab,{x:3.3,y:3.55,w:4.6,h:0.5,fontFace:F0,fontSize:11,color:MUT,valign:'top'});
+    // Firmen-Tabelle
+    const fl=firmsOf(vis).slice(0,8);
+    const th={bold:true,color:MUT,fontSize:10,fill:{color:'F9FAFB'}};
+    sl.addTable([[{text:'Firma',options:th},{text:'MA',options:{...th,align:'right'}},{text:'Quote',options:{...th,align:'right'}}],
+      ...fl.map(x=>[{text:[{text:'■ ',options:{color:hx(FCOL[x.f])}},{text:x.f,options:{color:INK}}]},{text:String(x.n),options:{align:'right',bold:true}},{text:x.pct+' %',options:{align:'right',bold:true,color:qc(x.pct)}}])],
+      {x:8.1,y:1.6,w:4.75,colW:[3.05,0.7,1.0],rowH:0.28,fontFace:F0,fontSize:11,color:INK,border:{type:'solid',pt:0.5,color:LN},valign:'middle'});
+    const yB=4.35;
+    if(!only){
+      // Bereichs-Kacheln
+      const bs=(F.bereich.size?BEREICHE.filter(b=>F.bereich.has(b)):BEREICHE).filter(b=>vis.some(p=>p.bereich===b));
+      const gap=0.15, W=(12.333-gap*(bs.length-1))/Math.max(1,bs.length), d=Math.min(1.3,W-0.4);
+      bs.forEach((b,i)=>{ const x=0.5+i*(W+gap), ppl=vis.filter(p=>p.bereich===b), st=shopStats(ppl,wd), c=hx(BCOL[b]);
+        sl.addShape('roundRect',{x,y:yB,w:W,h:2.85,fill:{color:'F9FAFB'},line:{color:LN,width:0.75},rectRadius:0.08});
+        sl.addShape('rect',{x,y:yB,w:W,h:0.07,fill:{color:c},line:{color:c}});
+        sl.addText(b,{x:x+0.05,y:yB+0.12,w:W-0.1,h:0.3,fontFace:F0,fontSize:12,bold:true,color:INK,align:'center',fit:'shrink'});
+        ringAt(x+(W-d)/2,yB+0.45,d,st.pct,c);
+        sl.addText('Ø '+n1(st.avg)+' von '+st.n+' MA da',{x:x+0.05,y:yB+0.5+d,w:W-0.1,h:0.25,fontFace:F0,fontSize:10.5,bold:true,color:INK,align:'center'});
+        const fs=firmsOf(ppl).slice(0,4);
+        sl.addText(fs.map((z,k)=>({text:`${z.f}  ${z.n}\u00a0·\u00a0${z.pct}\u00a0%`,options:{color:INK,breakLine:k<fs.length-1}})),{x:x+0.08,y:yB+0.78+d,w:W-0.16,h:2.75-0.85-d,fontFace:F0,fontSize:8.5,valign:'top',align:'center',fit:'shrink'});
+      });
+      if(!bs.length) sl.addText('Keine Mitarbeiter im Filter',{x:0.5,y:yB,w:12.3,h:0.5,fontFace:F0,fontSize:14,color:MUT});
+    }
+    // Tagesverlauf
+    const dv=wd.map(d=>{ const pr=vis.reduce((t,p)=>t+present(p,d),0); return vis.length?Math.round(pr/vis.length*100):0; });
+    const dl=wd.map(d=>WD[wdIdx(d)]+' '+fmt(d).slice(0,6));
+    if(wd.length){
+      const box={x:0.5,y:yB,w:12.33,h:2.65};
+      if(only){
+        sl.addText('ANWESENHEIT PRO ARBEITSTAG',{x:box.x,y:box.y,w:6,h:0.3,fontFace:F0,fontSize:11,bold:true,color:MUT,charSpacing:2});
+        sl.addChart(pptx.charts.BAR,[{name:'Anwesend %',labels:dl,values:dv}],{x:box.x,y:box.y+0.3,w:box.w,h:box.h-0.3,barDir:'col',chartColors:[acc],barGapWidthPct:40,
+          valAxisMinVal:0,valAxisMaxVal:100,valAxisHidden:true,valGridLine:{style:'none'},catAxisLabelColor:MUT,catAxisLabelFontSize:wd.length>12?7:10,catAxisLineShow:false,
+          showValue:true,dataLabelFontSize:wd.length>12?7:10,dataLabelColor:INK,dataLabelFormatCode:'0"%"',showLegend:false});
+      }
+    }
+    sl.addText('Nur Zahlen, keine Namen · Quelle: Einsatzplan',{x:0.5,y:7.1,w:8,h:0.25,fontFace:F0,fontSize:9,color:'9CA3AF'});
+    const name=('Shopfloor_'+(only?only+'_':'')+kwT.replace(/[^\dA-Za-z]+/g,'')).replace(/[^\wÄÖÜäöüß-]+/g,'_')+'.pptx';
+    const blob=await pptx.write({outputType:'blob'});
+    const file=new File([blob],name,{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
+    if(/iPhone|iPad|Android/i.test(navigator.userAgent)&&navigator.canShare?.({files:[file]})){ try{ await navigator.share({files:[file],title:name}); }catch(e){} }
+    else { const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
+    toast('📊 Folie erstellt: '+name);
+  }catch(e){ console.error(e); alert('PowerPoint konnte nicht erstellt werden: '+(e.message||e)); }
+  finally{ if(btn){ btn.disabled=false; btn.textContent='📊 PowerPoint'; } }
 }
 function renderToday(anim){
   const el=document.getElementById('today'); const t=todayISO();
