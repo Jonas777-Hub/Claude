@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wett-Planer</title>
+<meta name="claude:search" content="Ein Rechner und Planer für Sportwetten mit Etappen, Startzeiten, Deadlines und Countdown, einem Wettprotokoll und einem Stop-Loss. Dazu ein Value-Bet-Rechner, der die Buchmacher-Marge herausrechnet und Einsätze nach Kelly vorschlägt, ein Surebet- bzw. Arbitrage-Rechner und eine Monte-Carlo-Simulation der echten Gewinnchancen. Dunkelblaue Oberfläche mit hellblauen und pinken Akzenten.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f8fc,#0a2540);--panel:light-dark(#ffffff,#0f2f52);--line:light-dark(#d5e2ee,#1f4670);--ink:light-dark(#0a2540,#ffffff);--mut:light-dark(#4a6582,#a9c4dd);--sky:light-dark(#0b6fb0,#8fd3ff);--pink:#ff5c8a;--good:light-dark(#0a7a4b,#5fe3a1);--bad:light-dark(#c4224f,#ff7a9e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+header{background:#0a2540;color:#fff;padding:28px 16px 0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header .wrap{padding:0}
+h1{font-weight:300;font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 8px}
+header p{margin:0 0 20px;color:#a9c4dd;max-width:70ch}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{flex:none;background:transparent;color:#a9c4dd;border:0;border-bottom:3px solid transparent;padding:12px 14px;font:600 16px "Hanken Grotesk",sans-serif;cursor:pointer;min-height:44px}
+nav button[aria-selected=true]{color:#fff;border-color:#ff5c8a}
+main{padding:24px 0 60px}
+section[hidden]{display:none}
+h2{font-size:clamp(26px,4vw,34px);line-height:1.1;margin:0 0 6px;font-weight:600}
+h3{margin:0 0 8px;font-size:19px}
+.lead{color:var(--mut);margin:0 0 20px;max-width:70ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+label{display:block;font-size:14px;color:var(--mut);font-weight:600}
+input,select{display:block;width:100%;margin-top:4px;font:16px "Hanken Grotesk",sans-serif;padding:10px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+button.b{font:600 16px "Hanken Grotesk",sans-serif;min-height:44px;padding:10px 18px;border-radius:8px;border:0;background:var(--pink);color:#fff;cursor:pointer}
+button.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.x{background:transparent;border:0;color:var(--bad);font-size:20px;min-width:44px;min-height:44px;cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:12px}
+.big{font-size:clamp(34px,6vw,48px);font-weight:300;line-height:1.05}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.kpi span{display:block;font-size:14px;color:var(--mut)}
+.kpi b{font-size:28px;font-weight:600}
+.bar{height:14px;background:var(--line);border-radius:7px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--sky)}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.warn{background:var(--pink);color:#fff;border-radius:12px;padding:14px 18px;margin-bottom:16px;font-weight:600}
+.note{font-size:14px;color:var(--mut)}
+.status{display:inline-block;font-size:14px;font-weight:600;padding:3px 10px;border-radius:20px;border:1px solid var(--line)}
+.status.live{background:var(--sky);color:#0a2540;border-color:var(--sky)}
+.status.done{color:var(--mut)}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:14px;color:var(--mut)}
+td select{margin:0;min-width:120px}
+.hit{background:color-mix(in srgb,var(--good) 14%,transparent)}
+.cmp{display:grid;gap:8px}
+.cmp div{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:15px}
+.cmp .bar{height:20px}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header><div class="wrap">
+<h1>Wett-Planer</h1>
+<p>Plane dein Budget in Etappen, setz nur auf Wetten mit echtem Wert und sieh vorher, wie hoch deine Chancen wirklich sind. Quoten tippst du selbst aus deiner App ab: Das Tool hat keinen Zugriff auf Live-Quoten.</p>
+<nav role="tablist">
+<button role="tab" data-t="etappen" aria-selected="true">Etappen</button>
+<button role="tab" data-t="value" aria-selected="false">Value-Check</button>
+<button role="tab" data-t="sure" aria-selected="false">Surebet</button>
+<button role="tab" data-t="real" aria-selected="false">Realitäts-Check</button>
+</nav>
+</div></header>
+
+<main class="wrap">
+
+<section id="etappen">
+<div id="stopWarn" class="warn" hidden></div>
+<div class="kpis">
+<div class="kpi"><span>Kontostand</span><b id="kBal">–</b></div>
+<div class="kpi"><span>Gewinn / Verlust heute</span><b id="kPL">–</b></div>
+<div class="kpi"><span>Noch offen im Spiel</span><b id="kOpen">–</b></div>
+<div class="kpi"><span>Bis zum Stop-Loss</span><b id="kStop">–</b></div>
+</div>
+<div class="card">
+<div class="row" style="margin:0 0 6px;justify-content:space-between"><span id="kGoalTxt" class="note"></span></div>
+<div class="bar"><i id="kGoal" style="width:0"></i></div>
+</div>
+
+<div class="card">
+<h3>Tagesplan</h3>
+<div class="grid">
+<label>Startbudget (€)<input id="pBudget" type="number" min="1" step="1" value="200"></label>
+<label>Ziel (€)<input id="pGoal" type="number" min="1" step="1" value="1000"></label>
+<label>Stop-Loss: höchstens verlieren (€)<input id="pStop" type="number" min="1" step="1" value="100"></label>
+<label>Anzahl Etappen<input id="pN" type="number" min="1" max="8" step="1" value="2"></label>
+<label>Erste Etappe startet<input id="pStart" type="datetime-local"></label>
+<label>Dauer je Etappe (Stunden)<input id="pDur" type="number" min="0.5" step="0.5" value="3"></label>
+</div>
+<div class="row"><button class="b" id="mkPlan">Plan neu erstellen</button><span class="note">Das Budget wird gleichmäßig auf die Etappen verteilt. Start, Deadline und Budget kannst du danach pro Etappe ändern.</span></div>
+</div>
+
+<div id="stages"></div>
+<p class="note">Beispielwerte zum Start. Alles wird nur in diesem Browser gespeichert.</p>
+</section>
+
+<section id="value" hidden>
+<h2>Hat diese Quote Wert?</h2>
+<p class="lead">Profitabel wettet man langfristig nur, wenn deine Quote höher ist als die faire Quote. Die faire Quote bekommst du von einem „scharfen“ Anbieter mit kleiner Marge (z. B. Pinnacle oder eine Wettbörse). Das Tool rechnet dessen Marge heraus und vergleicht das Ergebnis mit der Quote in deiner App.</p>
+<div class="card">
+<div class="grid">
+<label>Markt<select id="vWays"><option value="2">2 Ausgänge (z. B. Über/Unter)</option><option value="3" selected>3 Ausgänge (1 / X / 2)</option></select></label>
+<label>Dein Kontostand (€)<input id="vBank" type="number" min="1" step="1"></label>
+<label>Kelly-Anteil<select id="vKelly"><option value="0.25" selected>¼ Kelly (empfohlen)</option><option value="0.5">½ Kelly</option><option value="0.1">1/10 Kelly (vorsichtig)</option></select></label>
+<label>Spiel<input id="vGame" type="text" placeholder="z. B. Bayern – Dortmund"></label>
+</div>
+<div class="scroll"><table class="stack"><thead><tr><th>Ausgang</th><th>Referenzquote</th><th>Quote in deiner App</th><th>Faire Chance</th><th>Faire Quote</th><th>Erwarteter Gewinn</th><th>Einsatz</th><th></th></tr></thead><tbody id="vRows"></tbody></table></div>
+<p id="vInfo" class="note"></p>
+</div>
+<div class="card"><h3>So liest du das</h3>
+<p class="note" style="margin:0">„Erwarteter Gewinn“ ist, was du pro 100 € Einsatz im Schnitt gewinnst (oder verlierst), wenn du diese Wette sehr oft machst. Nur grün markierte Wetten (über +2 %) sind einen Einsatz wert. Der Einsatz folgt dem Kelly-Kriterium und ist auf höchstens 5 % des Kontostands begrenzt. Auch eine Value-Wette verliert oft: Der Vorteil zeigt sich erst nach Hunderten Wetten.</p></div>
+</section>
+
+<section id="sure" hidden>
+<h2>Surebet-Rechner</h2>
+<p class="lead">Wenn verschiedene Buchmacher sehr unterschiedliche Quoten bieten, kannst du auf alle Ausgänge setzen und gewinnst garantiert. Trag für jeden Ausgang die beste Quote ein, die du findest.</p>
+<div class="card">
+<div class="grid">
+<label>Markt<select id="sWays"><option value="2" selected>2 Ausgänge</option><option value="3">3 Ausgänge</option></select></label>
+<label>Gesamteinsatz (€)<input id="sStake" type="number" min="1" step="1" value="100"></label>
+</div>
+<div class="scroll"><table class="stack"><thead><tr><th>Ausgang</th><th>Buchmacher</th><th>Beste Quote</th><th>Einsatz</th><th>Auszahlung</th></tr></thead><tbody id="sRows"></tbody></table></div>
+</div>
+<div class="card"><div id="sOut" class="big">–</div><p id="sTxt" class="note" style="margin:6px 0 0"></p></div>
+<p class="note">Achtung: Quoten ändern sich schnell. Platziere alle Wetten so schnell wie möglich nacheinander. Viele Buchmacher begrenzen Konten, die regelmäßig Surebets spielen.</p>
+</section>
+
+<section id="real" hidden>
+<h2>Wie wahrscheinlich ist dein Ziel?</h2>
+<p class="lead">Hier spielst du dein Ziel 20.000 Mal durch, mit ganz normalen Quoten inklusive Buchmacher-Marge. So siehst du, was ohne echten Vorteil passiert.</p>
+<div class="card">
+<div class="grid">
+<label>Budget (€)<input id="rB" type="number" min="1" step="1" value="200"></label>
+<label>Ziel (€)<input id="rT" type="number" min="1" step="1" value="1000"></label>
+<label>Quote pro Schein<input id="rO" type="number" min="1.01" step="0.01" value="2"></label>
+<label>Einsatz pro Schein (€)<input id="rS" type="number" min="1" step="1" value="20"></label>
+<label>Buchmacher-Marge (%)<input id="rM" type="number" min="0" max="40" step="0.5" value="7"></label>
+<label>Deine Kante (%, 0 = keine)<input id="rE" type="number" min="-20" max="20" step="0.5" value="0"></label>
+</div>
+<div class="row"><button class="b" id="rGo">Durchspielen</button><span class="note">Gespielt wird, bis das Ziel erreicht oder das Geld weg ist (höchstens 2.000 Scheine). Eine Kombi aus 3 Spielen hat ungefähr die dreifache Marge.</span></div>
+</div>
+<div class="kpis">
+<div class="kpi"><span>Ziel erreicht</span><b id="rP1">–</b></div>
+<div class="kpi"><span>Alles verloren</span><b id="rP2">–</b></div>
+<div class="kpi"><span>Ein einziger Schein mit Quote Ziel ÷ Budget</span><b id="rP3">–</b></div>
+</div>
+<div class="card"><h3>Chance, das Ziel zu erreichen, je nach Einsatz pro Schein</h3><div id="rCmp" class="cmp"></div>
+<p class="note" style="margin:10px 0 0">Ohne eigene Kante gilt: Je kleiner die Einsätze und je mehr Scheine, desto sicherer frisst die Marge das Budget auf.</p></div>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const eur=v=>(Math.round(v*100)/100).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const pct=(v,d=1)=>(v*100).toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:d})+' %';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:0};
+const KEY='wettplaner.v1';
+const pad=n=>String(n).padStart(2,'0');
+const toLocal=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+/* ---------- Tabs ---------- */
+const tabs=[...document.querySelectorAll('nav button')];
+function show(t){tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));['etappen','value','sure','real'].forEach(s=>$(s).hidden=s!==t);if(t==='value'&&!$('vBank').value)$('vBank').value=Math.round(balance());}
+tabs.forEach(b=>b.addEventListener('click',()=>{show(b.dataset.t);history.replaceState(null,'','#'+b.dataset.t)}));
+const h=location.hash.slice(1);if(['etappen','value','sure','real'].includes(h))show(h);
+
+/* ---------- State ---------- */
+let S;
+function plan(budget,goal,stop,n,start,dur){
+  const st=[];const per=Math.floor(budget/n*100)/100;
+  for(let i=0;i<n;i++){const a=new Date(start.getTime()+i*dur*3600e3),b=new Date(a.getTime()+dur*3600e3);
+    st.push({name:`Etappe ${i+1}`,start:toLocal(a),end:toLocal(b),budget:i===n-1?Math.round((budget-per*(n-1))*100)/100:per,bets:[]});}
+  return {budget,goal,stop,stages:st};
+}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.stages)return s}catch(e){}
+  const now=new Date();now.setMinutes(0,0,0);now.setHours(now.getHours()+1);
+  const p=plan(200,1000,100,2,now,3);
+  p.stages[0].bets.push({tip:'Beispiel: Heimsieg Team A',odds:2.1,stake:20,res:'open'});
+  return p;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+S=load();
+
+const betPL=b=>b.res==='win'?b.stake*(b.odds-1):b.res==='lose'?-b.stake:0;
+const settledPL=()=>S.stages.reduce((a,s)=>a+s.bets.reduce((x,b)=>x+betPL(b),0),0);
+const openStake=()=>S.stages.reduce((a,s)=>a+s.bets.filter(b=>b.res==='open').reduce((x,b)=>x+b.stake,0),0);
+const balance=()=>S.budget+settledPL();
+const stopHit=()=>settledPL()-openStake()<=-S.stop;
+
+function stageStatus(s){const now=Date.now(),a=new Date(s.start).getTime(),b=new Date(s.end).getTime();
+  const fmt=ms=>{const m=Math.max(0,Math.round(ms/60000));return m>=60?`${Math.floor(m/60)} h ${m%60} min`:`${m} min`};
+  if(!isFinite(a)||!isFinite(b))return ['','Zeit fehlt'];
+  if(now<a)return ['',`startet in ${fmt(a-now)}`];
+  if(now<b)return ['live',`läuft, noch ${fmt(b-now)}`];
+  return ['done','abgeschlossen'];}
+
+function renderStages(){
+  const blocked=stopHit();
+  $('stages').innerHTML=S.stages.map((s,i)=>{
+    const used=s.bets.reduce((a,b)=>a+b.stake,0),pl=s.bets.reduce((a,b)=>a+betPL(b),0);const [cls,txt]=stageStatus(s);
+    return `<div class="card" data-i="${i}">
+<div class="row" style="margin:0 0 10px;justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(s.name)}</h3><span class="status ${cls}" data-st="${i}">${esc(txt)}</span></div>
+<div class="grid">
+<label>Start<input type="datetime-local" data-f="start" value="${esc(s.start)}"></label>
+<label>Deadline (fertig bis)<input type="datetime-local" data-f="end" value="${esc(s.end)}"></label>
+<label>Budget dieser Etappe (€)<input type="number" min="0" step="1" data-f="budget" value="${s.budget}"></label>
+</div>
+<p class="note" style="margin:10px 0 0">Eingesetzt ${eur(used)} von ${eur(s.budget)} · Ergebnis <b class="${pl>0?'pos':pl<0?'neg':''}">${pl>0?'+':''}${eur(pl)}</b></p>
+<div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,s.budget?used/s.budget*100:0)}%;${used>s.budget?'background:var(--pink)':''}"></i></div>
+${s.bets.length?`<div class="scroll"><table class="stack"><thead><tr><th>Tipp</th><th>Quote</th><th>Einsatz</th><th>Ergebnis</th><th>Gewinn/Verlust</th><th></th></tr></thead><tbody>
+${s.bets.map((b,j)=>{const p=betPL(b);return `<tr><td>${esc(b.tip)}</td><td>${b.odds.toLocaleString('de-DE')}</td><td>${eur(b.stake)}</td>
+<td><select data-res="${j}" aria-label="Ergebnis">${[['open','offen'],['win','gewonnen'],['lose','verloren'],['void','storniert']].map(([v,l])=>`<option value="${v}"${b.res===v?' selected':''}>${l}</option>`).join('')}</select></td>
+<td class="${p>0?'pos':p<0?'neg':''}">${b.res==='open'?'–':(p>0?'+':'')+eur(p)}</td><td><button class="x" data-del="${j}" aria-label="Wette löschen">×</button></td></tr>`}).join('')}
+</tbody></table></div>`:''}
+<div class="row">
+<label style="flex:2 1 200px">Tipp<input data-n="tip" type="text" placeholder="z. B. Über 2,5 Tore"></label>
+<label style="flex:1 1 100px">Quote<input data-n="odds" type="number" min="1.01" step="0.01" inputmode="decimal"></label>
+<label style="flex:1 1 100px">Einsatz (€)<input data-n="stake" type="number" min="0.1" step="0.5" inputmode="decimal"></label>
+<button class="b" data-add ${blocked?'disabled':''}>Wette eintragen</button>
+</div>
+<p class="note" data-msg style="margin:6px 0 0"></p>
+</div>`}).join('');
+  renderTop();
+}
+function renderTop(){
+  const pl=settledPL(),bal=balance(),open=openStake(),left=S.stop+pl-open;
+  $('kBal').textContent=eur(bal);
+  $('kPL').textContent=(pl>0?'+':'')+eur(pl);$('kPL').className=pl>0?'pos':pl<0?'neg':'';
+  $('kOpen').textContent=eur(open);
+  $('kStop').textContent=eur(Math.max(0,left));
+  const prog=Math.max(0,Math.min(1,(bal-S.budget)/(S.goal-S.budget||1)));
+  $('kGoal').style.width=prog*100+'%';
+  $('kGoalTxt').textContent=`Fortschritt zum Ziel ${eur(S.goal)}: ${pct(prog,0)}`;
+  const w=$('stopWarn');
+  if(stopHit()){w.hidden=false;w.textContent=`Stop-Loss erreicht: Du hast ${eur(S.stop)} verloren oder im Spiel. Für heute keine neuen Wetten mehr. Verluste nicht nachjagen.`}else w.hidden=true;
+  ['pBudget','pGoal','pStop'].forEach((id,k)=>{if(document.activeElement!==$(id))$(id).value=[S.budget,S.goal,S.stop][k]});
+}
+
+$('stages').addEventListener('change',e=>{
+  const card=e.target.closest('[data-i]');if(!card)return;const s=S.stages[+card.dataset.i];
+  if(e.target.dataset.f){const f=e.target.dataset.f;s[f]=f==='budget'?Math.max(0,num(e.target.value)):e.target.value;save();renderStages();}
+  if(e.target.dataset.res!==undefined){s.bets[+e.target.dataset.res].res=e.target.value;save();renderStages();}
+});
+$('stages').addEventListener('click',e=>{
+  const card=e.target.closest('[data-i]');if(!card)return;const s=S.stages[+card.dataset.i];
+  if(e.target.dataset.del!==undefined){s.bets.splice(+e.target.dataset.del,1);save();renderStages();return}
+  if(e.target.hasAttribute('data-add')){
+    const g=n=>card.querySelector(`[data-n="${n}"]`),msg=card.querySelector('[data-msg]');
+    const tip=g('tip').value.trim()||'Wette',odds=num(g('odds').value),stake=num(g('stake').value);
+    const used=s.bets.reduce((a,b)=>a+b.stake,0);
+    if(odds<1.01||stake<=0){msg.textContent='Bitte Quote (ab 1,01) und Einsatz eingeben.';return}
+    if(used+stake>s.budget+1e-9){msg.textContent=`Das überschreitet das Etappen-Budget. Noch frei: ${eur(s.budget-used)}.`;return}
+    if(S.stop+settledPL()-openStake()-stake< -1e-9){msg.textContent='Damit würdest du deinen Stop-Loss überschreiten.';return}
+    if(stake>balance()*0.1)msg.textContent='Hinweis: Mehr als 10 % des Kontostands auf einen Schein ist sehr riskant.';
+    s.bets.push({tip,odds,stake,res:'open'});save();renderStages();
+  }
+});
+$('mkPlan').addEventListener('click',()=>{
+  const b=Math.max(1,num($('pBudget').value)),g=Math.max(b+1,num($('pGoal').value)),st=Math.max(1,num($('pStop').value)),n=Math.min(8,Math.max(1,Math.round(num($('pN').value)))),d=Math.max(0.5,num($('pDur').value));
+  let start=new Date($('pStart').value);if(!isFinite(start))start=new Date();
+  const had=S.stages.some(s=>s.bets.length);
+  if(had&&!$('mkPlan').dataset.ok){$('mkPlan').dataset.ok=1;$('mkPlan').textContent='Wirklich? Alle Wetten werden gelöscht';return}
+  delete $('mkPlan').dataset.ok;$('mkPlan').textContent='Plan neu erstellen';
+  S=plan(b,g,st,n,start,d);save();renderStages();
+});
+['pBudget','pGoal','pStop'].forEach((id,k)=>$(id).addEventListener('change',()=>{const v=Math.max(1,num($(id).value));S[['budget','goal','stop'][k]]=v;save();renderTop();}));
+$('pStart').value=S.stages[0]?S.stages[0].start:toLocal(new Date());
+$('pN').value=S.stages.length;
+setInterval(()=>{S.stages.forEach((s,i)=>{const el=document.querySelector(`[data-st="${i}"]`);if(el){const [c,t]=stageStatus(s);el.className='status '+c;el.textContent=t}})},30000);
+renderStages();
+
+/* ---------- Value-Check ---------- */
+const vSample={2:[['Über 2,5',1.95,2.05],['Unter 2,5',1.92,1.80]],3:[['Heimsieg',2.30,2.45],['Unentschieden',3.40,3.25],['Auswärtssieg',3.20,3.00]]};
+function vBuild(){const w=$('vWays').value;$('vRows').innerHTML=vSample[w].map((r,i)=>`<tr><td><input data-v="n" value="${esc(r[0])}" aria-label="Ausgang"></td><td><input data-v="r" type="number" step="0.01" min="1.01" value="${r[1]}" aria-label="Referenzquote"></td><td><input data-v="o" type="number" step="0.01" min="1.01" value="${r[2]}" aria-label="Deine Quote"></td><td data-o="p"></td><td data-o="f"></td><td data-o="ev"></td><td data-o="k"></td><td><button class="b g" data-take="${i}">Übernehmen</button></td></tr>`).join('');vCalc();}
+let vRes=[];
+function vCalc(){
+  const rows=[...$('vRows').rows];const ref=rows.map(r=>num(r.querySelector('[data-v=r]').value));
+  const inv=ref.map(o=>o>1?1/o:0),sum=inv.reduce((a,b)=>a+b,0);const bank=num($('vBank').value)||balance(),kf=num($('vKelly').value);
+  vRes=[];
+  rows.forEach((r,i)=>{const p=sum?inv[i]/sum:0,o=num(r.querySelector('[data-v=o]').value),ev=p*o-1;
+    const k=o>1?Math.max(0,(p*o-1)/(o-1))*kf:0,stake=Math.min(k,0.05)*bank;
+    const set=(n,v,c)=>{const td=r.querySelector(`[data-o=${n}]`);td.textContent=v;td.className=c||''};
+    set('p',pct(p));set('f',p?(1/p).toFixed(2).replace('.',','):'–');
+    set('ev',(ev>0?'+':'')+pct(ev),ev>0.02?'pos':ev<0?'neg':'');
+    set('k',ev>0.02&&stake>=0.5?eur(stake):'nicht wetten');
+    r.className=ev>0.02?'hit':'';
+    vRes.push({n:r.querySelector('[data-v=n]').value,o,stake:ev>0.02?Math.round(stake*2)/2:0});});
+  const any=vRes.some(v=>v.stake>0);
+  $('vInfo').textContent=`Marge des Referenz-Anbieters: ${pct(Math.max(0,sum-1))}. `+(any?'Grün = Value-Wette.':'Keine Value-Wette in diesem Markt. Lass ihn aus, das ist auch eine gute Entscheidung.');
+}
+$('vRows').addEventListener('input',vCalc);
+['vBank','vKelly'].forEach(id=>$(id).addEventListener('input',vCalc));
+$('vWays').addEventListener('change',vBuild);
+$('vRows').addEventListener('click',e=>{const i=e.target.dataset.take;if(i===undefined)return;const v=vRes[+i];
+  if(!v.stake){e.target.textContent='Kein Value';setTimeout(()=>e.target.textContent='Übernehmen',1500);return}
+  const now=Date.now();let s=S.stages.find(s=>new Date(s.start)<=now&&now<new Date(s.end))||S.stages.find(s=>new Date(s.start)>now)||S.stages[S.stages.length-1];
+  const used=s.bets.reduce((a,b)=>a+b.stake,0);const stake=Math.min(v.stake,s.budget-used);
+  if(stake<=0||stopHit()){e.target.textContent='Budget voll';return}
+  s.bets.push({tip:($('vGame').value.trim()?$('vGame').value.trim()+': ':'')+v.n,odds:v.o,stake,res:'open'});save();renderStages();
+  e.target.textContent='In '+s.name;setTimeout(()=>e.target.textContent='Übernehmen',1800);});
+vBuild();
+
+/* ---------- Surebet ---------- */
+const sSample={2:[['Spieler A','Anbieter 1',2.12],['Spieler B','Anbieter 2',2.02]],3:[['Heimsieg','Anbieter 1',2.60],['Unentschieden','Anbieter 2',3.75],['Auswärtssieg','Anbieter 3',3.30]]};
+function sBuild(){$('sRows').innerHTML=sSample[$('sWays').value].map(r=>`<tr><td><input data-s="n" value="${esc(r[0])}" aria-label="Ausgang"></td><td><input data-s="b" value="${esc(r[1])}" aria-label="Buchmacher"></td><td><input data-s="o" type="number" step="0.01" min="1.01" value="${r[2]}" aria-label="Quote"></td><td data-s="st"></td><td data-s="pay"></td></tr>`).join('');sCalc();}
+function sCalc(){const rows=[...$('sRows').rows],T=num($('sStake').value);const o=rows.map(r=>num(r.querySelector('[data-s=o]').value));
+  if(o.some(x=>x<=1)){$('sOut').textContent='–';$('sTxt').textContent='Bitte alle Quoten eingeben.';return}
+  const inv=o.map(x=>1/x),sum=inv.reduce((a,b)=>a+b,0);
+  rows.forEach((r,i)=>{const st=T*inv[i]/sum;r.querySelector('[data-s=st]').textContent=eur(st);r.querySelector('[data-s=pay]').textContent=eur(st*o[i]);});
+  const profit=T/sum-T;
+  $('sOut').textContent=(profit>0?'+':'')+eur(profit);$('sOut').className='big '+(profit>0?'pos':'neg');
+  $('sTxt').textContent=sum<1?`Surebet! Garantierter Gewinn von ${pct(1/sum-1,2)}, egal wie das Spiel ausgeht.`:`Keine Surebet. Du würdest garantiert ${pct(1-1/sum,2)} verlieren. Die Quoten zusammen ergeben ${pct(sum,1)} (über 100 % = kein sicherer Gewinn).`;}
+$('sRows').addEventListener('input',sCalc);$('sStake').addEventListener('input',sCalc);$('sWays').addEventListener('change',sBuild);sBuild();
+
+/* ---------- Realitäts-Check ---------- */
+function sim(B,T,o,s,m,edge,runs){const p=Math.min(0.999,(1-m)*(1+edge)/o);let hit=0,bust=0;
+  for(let r=0;r<runs;r++){let b=B;for(let k=0;k<2000;k++){const st=Math.min(s,b);if(st<0.01||b<0.01){break}if(Math.random()<p)b+=st*(o-1);else b-=st;if(b>=T)break}
+    if(b>=T)hit++;else if(b<0.01)bust++;}
+  return [hit/runs,bust/runs];}
+function rRun(){const B=num($('rB').value),T=num($('rT').value),o=num($('rO').value),s=num($('rS').value),m=num($('rM').value)/100,e=num($('rE').value)/100;
+  if(B<=0||T<=B||o<=1||s<=0)return;
+  const [h,b]=sim(B,T,o,s,m,e,20000);
+  $('rP1').textContent=pct(h);$('rP2').textContent=pct(b);
+  $('rP3').textContent=pct(Math.min(1,(1-m)*(1+e)*B/T));
+  const sizes=[...new Set([B,B/2,B/5,B/10,B/20,B/50].map(x=>Math.max(1,Math.round(x))))];
+  const res=sizes.map(x=>[x,sim(B,T,o,x,m,e,4000)[0]]),mx=Math.max(...res.map(r=>r[1]),0.0001);
+  $('rCmp').innerHTML=res.map(([x,p])=>`<div><span>${eur(x)} pro Schein</span><span class="bar"><i style="width:${p/mx*100}%"></i></span><b>${pct(p)}</b></div>`).join('');}
+$('rGo').addEventListener('click',rRun);rRun();
+}
+</script>
+</body>
+</html>
