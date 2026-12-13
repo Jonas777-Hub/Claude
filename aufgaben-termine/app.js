@@ -403,7 +403,11 @@ function openSheet({ title, body, onSave, saveLabel = 'Sichern', onDelete }) {
   const submit = () => { if (onSave(form) !== false) { close(); save(); render(); } };
   $('[data-s]', wrap)?.addEventListener('click', submit);
   form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
-  $('[data-del]', wrap)?.addEventListener('click', () => { if (confirm('Wirklich löschen?')) { onDelete(); close(); save(); render(); } });
+  $('[data-del]', wrap)?.addEventListener('click', (e) => {
+    const b = e.currentTarget;
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Nochmal tippen zum Löschen'; return; }
+    onDelete(); close(); save(); render();
+  });
   return { wrap, form, close };
 }
 
@@ -723,7 +727,9 @@ document.addEventListener('click', async (e) => {
       };
       inp.click(); break;
     }
-    case 'reset': if (confirm('Wirklich alle Termine, Aufgaben und Personen löschen?')) { S = blank(); ui.who = 'all'; save(); render(); } break;
+    case 'reset':
+      if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'Sicher? Nochmal tippen'; break; }
+      S = blank(); ui.who = 'all'; save(); render(); toast('Alles gelöscht'); break;
   }
 });
 document.addEventListener('change', (e) => {
