@@ -9,7 +9,7 @@ import { createCloud } from './cloud.js';
 const KEY = 'aufgaben-termine-v1';
 const COLORS = ['#4F46E5', '#EC4899', '#F59E0B', '#10B981', '#0EA5E9', '#EF4444', '#8B5CF6', '#14B8A6'];
 const AVATARS = ['🦊', '🐻', '🐼', '🦁', '🐯', '🐸', '🐵', '🦄', '🐶', '🐱', '👩', '👨', '👧', '👦', '👵', '👴'];
-const CATS = { haushalt: '🏠 Haushalt', kueche: '🍳 Küche', schule: '📚 Schule', garten: '🌱 Garten', tiere: '🐾 Tiere', einkauf: '🛒 Einkauf', finanzen: '💶 Finanzen', sonstiges: '⭐ Sonstiges' };
+const CATS = { haushalt: '🏠 Haushalt', kueche: '🍳 Küche', ernaehrung: '🥗 Ernährung', schule: '📚 Schule', garten: '🌱 Garten', tiere: '🐾 Tiere', einkauf: '🛒 Einkauf', finanzen: '💶 Finanzen', sonstiges: '⭐ Sonstiges' };
 const TEMPLATES = [
   { title: 'Müll rausbringen', emoji: '🗑️', cat: 'haushalt', freq: { type: 'weekly', every: 1, dueWeekday: 2 }, points: 10 },
   { title: 'Spülmaschine ausräumen', emoji: '🍽️', cat: 'kueche', freq: { type: 'daily', every: 1 }, points: 5 },
@@ -21,6 +21,7 @@ const TEMPLATES = [
   { title: 'Pflanzen gießen', emoji: '🪴', cat: 'garten', freq: { type: 'daily', every: 3 }, points: 5 },
   { title: 'Hund füttern', emoji: '🐕', cat: 'tiere', freq: { type: 'daily', every: 1 }, points: 5 },
   { title: 'Bettwäsche wechseln', emoji: '🛏️', cat: 'haushalt', freq: { type: 'weekly', every: 2, dueWeekday: 6 }, points: 15 },
+  { title: 'Essensplan für die Woche', emoji: '🥗', cat: 'ernaehrung', freq: { type: 'weekly', every: 1, dueWeekday: 6 }, points: 10 },
   { title: 'Rechnungen bezahlen', emoji: '💶', cat: 'finanzen', freq: { type: 'monthly', every: 1, dueDay: 28 }, points: 10 },
   { title: 'Kühlschrank putzen', emoji: '🧊', cat: 'kueche', freq: { type: 'monthly', every: 1 }, points: 20 },
 ];
@@ -567,7 +568,7 @@ function openAdd() {
   s.wrap.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', () => { s.close(); b.dataset.k === 'event' ? openEvent() : openTask(); }));
 }
 
-const memberPick = (name, selected) => `<div class="pick">${S.members.map((m) => `<label><input type="checkbox" name="${name}" value="${m.id}" ${selected.includes(m.id) ? 'checked' : ''}><span>${av(m, 'sm')} ${esc(m.name)}</span></label>`).join('')}</div>`;
+const memberPick = (name, selected) => `<div class="pick people">${S.members.map((m) => `<label><input type="checkbox" name="${name}" value="${m.id}" ${selected.includes(m.id) ? 'checked' : ''}><span>${av(m, 'sm')} ${esc(m.name)}</span></label>`).join('')}</div>`;
 const sw = (name, on) => `<label class="switch"><input type="checkbox" name="${name}" ${on ? 'checked' : ''}><span></span></label>`;
 
 function openEvent(ev) {
@@ -649,6 +650,7 @@ function openTask(task, preset) {
 
       <div class="lbl">Wer muss die Aufgabe machen?</div>
       <div class="field">${memberPick('ids', t.assign.ids)}
+        <div class="one-person"></div>
         <div class="radio">
           <label><input type="radio" name="mode" value="each" ${t.assign.mode === 'each' ? 'checked' : ''}><span><b>Jeder für sich</b><br><span class="small muted">Jede ausgewählte Person muss es selbst erledigen</span></span></label>
           <label><input type="radio" name="mode" value="rotate" ${t.assign.mode === 'rotate' ? 'checked' : ''}><span><b>Abwechselnd</b><br><span class="small muted">Jeden Zeitraum ist die nächste Person dran</span></span></label>
@@ -686,7 +688,7 @@ function openTask(task, preset) {
         checklist: fd.get('checklist').split('\n').map((x) => x.trim()).filter(Boolean),
         priority: fd.has('high') ? 'high' : 'normal', points: Number(fd.get('points')) || 0, needsApproval: fd.has('needsApproval'), paused: fd.has('paused'),
         freq: { type, every: Number(fd.get('every')) || 1, dueWeekday: Number(fd.get('dueWeekday')), dueDay: fd.get('dueDay'), weekdays, date: fd.get('onceDate') || today() },
-        assign: { mode: fd.get('mode'), ids }, start: fd.get('start') || today(),
+        assign: { mode: ids.length > 1 ? fd.get('mode') : 'each', ids }, start: fd.get('start') || today(),
         remind: { on: fd.has('remindOn'), time: fd.get('remindTime') || '17:00', daysBefore: fd.get('daysBefore') },
       };
       const cur = task && S.tasks.find((x) => x.id === task.id);
@@ -705,6 +707,11 @@ function openTask(task, preset) {
     const n = Number(f.every.value) || 1;
     f.querySelector('.unit').textContent = { daily: n === 1 ? 'Tag' : 'Tage', weekly: n === 1 ? 'Woche' : 'Wochen', monthly: n === 1 ? 'Monat' : 'Monate' }[ty] || '';
     show('.r-x', f.remindOn.checked);
+    // Bei nur einer Person gibt es nichts abzuwechseln oder zu teilen
+    const chosen = [...f.querySelectorAll('[name=ids]:checked')].map((x) => member(x.value)?.name).filter(Boolean);
+    show('.radio', chosen.length > 1);
+    $('.one-person', f).style.display = chosen.length > 1 ? 'none' : '';
+    $('.one-person', f).textContent = chosen.length === 1 ? `Nur ${chosen[0]} macht diese Aufgabe.` : 'Bitte tippe oben auf die Person(en), die die Aufgabe machen.';
     // Vorschau berechnen
     const fake = { id: '_', freq: { type: ty, every: n, dueWeekday: Number(f.dueWeekday.value), dueDay: f.dueDay.value, weekdays: [...f.querySelectorAll('[name=wd]:checked')].map((x) => Number(x.value)), date: f.onceDate.value || today() }, start: f.start.value || today(), assign: { mode: f.querySelector('[name=mode]:checked')?.value || 'each', ids: [...f.querySelectorAll('[name=ids]:checked')].map((x) => x.value) }, remind: { on: f.remindOn.checked, time: f.remindTime.value, daysBefore: f.daysBefore.value } };
     $('#freq-hint', f).textContent = freqLabel(fake.freq) + (fake.assign.mode === 'rotate' && fake.assign.ids.length > 1 ? ` · Reihenfolge: ${fake.assign.ids.map((i) => member(i)?.name).join(' → ')}` : '');
