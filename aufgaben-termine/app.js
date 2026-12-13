@@ -2,7 +2,7 @@
 import {
   today, addDays, diffDays, weekday, fmtDate, pad, WD, WD_LONG, MONTHS,
   periodOf, instancesOn, urgency, countdownText, remindsToday, freqLabel,
-  eventsOn, streak, pointsOf, parseQuick, toICS, lastDayOfMonth, memberStatus, responsible,
+  eventsOn, streak, pointsOf, parseQuick, toICS, lastDayOfMonth, memberStatus, responsible, dueRemindersFor,
 } from './logic.js';
 import { createCloud } from './cloud.js';
 
@@ -78,6 +78,7 @@ const cloud = createCloud({
     }
   },
   status() { if (ui.tab === 'familie' && !sheetOpen()) render(); },
+  pushMembers: () => (S.settings.me === 'all' || !member(S.settings.me) ? [] : [S.settings.me]),
   passwordRecovery() { openNewPassword(); },
   familyReady(st) {
     const code = sessionStorage.getItem('at-invite');
@@ -129,34 +130,8 @@ function myMembers() {
   return S.settings.me === 'all' ? S.members.map((m) => m.id) : [S.settings.me];
 }
 function dueReminders(now = new Date()) {
-  const d = today();
   const hm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const mine = myMembers();
-  const out = [];
-  for (const inst of instancesOn(S, d)) {
-    if (!remindsToday(inst)) continue;
-    const at = inst.task.remind?.time || '17:00';
-    for (const mid of inst.members) {
-      if (!mine.includes(mid) || inst.status[mid] !== 'open') continue;
-      const m = member(mid);
-      if (!m) continue;
-      out.push({ key: `t|${inst.task.id}|${inst.period.key}|${mid}|${d}`, at, ready: hm >= at, title: `${inst.task.emoji || '📌'} ${inst.task.title}`, body: `Hey ${m.name}, du musst noch „${inst.task.title}“ machen. ${countdownText(inst)}`, inst, m });
-    }
-  }
-  for (const ev of eventsOn(S, d)) {
-    if (ev.remindMin == null || ev.remindMin === '' || ev.allDay || !ev.time) continue;
-    if (ev.who?.length && !ev.who.some((w) => mine.includes(w))) continue;
-    const [h, mi] = ev.time.split(':').map(Number);
-    const start = new Date(); start.setHours(h, mi, 0, 0);
-    const fire = new Date(start.getTime() - Number(ev.remindMin) * 60000);
-    if (now >= fire && now <= start) out.push({ key: `e|${ev.id}|${d}`, ready: true, title: `📅 ${ev.title}`, body: `${ev.time} Uhr${ev.location ? ' · ' + ev.location : ''}${Number(ev.remindMin) ? ` – in ${Math.max(0, Math.round((start - now) / 60000))} Min.` : ' – jetzt'}` });
-  }
-  // Morgen ganztägige Termine: am Vorabend um 19 Uhr
-  for (const ev of eventsOn(S, addDays(d, 1))) {
-    if (!(ev.allDay || !ev.time) || ev.remindMin == null || ev.remindMin === '') continue;
-    out.push({ key: `e|${ev.id}|${addDays(d, 1)}`, ready: hm >= '19:00', title: `📅 Morgen: ${ev.title}`, body: 'Ganztägiger Termin morgen' });
-  }
-  return out;
+  return dueRemindersFor(S, myMembers(), today(), hm).map((r) => (r.memberId ? { ...r, m: member(r.memberId) } : r));
 }
 async function notify(title, body, tag) {
   try {
@@ -169,6 +144,7 @@ async function notify(title, body, tag) {
   toast(`${title}\n${body}`, 6000);
 }
 function checkReminders() {
+  if (cloud.st.push) return; // der Server schickt die Erinnerungen per Push
   const list = dueReminders().filter((r) => r.ready && !S.sent[r.key]);
   if (!list.length) return;
   for (const r of list) { S.sent[r.key] = Date.now(); notify(r.title, r.body, r.key); }
@@ -230,7 +206,7 @@ function viewHeute() {
   const rem = dueReminders().filter((r) => r.inst && (who === 'all' || r.m.id === who));
   const banner = rem.length ? `<div class="banner"><b>🔔 ${rem.length === 1 ? 'Eine Erinnerung' : `${rem.length} Erinnerungen`} für heute</b>
     <ul>${rem.slice(0, 5).map((r) => `<li>${esc(r.body)}</li>`).join('')}</ul>${rem.length > 5 ? `<div class="small">… und ${rem.length - 5} weitere</div>` : ''}
-    ${'Notification' in window && Notification.permission === 'default' ? '<button data-act="perm">Mitteilungen aufs Handy erlauben</button>' : ''}</div>` : '';
+    ${!cloud.st.push && 'Notification' in window && Notification.permission !== 'denied' && (cloud.st.family || Notification.permission === 'default') ? '<button data-act="perm">🔔 Erinnerungen aufs Handy schicken</button>' : ''}</div>` : '';
 
   // Fortschritt pro Person
   const prog = S.members.filter((m) => who === 'all' || m.id === who).map((m) => {
@@ -410,8 +386,7 @@ function viewFamilie() {
     <div class="card">
       ${member(S.settings.me) ? `<div class="setting"><div><b>Mein Name</b><div class="small muted">${esc(member(S.settings.me).name)}</div></div><button class="btn sec" data-act="my-name">Ändern</button></div>` : ''}
       <div class="setting"><div><b>Dieses Gerät gehört</b><div class="small muted">Erinnerungen kommen für diese Person</div></div><select id="set-me" style="border:0;background:none;text-align:right">${meOpts}</select></div>
-      <div class="setting"><div><b>Mitteilungen</b><div class="small muted">${perm === 'granted' ? 'Erlaubt ✓' : perm === 'denied' ? 'Blockiert – in den Browser-Einstellungen erlauben' : perm === 'unsupported' ? 'Auf dem iPhone: erst „Zum Home-Bildschirm“' : 'Noch nicht erlaubt'}</div></div>
-        ${perm === 'granted' ? '<button class="btn sec" data-act="test-notify">Testen</button>' : perm === 'default' ? '<button class="btn" data-act="perm">Erlauben</button>' : ''}</div>
+      ${notifyRow()}
       <div class="setting"><b>Design</b><select id="set-theme" style="border:0;background:none">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<option value="${k}" ${S.settings.theme === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="setting"><div><b>Termine exportieren</b><div class="small muted">.ics für Google, Apple, Outlook</div></div><button class="btn sec" data-act="ics">Export</button></div>
       <div class="setting"><div><b>Datensicherung</b><div class="small muted">Auf ein anderes Gerät übertragen</div></div><div class="row"><button class="btn sec" data-act="backup">Sichern</button><button class="btn sec" data-act="restore">Laden</button></div></div>
@@ -419,6 +394,18 @@ function viewFamilie() {
     </div>
     <p class="small muted" style="text-align:center;margin-top:18px">Aufgaben-Termine · ${cloud.st.family ? 'Gemeinsamer Stand über Supabase' : 'Daten bleiben auf diesem Gerät'} · <a href="ANALYSE.md" style="color:inherit">Analyse der 30 Apps</a></p>
   `];
+}
+
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function notifyRow() {
+  const c = cloud.st;
+  if (isIOS && !standalone()) return `<div class="setting"><div><b>Mitteilungen</b><div class="small muted">Auf dem iPhone zuerst in Safari: Teilen <b>⎋</b> → „Zum Home-Bildschirm“. Dann die App von dort öffnen und hier einschalten.</div></div></div>`;
+  if (c.push) return `<div class="setting"><div><b>Push-Erinnerungen</b><div class="small muted">An ✓ – kommen zur eingestellten Uhrzeit, auch wenn die App geschlossen ist</div></div><div class="row"><button class="btn sec" data-act="push-test">Testen</button><button class="btn bad" data-act="push-off">Aus</button></div></div>`;
+  if (c.family) return `<div class="setting"><div><b>Push-Erinnerungen</b><div class="small muted">Erinnerungen aufs Handy, auch wenn die App zu ist</div></div><button class="btn" data-act="push-on">Einschalten</button></div>`;
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  return `<div class="setting"><div><b>Mitteilungen</b><div class="small muted">${perm === 'granted' ? 'Erlaubt ✓ (nur solange die App offen ist – für immer: oben anmelden)' : perm === 'denied' ? 'Blockiert – in den Browser-Einstellungen erlauben' : 'Nur solange die App offen ist. Für Push bei geschlossener App: oben anmelden.'}</div></div>
+    ${perm === 'granted' ? '<button class="btn sec" data-act="test-notify">Testen</button>' : perm === 'default' ? '<button class="btn" data-act="perm">Erlauben</button>' : ''}</div>`;
 }
 
 function cloudCard() {
@@ -523,7 +510,7 @@ function openWhoAmI() {
   const s = openSheet({ title: 'Wer bist du?', body: `<div class="hint" style="margin-top:6px">Dann kommen die Erinnerungen auf diesem Handy für dich.</div><div class="list">${S.members.map((m) => `<button type="button" class="card row" style="width:100%;border:0;text-align:left" data-m="${m.id}">${av(m)}<b class="grow">${esc(m.name)}</b></button>`).join('')}
     <button type="button" class="card row" style="width:100%;border:0;text-align:left" data-m="all"><span class="av" style="background:var(--muted)">👨‍👩‍👧‍👦</span><b class="grow">Alle (Familien-Tablet)</b></button></div>` });
   s.wrap.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
-    S.settings.me = b.dataset.m; ui.who = b.dataset.m; saveLocal(); s.close(); render();
+    S.settings.me = b.dataset.m; ui.who = b.dataset.m; saveLocal(); s.close(); render(); cloud.syncPush().catch(() => {});
     const m = member(b.dataset.m); if (m) cloud.setMyName(m.name).catch(() => {});
   }));
 }
@@ -911,7 +898,11 @@ document.addEventListener('click', async (e) => {
     case 'family-leave':
       if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'Sicher? Nochmal tippen'; break; }
       await cloud.leaveFamily(); toast('Familie verlassen'); render(); break;
+    case 'push-on': try { el.disabled = true; await cloud.enablePush(); toast('🔔 Push-Erinnerungen sind an'); } catch (err) { toast(err.message, 6000); } render(); break;
+    case 'push-off': await cloud.disablePush().catch(() => {}); toast('Push-Erinnerungen aus'); render(); break;
+    case 'push-test': try { await cloud.testPush(); toast('Test-Push verschickt – kommt gleich 📲'); } catch (err) { toast(err.message, 6000); } break;
     case 'perm': {
+      if (cloud.st.family) { try { await cloud.enablePush(); toast('🔔 Push-Erinnerungen sind an'); } catch (err) { toast(err.message, 6000); } render(); break; }
       if (!('Notification' in window)) { toast('Auf dem iPhone: Teilen → „Zum Home-Bildschirm“, dann die App von dort öffnen.', 6000); break; }
       const r = await Notification.requestPermission();
       if (r === 'granted') { notify('🔔 Erinnerungen sind an', 'So sieht deine tägliche Erinnerung aus.', 'test'); }
@@ -937,7 +928,7 @@ document.addEventListener('click', async (e) => {
   }
 });
 document.addEventListener('change', (e) => {
-  if (e.target.id === 'set-me') { S.settings.me = e.target.value; ui.who = e.target.value; save(); render(); const m = member(e.target.value); if (m) cloud.setMyName(m.name).catch(() => {}); }
+  if (e.target.id === 'set-me') { S.settings.me = e.target.value; ui.who = e.target.value; save(); render(); cloud.syncPush().catch(() => {}); const m = member(e.target.value); if (m) cloud.setMyName(m.name).catch(() => {}); }
   if (e.target.id === 'set-theme') { S.settings.theme = e.target.value; save(); render(); }
 });
 $('#fab').addEventListener('click', openAdd);

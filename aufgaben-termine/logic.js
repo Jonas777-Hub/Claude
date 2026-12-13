@@ -278,3 +278,47 @@ export function toICS(state) {
   lines.push('END:VCALENDAR');
   return lines.join('\r\n');
 }
+
+/**
+ * Welche Erinnerungen sind zu diesem Zeitpunkt fällig? (App und Server nutzen dieselbe Rechnung)
+ * memberIds: für wen dieses Gerät erinnert; date: JJJJ-MM-TT; hm: "HH:MM" (Ortszeit).
+ * Ergebnis: [{ key, ready, title, body, memberId? , taskId? }]
+ */
+export function dueRemindersFor(state, memberIds, date, hm) {
+  const out = [];
+  const nowMin = toMin(hm);
+  const byId = Object.fromEntries((state.members || []).map((m) => [m.id, m]));
+  for (const inst of instancesOn(state, date)) {
+    if (!remindsToday(inst)) continue;
+    const at = inst.task.remind?.time || '17:00';
+    for (const mid of inst.members) {
+      const m = byId[mid];
+      if (!m || !memberIds.includes(mid) || inst.status[mid] !== 'open') continue;
+      out.push({
+        key: `t|${inst.task.id}|${inst.period.key}|${mid}|${date}`, at, ready: hm >= at, memberId: mid, taskId: inst.task.id, inst,
+        title: `${inst.task.emoji || '📌'} ${inst.task.title}`,
+        body: `Hey ${m.name}, du musst noch „${inst.task.title}“ machen. ${countdownText(inst)}`,
+      });
+    }
+  }
+  const forMe = (ev) => !(ev.who || []).length || ev.who.some((w) => memberIds.includes(w));
+  const hasRem = (ev) => ev.remindMin != null && ev.remindMin !== '';
+  // Termine mit Uhrzeit: heute und morgen (für „1 Tag vorher“)
+  for (const [offset, d] of [[0, date], [1, addDays(date, 1)]]) {
+    for (const ev of eventsOn(state, d)) {
+      if (!hasRem(ev) || !forMe(ev)) continue;
+      if (ev.allDay || !ev.time) {
+        if (offset === 1) out.push({ key: `e|${ev.id}|${d}`, ready: hm >= '19:00', title: `📅 Morgen: ${ev.title}`, body: `Ganztägiger Termin morgen${ev.location ? ' · ' + ev.location : ''}` });
+        continue;
+      }
+      const start = offset * 1440 + toMin(ev.time);
+      const fire = start - Number(ev.remindMin);
+      if (nowMin < fire || nowMin > start) continue;
+      const left = start - nowMin;
+      const when = left <= 0 ? 'jetzt' : left < 60 ? `in ${left} Min.` : left < 1440 ? `in ${Math.round(left / 60)} Std. (${ev.time} Uhr)` : `morgen um ${ev.time} Uhr`;
+      out.push({ key: `e|${ev.id}|${d}`, ready: true, title: `📅 ${ev.title}`, body: `${when[0].toUpperCase()}${when.slice(1)}${ev.location ? ' · ' + ev.location : ''}` });
+    }
+  }
+  return out;
+}
+const toMin = (hm) => { const [h, m] = String(hm).split(':').map(Number); return h * 60 + (m || 0); };

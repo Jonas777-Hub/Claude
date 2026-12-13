@@ -128,3 +128,72 @@ do $$ begin
   alter publication supabase_realtime add table public.at_family_users;
 exception when duplicate_object then null;
 end $$;
+
+-- ============================================================
+-- Push-Benachrichtigungen (auch wenn die App geschlossen ist)
+-- ============================================================
+
+-- Welche Geräte bekommen Push, und für welche Personen der Familie
+create table if not exists public.at_push_subs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users on delete cascade,
+  family_id uuid not null references public.at_families on delete cascade,
+  endpoint text not null unique check (endpoint ~ '^https://'),
+  p256dh text not null,
+  auth text not null,
+  member_ids text[] not null default '{}',
+  tz text not null default 'Europe/Berlin',
+  updated_at timestamptz not null default now()
+);
+
+-- Schon verschickte Erinnerungen (damit jede nur einmal kommt)
+create table if not exists public.at_push_sent (
+  sub_id uuid not null references public.at_push_subs on delete cascade,
+  key text not null,
+  sent_at timestamptz not null default now(),
+  primary key (sub_id, key)
+);
+
+-- Schlüssel für Push und den Zeitplan (nur der Server liest sie)
+create table if not exists public.at_push_config (key text primary key, value text not null);
+insert into public.at_push_config (key, value) values ('cron_secret', gen_random_uuid()::text) on conflict (key) do nothing;
+
+alter table public.at_push_subs enable row level security;
+alter table public.at_push_sent enable row level security;
+alter table public.at_push_config enable row level security;
+drop policy if exists at_push_subs_own on public.at_push_subs;
+create policy at_push_subs_own on public.at_push_subs for select using (user_id = auth.uid());
+
+-- Gerät anmelden oder aktualisieren (z. B. wenn „Dieses Gerät gehört“ geändert wird)
+create or replace function public.at_save_push_sub(p_family uuid, p_endpoint text, p_p256dh text, p_auth text, p_member_ids text[], p_tz text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'NOT_LOGGED_IN'; end if;
+  if not at_is_member(p_family) then raise exception 'NOT_MEMBER'; end if;
+  insert into at_push_subs (user_id, family_id, endpoint, p256dh, auth, member_ids, tz)
+  values (auth.uid(), p_family, p_endpoint, p_p256dh, p_auth, coalesce(p_member_ids, '{}'), coalesce(nullif(p_tz, ''), 'Europe/Berlin'))
+  on conflict (endpoint) do update set user_id = excluded.user_id, family_id = excluded.family_id, p256dh = excluded.p256dh,
+    auth = excluded.auth, member_ids = excluded.member_ids, tz = excluded.tz, updated_at = now();
+end $$;
+
+create or replace function public.at_delete_push_sub(p_endpoint text) returns void
+language sql security definer set search_path = public as $$
+  delete from at_push_subs where endpoint = p_endpoint and user_id = auth.uid();
+$$;
+
+grant execute on function public.at_save_push_sub(uuid, text, text, text, text[], text) to authenticated;
+grant execute on function public.at_delete_push_sub(text) to authenticated;
+revoke all on public.at_push_sent, public.at_push_config from anon, authenticated;
+
+-- Jede Minute die Funktion "at-remind" aufrufen; sie verschickt fällige Erinnerungen
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+do $$ begin perform cron.unschedule('at-remind'); exception when others then null; end $$;
+select cron.schedule('at-remind', '* * * * *', $cron$
+  select net.http_post(
+    url := 'https://xcvqqpazwheyzqwazufn.supabase.co/functions/v1/at-remind',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', (select value from public.at_push_config where key = 'cron_secret')),
+    body := '{"action":"run"}'::jsonb,
+    timeout_milliseconds := 20000
+  );
+$cron$);

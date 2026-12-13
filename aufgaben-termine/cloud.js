@@ -58,7 +58,7 @@ const findLocal = (S, coll, id) => S[coll].find((o) => o.id === id);
 export function createCloud(hooks) {
   const cfg = window.AT_CONFIG || {};
   const enabled = !!(cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase);
-  const st = { enabled, user: null, family: null, people: [], live: false, busy: false, error: '' };
+  const st = { enabled, user: null, family: null, people: [], live: false, busy: false, error: '', push: false };
   let sb = null, channel = null, timer = null, pushing = false, again = false, gen = 0;
   let snap = loadSnap();
 
@@ -90,7 +90,7 @@ export function createCloud(hooks) {
     if (g !== gen) return;
     if (error) { st.error = error.message; changed(); return; }
     st.family = data?.[0]?.at_families || null;
-    if (st.family) { await loadPeople(); subscribe(); await pull(); }
+    if (st.family) { await loadPeople(); subscribe(); await pull(); await refreshPush(); }
     changed();
     hooks.familyReady?.(st);
   }
@@ -180,6 +180,45 @@ export function createCloud(hooks) {
     hooks.remote(KIND_TO_COLL[row.kind], row.id, row.deleted ? null : row.data, who);
   }
 
+  // ---------- Push ----------
+  const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const b64ToBytes = (b64) => { const p = '='.repeat((4 - (b64.length % 4)) % 4); const raw = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
+  async function currentSub() {
+    if (!pushSupported()) return null;
+    const reg = await navigator.serviceWorker.getRegistration();
+    return reg ? reg.pushManager.getSubscription() : null;
+  }
+  async function saveSub(sub) {
+    const j = sub.toJSON();
+    const { error } = await sb.rpc('at_save_push_sub', { p_family: st.family.id, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_member_ids: hooks.pushMembers(), p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin' });
+    if (error) throw new Error(errText(error));
+  }
+  /** Beim Start: vorhandenes Abo mit aktueller Familie/Person/Zeitzone abgleichen */
+  async function refreshPush() {
+    try {
+      const sub = await currentSub();
+      if (sub && localStorage.getItem('at-push') === '1' && Notification.permission === 'granted') { await saveSub(sub); st.push = true; }
+      else if (Notification?.permission === 'granted' && localStorage.getItem('at-push') !== '0') await enablePush(); // Erlaubnis gibt es schon → gleich einschalten
+      else st.push = false;
+    } catch (e) { console.warn('Push', e); st.push = false; }
+    changed();
+  }
+  async function enablePush() {
+    if (!pushSupported()) throw new Error('Dieses Gerät/dieser Browser kann keine Push-Mitteilungen. Auf dem iPhone: zuerst „Zum Home-Bildschirm“ und die App von dort öffnen.');
+    if (!st.family) throw new Error('Bitte zuerst anmelden und eine Familie gründen oder beitreten');
+    if (Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') throw new Error('Mitteilungen wurden nicht erlaubt');
+    const reg = await navigator.serviceWorker.ready;
+    const { data, error } = await sb.functions.invoke('at-remind', { body: { action: 'key' } });
+    if (error || !data?.publicKey) throw new Error('Push ist auf dem Server noch nicht eingerichtet (Funktion at-remind)');
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && localStorage.getItem('at-vapid') !== data.publicKey) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(data.publicKey) });
+    localStorage.setItem('at-vapid', data.publicKey);
+    await saveSub(sub);
+    localStorage.setItem('at-push', '1');
+    st.push = true; changed();
+  }
+
   const nameOf = () => st.user?.user_metadata?.name || st.user?.email?.split('@')[0] || '';
   const errText = (e) => {
     const m = e?.message || String(e);
@@ -235,7 +274,21 @@ export function createCloud(hooks) {
       snap = { familyId: null, map: {} }; saveSnap();
       await loadFamily();
     },
-    nameOf,
+    nameOf, enablePush,
+    pushSupported,
+    async disablePush() {
+      const sub = await currentSub();
+      if (sub) { await sb.rpc('at_delete_push_sub', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); }
+      localStorage.setItem('at-push', '0'); st.push = false; changed();
+    },
+    /** Person dieses Geräts geändert → Server Bescheid geben */
+    async syncPush() { if (st.push && st.family) { const sub = await currentSub(); if (sub) await saveSub(sub); } },
+    async testPush() {
+      const sub = await currentSub();
+      if (!sub) throw new Error('Push ist auf diesem Gerät nicht eingeschaltet');
+      const { data, error } = await sb.functions.invoke('at-remind', { body: { action: 'test', endpoint: sub.endpoint } });
+      if (error || !data?.ok) throw new Error('Test-Push konnte nicht gesendet werden');
+    },
     /** Eigenen Namen für Hinweise an die Familie ändern („Noortje hat …“) */
     async setMyName(name) {
       if (!st.user || !name || nameOf() === name) return;
