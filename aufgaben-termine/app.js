@@ -944,7 +944,19 @@ cloud.init().then(() => {
   const code = sessionStorage.getItem('at-invite');
   if (code && code !== '-' && !cloud.st.user) { sessionStorage.removeItem('at-invite'); openJoin(code); }
 }).catch((e) => console.warn('Cloud', e));
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  // Neue Version: beim Öffnen nach Updates schauen und automatisch neu laden (nicht mitten in einer Eingabe)
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    const go = () => { if (!sheetOpen()) { reloading = true; location.reload(); } else setTimeout(go, 3000); };
+    go();
+  });
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
 setTimeout(checkReminders, 1500);
 setInterval(checkReminders, 30000);
 let lastDay = today();

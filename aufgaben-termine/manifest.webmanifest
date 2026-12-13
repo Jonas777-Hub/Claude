@@ -3,14 +3,15 @@
   "short_name": "Rudel",
   "description": "Familienkalender und Aufgabenplaner mit täglicher Countdown-Erinnerung",
   "lang": "de",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#070B1F",
   "theme_color": "#070B1F",
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "icon.svg?v=5", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-192.png?v=5", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png?v=5", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }
