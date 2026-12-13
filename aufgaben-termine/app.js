@@ -4,6 +4,7 @@ import {
   periodOf, instancesOn, urgency, countdownText, remindsToday, freqLabel,
   eventsOn, streak, pointsOf, parseQuick, toICS, lastDayOfMonth, memberStatus, responsible,
 } from './logic.js';
+import { createCloud } from './cloud.js';
 
 const KEY = 'aufgaben-termine-v1';
 const COLORS = ['#4F46E5', '#EC4899', '#F59E0B', '#10B981', '#0EA5E9', '#EF4444', '#8B5CF6', '#14B8A6'];
@@ -33,7 +34,8 @@ function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v) return { ...blank(), ...s, settings: { ...blank().settings, ...s.settings } }; } catch { /* leer */ }
   return blank();
 }
-function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
+function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* Speicher voll */ } }
+function save() { saveLocal(); cloud.schedulePush(); }
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -52,6 +54,46 @@ function toast(msg, ms = 3200) {
   el.className = 'toast'; el.textContent = msg;
   document.body.append(el);
   setTimeout(() => el.remove(), ms);
+}
+
+// ---------- Gemeinsam (Supabase) ----------
+const sheetOpen = () => !!document.querySelector('.sheet-bg');
+const cloud = createCloud({
+  getState: () => S,
+  replace(colls) {
+    Object.assign(S, colls);
+    if (S.settings.me !== 'all' && !member(S.settings.me)) S.settings.me = 'all';
+    saveLocal(); render();
+  },
+  remote(coll, id, data, who) {
+    const arr = S[coll];
+    const i = arr.findIndex((o) => o.id === id);
+    if (data === null) { if (i >= 0) arr.splice(i, 1); }
+    else if (i >= 0) { for (const k of Object.keys(arr[i])) delete arr[i][k]; Object.assign(arr[i], data); }
+    else arr.push(data);
+    saveLocal(); render();
+    if (who && data) {
+      const msg = remoteText(coll, data, who, i < 0);
+      if (msg) { if (document.hidden) notify('Aufgaben-Termine', msg, `r-${id}`); else toast(msg, 4500); }
+    }
+  },
+  status() { if (ui.tab === 'familie' && !sheetOpen()) render(); },
+  passwordRecovery() { openNewPassword(); },
+  familyReady(st) {
+    const code = sessionStorage.getItem('at-invite');
+    if (st.user && !st.family && code) { sessionStorage.removeItem('at-invite'); openJoin(code === '-' ? '' : code); return; }
+    if (st.family && S.members.length && (S.settings.me === 'all' || !member(S.settings.me)) && !sessionStorage.getItem('at-asked-me')) {
+      sessionStorage.setItem('at-asked-me', '1'); openWhoAmI();
+    }
+  },
+});
+function remoteText(coll, d, who, isNew) {
+  if (coll === 'events') return `📅 ${who} hat ${isNew ? 'einen Termin eingetragen' : 'einen Termin geändert'}: ${d.title} · ${fmtDate(d.date, true)}${d.time && !d.allDay ? ' ' + d.time : ''}`;
+  if (coll === 'tasks') return `✅ ${who} hat ${isNew ? 'eine Aufgabe angelegt' : 'eine Aufgabe geändert'}: ${d.title}`;
+  if (coll === 'done' && isNew) { const t = S.tasks.find((x) => x.id === d.taskId); const m = member(d.memberId); return t ? `🎉 ${m?.name || who} hat „${t.title}“ erledigt` : ''; }
+  if (coll === 'members' && isNew) return `👋 ${who} hat ${d.name} zur Familie hinzugefügt`;
+  if (coll === 'redeemed' && isNew) return `🎁 ${member(d.memberId)?.name || who} hat eine Belohnung eingelöst`;
+  return '';
 }
 
 // ---------- Erledigen ----------
@@ -168,6 +210,7 @@ function viewHeute() {
     return ['Aufgaben-Termine', sub, `<div class="hero"><div class="big">📅✅</div><h3>Willkommen!</h3>
       <p class="muted">Termine eintragen, Aufgaben verteilen und jeden Tag erinnert werden – für die ganze Familie.</p></div>
       <button class="btn full" data-act="member-new">Familie anlegen</button>
+      <p></p><button class="btn sec full" data-act="have-code">Ich habe einen Einladungscode</button>
       <p></p><button class="btn sec full" data-act="demo">Mit Beispiel-Familie ausprobieren</button>`];
   }
   const who = ui.who;
@@ -349,6 +392,7 @@ function viewFamilie() {
   const meOpts = `<option value="all" ${S.settings.me === 'all' ? 'selected' : ''}>Alle (Familien-Tablet)</option>${S.members.map((m) => `<option value="${m.id}" ${S.settings.me === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}`;
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
   return ['Familie', `${S.members.length} Personen`, `
+    ${cloudCard()}
     <div class="list">${rows.map(({ m, p, week }) => `<div class="card row member" data-act="member-edit" data-id="${m.id}">${av(m, 'lg')}
       <div class="grow"><b>${esc(m.name)}</b> <span class="small muted">${m.role === 'child' ? 'Kind' : 'Elternteil'}</span>
       <div class="stats"><span>⭐ ${p.balance} Punkte</span><span>🏅 Level ${p.level}</span><span>✅ ${week.done}/${week.total} diese Woche</span></div></div></div>`).join('')}</div>
@@ -369,10 +413,122 @@ function viewFamilie() {
       <div class="setting"><b>Design</b><select id="set-theme" style="border:0;background:none">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<option value="${k}" ${S.settings.theme === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="setting"><div><b>Termine exportieren</b><div class="small muted">.ics für Google, Apple, Outlook</div></div><button class="btn sec" data-act="ics">Export</button></div>
       <div class="setting"><div><b>Datensicherung</b><div class="small muted">Auf ein anderes Gerät übertragen</div></div><div class="row"><button class="btn sec" data-act="backup">Sichern</button><button class="btn sec" data-act="restore">Laden</button></div></div>
-      <div class="setting"><b>Alles löschen</b><button class="btn bad" data-act="reset">Löschen</button></div>
+      <div class="setting"><div><b>Alles löschen</b>${cloud.st.family ? '<div class="small muted">Für die ganze Familie!</div>' : ''}</div><button class="btn bad" data-act="reset">Löschen</button></div>
     </div>
-    <p class="small muted" style="text-align:center;margin-top:18px">Aufgaben-Termine · Daten bleiben auf diesem Gerät · <a href="ANALYSE.md" style="color:inherit">Analyse der 30 Apps</a></p>
+    <p class="small muted" style="text-align:center;margin-top:18px">Aufgaben-Termine · ${cloud.st.family ? 'Gemeinsamer Stand über Supabase' : 'Daten bleiben auf diesem Gerät'} · <a href="ANALYSE.md" style="color:inherit">Analyse der 30 Apps</a></p>
   `];
+}
+
+function cloudCard() {
+  const c = cloud.st;
+  if (!c.enabled) return '';
+  if (!c.user) return `<div class="card"><b>☁️ Gemeinsam nutzen</b><p class="small muted" style="margin:4px 0 12px">Melde dich an, dann sieht deine Familie jeden Termin und jede Aufgabe sofort auf ihrem Handy – und du ihre.</p>
+    <button class="btn full" data-act="account">Anmelden oder Konto erstellen</button></div>`;
+  if (!c.family) return `<div class="card"><b>☁️ Gemeinsam nutzen</b><p class="small muted" style="margin:4px 0 12px">Angemeldet als ${esc(c.user.email)}. Gründe eure Familie oder tritt mit dem Code deines Partners bei.</p>
+    <button class="btn full" data-act="family-new">Familie gründen</button><p></p><button class="btn sec full" data-act="family-join">Mit Code beitreten</button>
+    <button class="linkbtn" data-act="logout">Abmelden</button></div>`;
+  const live = c.error ? `<span class="live err"><i></i>Fehler: ${esc(c.error)}</span>` : c.live ? '<span class="live on"><i></i>Live verbunden</span>' : '<span class="live"><i></i>Verbinde …</span>';
+  return `<div class="card"><div class="row"><b class="grow">☁️ ${esc(c.family.name)}</b>${live}</div>
+    <div class="small muted" style="margin-top:6px">Einladungscode für deine Familie:</div>
+    <div class="code">${esc(c.family.code)}</div>
+    <button class="btn full" data-act="invite">Einladung schicken</button>
+    <div class="small muted" style="margin-top:12px">Verbundene Konten: ${c.people.map((p) => esc(p.name || '?')).join(', ')}</div>
+    <div class="row" style="justify-content:space-between"><button class="linkbtn" data-act="logout">Abmelden</button><button class="linkbtn" style="color:var(--bad)" data-act="family-leave">Familie verlassen</button></div></div>`;
+}
+
+function formErr(f, msg) { const el = $('.err', f); if (el) el.textContent = msg || ''; }
+async function busy(btn, fn) {
+  const t = btn.textContent; btn.disabled = true; btn.textContent = 'Bitte warten …';
+  try { await fn(); } finally { btn.disabled = false; btn.textContent = t; }
+}
+
+function openAccount(mode = 'register') {
+  const s = openSheet({ title: mode === 'register' ? 'Konto erstellen' : 'Anmelden', body: `
+    <div class="seg" style="margin-bottom:14px"><button type="button" data-m="register" class="${mode === 'register' ? 'on' : ''}">Neu hier</button><button type="button" data-m="login" class="${mode === 'login' ? 'on' : ''}">Ich habe ein Konto</button></div>
+    <div class="field">${mode === 'register' ? '<label>Dein Name<input name="name" autocomplete="given-name" placeholder="z. B. Jonas"></label>' : ''}
+      <label>E-Mail<input name="email" type="email" autocomplete="email" inputmode="email" placeholder="name@beispiel.de" style="text-align:right;border:0;background:none;outline:none"></label>
+      <label>Passwort<input name="pw" type="password" autocomplete="${mode === 'register' ? 'new-password' : 'current-password'}" placeholder="mind. 6 Zeichen" style="text-align:right;border:0;background:none;outline:none"></label></div>
+    <div class="err"></div>
+    <button class="btn full" type="submit" data-go>${mode === 'register' ? 'Konto erstellen' : 'Anmelden'}</button>
+    ${mode === 'login' ? '<button type="button" class="linkbtn" data-forgot>Passwort vergessen?</button>' : ''}` });
+  const f = s.form;
+  s.wrap.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { s.close(); openAccount(b.dataset.m); }));
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault(); e.stopImmediatePropagation();
+    const email = f.email.value.trim(), pw = f.pw.value;
+    if (!email || !pw) return formErr(f, 'Bitte E-Mail und Passwort eingeben');
+    await busy($('[data-go]', f), async () => {
+      try {
+        if (mode === 'register') {
+          const name = f.name.value.trim();
+          if (!name) return formErr(f, 'Bitte deinen Namen eingeben');
+          const r = await cloud.signUp(name, email, pw);
+          s.close();
+          toast(r.needsConfirm ? '📧 Fast fertig: Bitte den Link in der E-Mail antippen, dann anmelden.' : `Willkommen, ${name}!`, 7000);
+        } else {
+          await cloud.signIn(email, pw);
+          s.close(); ui.tab = 'familie'; render(); toast('Angemeldet ✓');
+        }
+      } catch (err) { formErr(f, err.message); }
+    });
+  }, true);
+  $('[data-forgot]', f)?.addEventListener('click', async () => {
+    const email = f.email.value.trim();
+    if (!email) return formErr(f, 'Bitte zuerst die E-Mail eingeben');
+    try { await cloud.resetPassword(email); toast('📧 Link zum Zurücksetzen ist unterwegs', 6000); } catch (err) { formErr(f, err.message); }
+  });
+}
+
+function openNewPassword() {
+  const s = openSheet({ title: 'Neues Passwort', body: `<div class="field"><label>Neues Passwort<input name="pw" type="password" autocomplete="new-password" style="text-align:right;border:0;background:none;outline:none"></label></div><div class="err"></div><button class="btn full" type="submit">Speichern</button>` });
+  s.form.addEventListener('submit', async (e) => {
+    e.preventDefault(); e.stopImmediatePropagation();
+    try { await cloud.setPassword(s.form.pw.value); s.close(); toast('Passwort geändert ✓'); } catch (err) { formErr(s.form, err.message); }
+  }, true);
+}
+
+function openFamilyNew() {
+  const s = openSheet({ title: 'Familie gründen', body: `<div class="field"><input name="name" class="big" placeholder="z. B. Familie Müller" value="Familie"></div>
+    ${S.members.length || S.tasks.length || S.events.length ? '<div class="hint">Deine bisherigen Personen, Termine und Aufgaben werden übernommen.</div>' : ''}
+    <div class="err"></div><button class="btn full" type="submit" data-go>Gründen</button>` });
+  s.form.addEventListener('submit', async (e) => {
+    e.preventDefault(); e.stopImmediatePropagation();
+    const name = s.form.name.value.trim();
+    if (!name) return formErr(s.form, 'Bitte einen Namen eingeben');
+    await busy($('[data-go]', s.form), async () => {
+      try { await cloud.createFamily(name); s.close(); toast('🏠 Familie gegründet – jetzt Einladung schicken!', 5000); render(); } catch (err) { formErr(s.form, err.message); }
+    });
+  }, true);
+}
+
+function openJoin(code = '') {
+  if (!cloud.st.user) { sessionStorage.setItem('at-invite', code || '-'); return openAccount('register'); }
+  const hasLocal = S.members.length || S.tasks.length || S.events.length;
+  const s = openSheet({ title: 'Familie beitreten', body: `<div class="field"><input name="code" class="big" placeholder="Code, z. B. K7M2QX" value="${esc(code)}" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:4px;text-align:center"></div>
+    ${hasLocal ? `<div class="field"><label><span>Meine bisherigen Einträge mitnehmen<br><span class="small muted">Aus: nur die Daten der Familie</span></span>${sw('keep', false)}</label></div>` : ''}
+    <div class="err"></div><button class="btn full" type="submit" data-go>Beitreten</button>` });
+  s.form.addEventListener('submit', async (e) => {
+    e.preventDefault(); e.stopImmediatePropagation();
+    const c = s.form.code.value.trim().toUpperCase();
+    if (c.length < 4) return formErr(s.form, 'Bitte den Code eingeben');
+    await busy($('[data-go]', s.form), async () => {
+      try { await cloud.joinFamily(c, !!s.form.keep?.checked); s.close(); toast(`🎉 Willkommen in „${cloud.st.family?.name}“`, 5000); } catch (err) { formErr(s.form, err.message); }
+    });
+  }, true);
+}
+
+function openWhoAmI() {
+  const s = openSheet({ title: 'Wer bist du?', body: `<div class="hint" style="margin-top:6px">Dann kommen die Erinnerungen auf diesem Handy für dich.</div><div class="list">${S.members.map((m) => `<button type="button" class="card row" style="width:100%;border:0;text-align:left" data-m="${m.id}">${av(m)}<b class="grow">${esc(m.name)}</b></button>`).join('')}
+    <button type="button" class="card row" style="width:100%;border:0;text-align:left" data-m="all"><span class="av" style="background:var(--muted)">👨‍👩‍👧‍👦</span><b class="grow">Alle (Familien-Tablet)</b></button></div>` });
+  s.wrap.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { S.settings.me = b.dataset.m; ui.who = b.dataset.m; saveLocal(); s.close(); render(); }));
+}
+
+async function invite() {
+  const c = cloud.st.family;
+  const url = `${location.origin}${location.pathname}?einladung=${c.code}`;
+  const text = `Komm in unsere Familie „${c.name}“ bei Aufgaben-Termine – dann sehen wir alle Termine und Aufgaben gemeinsam. Code: ${c.code}`;
+  try { if (navigator.share) return await navigator.share({ title: 'Aufgaben-Termine', text, url }); } catch { return; }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Einladung kopiert – jetzt z. B. in WhatsApp einfügen'); } catch { toast(`Code: ${c.code}`, 8000); }
 }
 
 function weekStats(mid) {
@@ -400,7 +556,7 @@ function openSheet({ title, body, onSave, saveLabel = 'Sichern', onDelete }) {
   const close = () => wrap.remove();
   wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('[data-x]')) close(); });
   const form = $('form', wrap);
-  const submit = () => { if (onSave(form) !== false) { close(); save(); render(); } };
+  const submit = () => { if (!onSave) return; if (onSave(form) !== false) { close(); save(); render(); } };
   $('[data-s]', wrap)?.addEventListener('click', submit);
   form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
   $('[data-del]', wrap)?.addEventListener('click', (e) => {
@@ -447,10 +603,11 @@ function openEvent(ev) {
       const data = { title, location: fd.get('location').trim(), allDay: fd.has('allDay'), date: fd.get('date') || today(), time: fd.get('time'), endTime: fd.get('endTime'), repeat: fd.get('repeat'), until: fd.get('until'), remindMin: fd.get('remindMin'), who: fd.getAll('who'), notes: fd.get('notes').trim() };
       if (!data.allDay && !data.time) data.allDay = true;
       if (data.remindMin === '1440' && data.time) { /* wird als Termin am Vortag nicht unterstützt → 1 Tag vorher über Abend-Erinnerung */ }
-      if (ev) Object.assign(ev, data); else S.events.push({ id: uid(), ...data });
+      const cur = ev && S.events.find((x) => x.id === ev.id);
+      if (cur) Object.assign(cur, data); else S.events.push({ id: ev?.id || uid(), ...data });
       toast(ev ? 'Termin gespeichert' : `📅 ${title} am ${fmtDate(data.date, true)} eingetragen`);
     },
-    onDelete: ev ? () => { S.events = S.events.filter((x) => x !== ev); } : null,
+    onDelete: ev ? () => { S.events = S.events.filter((x) => x.id !== ev.id); } : null,
   });
   const f = s.form;
   const sync = () => {
@@ -540,10 +697,11 @@ function openTask(task, preset) {
         assign: { mode: fd.get('mode'), ids }, start: fd.get('start') || today(),
         remind: { on: fd.has('remindOn'), time: fd.get('remindTime') || '17:00', daysBefore: fd.get('daysBefore') },
       };
-      if (task) Object.assign(task, data); else S.tasks.push({ id: uid(), created: new Date().toISOString(), ...data });
+      const cur = task && S.tasks.find((x) => x.id === task.id);
+      if (cur) Object.assign(cur, data); else S.tasks.push({ id: task?.id || uid(), created: new Date().toISOString(), ...data });
       toast(task ? 'Aufgabe gespeichert' : `✅ „${title}“ angelegt`);
     },
-    onDelete: task ? () => { S.tasks = S.tasks.filter((x) => x !== task); S.done = S.done.filter((c) => c.taskId !== task.id); } : null,
+    onDelete: task ? () => { S.tasks = S.tasks.filter((x) => x.id !== task.id); S.done = S.done.filter((c) => c.taskId !== task.id); } : null,
   });
   const f = s.form;
   const sync = () => {
@@ -592,7 +750,8 @@ function openMember(m) {
       const name = fd.get('name').trim();
       if (!name) { toast('Bitte einen Namen eingeben'); return false; }
       const data = { name, role: fd.get('role'), color: fd.get('color') || x.color, avatar: fd.get('avatar') || x.avatar };
-      if (m) Object.assign(m, data);
+      const cur = m && member(m.id);
+      if (cur) Object.assign(cur, data);
       else {
         const nm = { id: uid(), ...data };
         S.members.push(nm);
@@ -601,7 +760,7 @@ function openMember(m) {
       }
     },
     onDelete: m ? () => {
-      S.members = S.members.filter((y) => y !== m);
+      S.members = S.members.filter((y) => y.id !== m.id);
       S.tasks.forEach((t) => { t.assign.ids = t.assign.ids.filter((i) => i !== m.id); });
       S.events.forEach((e) => { e.who = (e.who || []).filter((i) => i !== m.id); });
       if (S.settings.me === m.id) S.settings.me = 'all';
@@ -707,6 +866,15 @@ document.addEventListener('click', async (e) => {
     case 'month': { const [y, m] = ui.calMonth.split('-').map(Number); const mi = y * 12 + m - 1 + Number(id); ui.calMonth = `${Math.floor(mi / 12)}-${pad((mi % 12) + 1)}`; render(); break; }
     case 'week': ui.sel = addDays(ui.sel, Number(id)); render(); break;
     case 'demo': loadDemo(); break;
+    case 'account': openAccount(); break;
+    case 'have-code': openJoin(); break;
+    case 'family-new': openFamilyNew(); break;
+    case 'family-join': openJoin(); break;
+    case 'invite': invite(); break;
+    case 'logout': await cloud.signOut(); toast('Abgemeldet – deine Daten bleiben auf diesem Gerät'); render(); break;
+    case 'family-leave':
+      if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'Sicher? Nochmal tippen'; break; }
+      await cloud.leaveFamily(); toast('Familie verlassen'); render(); break;
     case 'perm': {
       if (!('Notification' in window)) { toast('Auf dem iPhone: Teilen → „Zum Home-Bildschirm“, dann die App von dort öffnen.', 6000); break; }
       const r = await Notification.requestPermission();
@@ -739,7 +907,16 @@ document.addEventListener('change', (e) => {
 $('#fab').addEventListener('click', openAdd);
 
 // ---------- Start ----------
+{
+  const q = new URLSearchParams(location.search);
+  const code = q.get('einladung');
+  if (code) { sessionStorage.setItem('at-invite', code.toUpperCase()); history.replaceState(null, '', location.pathname); }
+}
 render();
+cloud.init().then(() => {
+  const code = sessionStorage.getItem('at-invite');
+  if (code && code !== '-' && !cloud.st.user) { sessionStorage.removeItem('at-invite'); openJoin(code); }
+}).catch((e) => console.warn('Cloud', e));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 setTimeout(checkReminders, 1500);
 setInterval(checkReminders, 30000);

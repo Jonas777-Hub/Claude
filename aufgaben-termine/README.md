@@ -15,6 +15,20 @@ Familienkalender und Aufgabenplaner in einer App. Grundlage ist die Analyse von 
 | **Familie** | Personen mit Farbe, Bild und Rolle (Elternteil/Kind), Punkte, Level, Serien 🔥, Wochen-Rangliste, Belohnungen einlösen, Eltern-Bestätigung |
 | **Sonstiges** | Hell/Dunkel, offline nutzbar, als App installierbar, Export als .ics, Datensicherung als Datei, keine Werbung, kein Konto nötig |
 
+## Gemeinsam nutzen (live auf allen Handys)
+
+Trägt deine Frau einen Termin ein oder hakt eine Aufgabe ab, siehst du es sofort, ohne neu zu laden, und bekommst einen Hinweis wie „📅 Anna hat einen Termin eingetragen: Kinderarzt · Mo, 14.12. 18:00“. Ohne Internet arbeitet die App weiter und gleicht später ab.
+
+So geht's in der App: *Familie → Anmelden* → *Familie gründen* → *Einladung schicken* (z. B. per WhatsApp). Wer den Link öffnet, legt ein Konto an und ist direkt in derselben Familie.
+
+### Einrichtung (einmalig, ca. 5 Minuten)
+
+Die App nutzt dasselbe Supabase-Projekt wie „Drei am Tag“ (Zugangsdaten in `config.js`). Die Tabellen beginnen mit `at_`, die beiden Apps stören sich nicht.
+
+1. Auf [supabase.com](https://supabase.com) das Projekt öffnen → links *SQL Editor* → *New query* → den kompletten Inhalt von `supabase.sql` einfügen → *Run*. Es muss „Success“ erscheinen. (Mehrfaches Ausführen schadet nicht.)
+2. *Authentication* → *URL Configuration* → *Redirect URLs*: `https://jonas777-hub.github.io/Claude/aufgaben-termine/` hinzufügen (für die Bestätigungs- und Passwort-Mails).
+3. Fertig. Wer schon ein Konto von „Drei am Tag“ hat, kann sich mit demselben anmelden.
+
 ## Starten
 
 Ohne Installation: im Ordner `aufgaben-termine` einen statischen Server starten (`npx serve .` oder `python3 -m http.server`) und die Adresse öffnen. Veröffentlicht wird der Ordner automatisch mit GitHub Pages unter `…/aufgaben-termine/`.
@@ -25,8 +39,8 @@ Auf dem Handy installieren:
 
 ## Ehrliche Grenzen dieser ersten Version
 
-- **Daten liegen auf dem Gerät.** Jede Person sieht ihren eigenen Stand. Für einen gemeinsamen Stand auf allen Handys braucht es eine Datenbank (z. B. Supabase wie bei „Drei am Tag“). Das ist der nächste Schritt.
-- **Erinnerungen** kommen, wenn die App geöffnet oder im Hintergrund aktiv ist. Mitteilungen bei komplett geschlossener App brauchen einen Push-Server; der kommt zusammen mit der Datenbank.
+- **Erinnerungen** kommen, wenn die App geöffnet oder im Hintergrund aktiv ist. Mitteilungen bei komplett geschlossener App brauchen Web-Push über eine Supabase-Funktion. Das ist der nächste Schritt.
+- Ändern zwei Personen **gleichzeitig denselben** Eintrag, gilt die letzte Änderung.
 
 ## Dateien
 
@@ -35,5 +49,9 @@ Auf dem Handy installieren:
 | `index.html` | Aufbau und Design |
 | `app.js` | Oberfläche |
 | `logic.js` | Zeiträume, Rotation, Countdown, Schnelleingabe, ICS (ohne Oberfläche, testbar) |
+| `cloud.js` | Gemeinsamer Stand: Anmelden, Familie, Abgleich, Live-Updates |
+| `config.js` | Supabase-Zugangsdaten (öffentliche Werte) |
+| `supabase.sql` | Datenbank: Tabellen, Regeln, Funktionen |
+| `vendor/` | Supabase-Bibliothek (supabase-js) |
 | `sw.js` | Offline-Cache, Klick auf Mitteilungen |
 | `ANALYSE.md` | Analyse der 30 Apps |

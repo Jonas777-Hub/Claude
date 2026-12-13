@@ -1,6 +1,6 @@
 // Offline-Cache und Klick auf Mitteilungen
-const CACHE = 'aufgaben-termine-v1';
-const FILES = ['./', 'index.html', 'app.js', 'logic.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'aufgaben-termine-v2';
+const FILES = ['./', 'index.html', 'app.js', 'logic.js', 'cloud.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

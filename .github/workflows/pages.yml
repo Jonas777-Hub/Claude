@@ -48,7 +48,8 @@ jobs:
           mkdir -p dist/einsatzplan/vendor/tess && cp einsatzplan/vendor/tess/* dist/einsatzplan/vendor/tess/
       - name: Aufgaben-Termine dazulegen (…/aufgaben-termine/)
         run: |
-          mkdir -p dist/aufgaben-termine
+          mkdir -p dist/aufgaben-termine/vendor
+          cp aufgaben-termine/vendor/*.js dist/aufgaben-termine/vendor/
           cp aufgaben-termine/*.html aufgaben-termine/*.js aufgaben-termine/*.svg aufgaben-termine/*.png aufgaben-termine/*.webmanifest aufgaben-termine/ANALYSE.md dist/aufgaben-termine/
       - name: Einsatzplan-Version (für die Anzeige „Neue Version verfügbar")
         run: |
