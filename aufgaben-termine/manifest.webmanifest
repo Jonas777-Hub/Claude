@@ -1,13 +1,13 @@
 {
-  "name": "Aufgaben-Termine",
-  "short_name": "Aufgaben",
+  "name": "Rudel – Familienplaner",
+  "short_name": "Rudel",
   "description": "Familienkalender und Aufgabenplaner mit täglicher Countdown-Erinnerung",
   "lang": "de",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#F2F2F7",
-  "theme_color": "#4F46E5",
+  "background_color": "#070B1F",
+  "theme_color": "#070B1F",
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
