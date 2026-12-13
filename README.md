@@ -2,6 +2,8 @@
 
 Intelligente Ernährungs-, Rezept- und Einkaufs-App: Kalorien zählen mit KI-Fotoerkennung, passende Rezepte mit echten Fotos, lernende Empfehlungen und geteilte Einkaufslisten in Echtzeit.
 
+> Weitere Apps in diesem Repository: [Aufgaben-Termine](aufgaben-termine/) (Familienkalender und Aufgabenplaner)
+
 Mobile First (Android & iPhone, als App installierbar), Apple-ähnliches Design, Hell- und Dunkelmodus, Hauptfarbe `#22C55E`.
 
 ## Schnellstart

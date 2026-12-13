@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#4F46E5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Aufgaben-Termine" />
+  <meta name="description" content="Aufgaben-Termine: Familienkalender und Aufgabenplaner mit täglicher Countdown-Erinnerung." />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Aufgaben-Termine</title>
+  <meta name="claude:search" content="Familienplaner mit Kalender und Aufgaben. Termine eintragen, Aufgaben täglich, wöchentlich oder monatlich an Familienmitglieder verteilen, abwechselnd oder gemeinsam, und jeden Tag mit Countdown erinnert werden. Mobile App im iOS-Stil mit Punkten, Belohnungen und Rangliste.">
+  <style>
+    :root {
+      --brand: #4F46E5; --brand-2: #6366F1; --brand-soft: #EEF2FF;
+      --bg: #F2F2F7; --card: #FFFFFF; --text: #111827; --muted: #6B7280; --line: #E5E7EB;
+      --ok: #16A34A; --warn: #F59E0B; --bad: #DC2626; --chip: #F3F4F6;
+      --radius: 16px; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.05);
+      --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
+    }
+    :root[data-theme="dark"] {
+      --bg: #000; --card: #1C1C1E; --text: #F9FAFB; --muted: #9CA3AF; --line: #2C2C2E;
+      --brand-soft: #1E1B4B; --chip: #2C2C2E; --shadow: none;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+    body { padding-bottom: calc(84px + var(--safe-b)); }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    header.top { position: sticky; top: 0; z-index: 5; padding: calc(12px + var(--safe-t)) 18px 10px; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+    header.top h1 { margin: 0; font-size: 30px; letter-spacing: -.5px; }
+    header.top .sub { color: var(--muted); font-size: 15px; }
+    main { padding: 4px 16px 24px; max-width: 760px; margin: 0 auto; }
+    h2 { font-size: 20px; margin: 22px 4px 8px; display: flex; align-items: center; gap: 8px; }
+    h2 .count { font-size: 13px; color: var(--muted); font-weight: 500; }
+    .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; margin-bottom: 10px; }
+    .list > .card { margin-bottom: 8px; }
+    .row { display: flex; align-items: center; gap: 10px; }
+    .grow { flex: 1; min-width: 0; }
+    .muted { color: var(--muted); }
+    .small { font-size: 13px; }
+    .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .empty { text-align: center; color: var(--muted); padding: 22px 10px; }
+
+    /* Tabs unten */
+    nav.tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; display: flex; justify-content: space-around; padding: 6px 4px calc(6px + var(--safe-b)); background: color-mix(in srgb, var(--card) 90%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--line); }
+    nav.tabs button { background: none; border: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--muted); padding: 4px 10px; min-width: 64px; }
+    nav.tabs button svg { width: 26px; height: 26px; }
+    nav.tabs button.active { color: var(--brand); }
+    .fab { position: fixed; right: 18px; bottom: calc(80px + var(--safe-b)); z-index: 11; width: 60px; height: 60px; border-radius: 50%; border: 0; background: var(--brand); color: #fff; font-size: 34px; line-height: 1; box-shadow: 0 8px 24px rgba(79,70,229,.45); display: grid; place-items: center; }
+    .fab:active { transform: scale(.95); }
+
+    /* Chips, Avatare */
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 12px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+    .chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+    .av { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; color: #fff; font-weight: 600; }
+    .av.sm { width: 24px; height: 24px; font-size: 12px; }
+    .av.lg { width: 52px; height: 52px; font-size: 26px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+
+    /* Aufgaben-Karte */
+    .task .emoji { font-size: 26px; width: 40px; text-align: center; flex: none; }
+    .task .title { font-weight: 600; }
+    .pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 9px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+    .u0 { background: #DCFCE7; color: #166534; } .u1 { background: #FEF3C7; color: #92400E; } .u2 { background: #FFEDD5; color: #C2410C; } .u3 { background: #FEE2E2; color: #B91C1C; }
+    :root[data-theme="dark"] .u0 { background: #14532D; color: #BBF7D0; } :root[data-theme="dark"] .u1 { background: #78350F; color: #FDE68A; } :root[data-theme="dark"] .u2 { background: #7C2D12; color: #FED7AA; } :root[data-theme="dark"] .u3 { background: #7F1D1D; color: #FECACA; }
+    .bar { height: 4px; border-radius: 4px; background: var(--chip); overflow: hidden; margin-top: 10px; }
+    .bar > i { display: block; height: 100%; border-radius: 4px; }
+    .who { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .tick { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 12px 4px 4px; border: 1.5px solid var(--line); background: var(--card); font-size: 14px; }
+    .tick .box { width: 24px; height: 24px; border-radius: 50%; border: 2px solid currentColor; display: grid; place-items: center; font-size: 14px; }
+    .tick.done { background: var(--ok); border-color: var(--ok); color: #fff; }
+    .tick.done .box { background: #fff; color: var(--ok); border-color: #fff; }
+    .tick.pending { border-color: var(--warn); color: var(--warn); }
+    .task.alldone { opacity: .55; }
+    .task.alldone .title { text-decoration: line-through; }
+    .checklist { margin: 8px 0 0 50px; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+
+    /* Termin */
+    .event { border-left: 4px solid var(--brand); }
+    .event .time { font-weight: 700; font-variant-numeric: tabular-nums; width: 52px; flex: none; font-size: 15px; }
+
+    /* Kalender */
+    .seg { display: flex; background: var(--chip); border-radius: 10px; padding: 2px; gap: 2px; }
+    .seg button { flex: 1; border: 0; background: none; padding: 7px 6px; border-radius: 8px; font-size: 14px; font-weight: 500; }
+    .seg button.on { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+    .calhead { display: flex; align-items: center; justify-content: space-between; margin: 12px 2px 8px; }
+    .calhead b { font-size: 19px; }
+    .iconbtn { border: 0; background: var(--chip); border-radius: 10px; width: 38px; height: 38px; font-size: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; background: var(--card); border-radius: var(--radius); padding: 8px; box-shadow: var(--shadow); }
+    .grid .wd { text-align: center; font-size: 12px; color: var(--muted); padding-bottom: 4px; }
+    .grid .day { border: 0; background: none; aspect-ratio: 1 / 1.05; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 6px; gap: 3px; font-size: 15px; }
+    .grid .day.other { color: var(--muted); opacity: .5; }
+    .grid .day.today .n { background: var(--bad); color: #fff; border-radius: 50%; width: 28px; height: 28px; display: grid; place-items: center; font-weight: 700; }
+    .grid .day.sel { background: var(--brand-soft); }
+    .grid .dots { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; max-width: 34px; }
+    .grid .dots i { width: 6px; height: 6px; border-radius: 50%; }
+    .grid .dots i.sq { border-radius: 1px; }
+
+    /* Familie */
+    .member .stats { display: flex; gap: 14px; font-size: 13px; color: var(--muted); margin-top: 2px; flex-wrap: wrap; }
+    .rank { font-size: 20px; width: 28px; text-align: center; }
+    .btn { border: 0; border-radius: 12px; padding: 11px 16px; background: var(--brand); color: #fff; font-weight: 600; }
+    .btn.sec { background: var(--chip); color: var(--text); }
+    .btn.bad { background: transparent; color: var(--bad); }
+    .btn.full { width: 100%; }
+    .btn:disabled { opacity: .4; }
+    .setting { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
+    .setting:last-child { border-bottom: 0; }
+
+    /* Banner Erinnerungen */
+    .banner { background: linear-gradient(135deg, var(--brand), #7C3AED); color: #fff; border-radius: var(--radius); padding: 14px 16px; margin: 6px 0 10px; }
+    .banner b { display: block; margin-bottom: 4px; }
+    .banner ul { margin: 6px 0 0; padding-left: 18px; font-size: 14.5px; }
+    .banner button { margin-top: 10px; background: rgba(255,255,255,.2); color: #fff; border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 600; }
+
+    /* Blatt (Formular) */
+    .sheet-bg { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.4); display: flex; align-items: flex-end; justify-content: center; animation: fade .15s; }
+    .sheet { background: var(--bg); width: 100%; max-width: 640px; max-height: 92vh; border-radius: 20px 20px 0 0; display: flex; flex-direction: column; animation: up .22s cubic-bezier(.2,.9,.3,1); }
+    @media (min-width: 700px) { .sheet-bg { align-items: center; } .sheet { border-radius: 20px; } }
+    .sheet header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px; }
+    .sheet header b { font-size: 17px; }
+    .sheet header button { background: none; border: 0; color: var(--brand); font-size: 16px; padding: 4px 2px; }
+    .sheet header button.save { font-weight: 700; }
+    .sheet .body { overflow-y: auto; padding: 4px 16px calc(24px + var(--safe-b)); }
+    @keyframes up { from { transform: translateY(40px); opacity: 0; } }
+    @keyframes fade { from { opacity: 0; } }
+    .field { background: var(--card); border-radius: 12px; padding: 4px 14px; margin-bottom: 12px; }
+    .field > label, .field > .line { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; border-bottom: 1px solid var(--line); }
+    .field > :last-child { border-bottom: 0; }
+    .field input[type=text], .field input[type=number], .field input:not([type]), .field textarea, .field select, .field input[type=date], .field input[type=time] { border: 0; background: none; outline: none; text-align: right; min-width: 0; }
+    .field input.big { text-align: left; width: 100%; font-size: 18px; padding: 10px 0; }
+    .field textarea { width: 100%; text-align: left; padding: 10px 0; resize: vertical; min-height: 60px; }
+    .lbl { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin: 14px 6px 6px; }
+    .hint { font-size: 13px; color: var(--muted); margin: -6px 6px 12px; }
+    .wdpick { display: flex; gap: 6px; padding: 10px 0; }
+    .wdpick label { flex: 1; }
+    .wdpick input { display: none; }
+    .wdpick span { display: block; text-align: center; padding: 8px 0; border-radius: 10px; background: var(--chip); font-size: 14px; font-weight: 600; }
+    .wdpick input:checked + span { background: var(--brand); color: #fff; }
+    .pick { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; }
+    .pick label input { display: none; }
+    .pick label span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 6px; border-radius: 999px; background: var(--chip); font-size: 14px; border: 2px solid transparent; }
+    .pick label input:checked + span { border-color: var(--brand); background: var(--brand-soft); }
+    .radio { display: flex; flex-direction: column; padding: 6px 0; }
+    .radio label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; }
+    .radio input { margin-top: 4px; accent-color: var(--brand); width: 18px; height: 18px; }
+    .switch { position: relative; width: 50px; height: 30px; flex: none; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch span { position: absolute; inset: 0; background: #D1D5DB; border-radius: 30px; transition: .2s; }
+    .switch span::before { content: ""; position: absolute; width: 26px; height: 26px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+    .switch input:checked + span { background: var(--ok); }
+    .switch input:checked + span::before { transform: translateX(20px); }
+    .templates { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 6px; scrollbar-width: none; }
+    .templates button { flex: none; border: 0; background: var(--card); border-radius: 12px; padding: 8px 12px; font-size: 14px; box-shadow: var(--shadow); }
+    .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 8px 0 4px; }
+    .choice button { border: 0; background: var(--card); border-radius: 18px; padding: 22px 12px; box-shadow: var(--shadow); text-align: center; }
+    .choice button .ic { font-size: 40px; display: block; margin-bottom: 6px; }
+    .choice button b { display: block; font-size: 17px; }
+    .choice button small { color: var(--muted); }
+    .colors { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 0; }
+    .colors label input { display: none; }
+    .colors label span { display: block; width: 30px; height: 30px; border-radius: 50%; border: 3px solid transparent; }
+    .colors label input:checked + span { border-color: var(--text); }
+
+    .toast { position: fixed; left: 50%; bottom: calc(150px + var(--safe-b)); transform: translateX(-50%); z-index: 60; background: #111827; color: #fff; padding: 12px 16px; border-radius: 14px; max-width: 92vw; font-size: 15px; box-shadow: 0 8px 24px rgba(0,0,0,.3); animation: up .2s; }
+    .hero { text-align: center; padding: 30px 10px 10px; }
+    .hero .big { font-size: 64px; }
+    .hero h3 { margin: 6px 0; font-size: 24px; }
+    .ring { --p: 0; width: 46px; height: 46px; border-radius: 50%; background: conic-gradient(var(--c, var(--ok)) calc(var(--p) * 1%), var(--chip) 0); display: grid; place-items: center; flex: none; }
+    .ring::after { content: attr(data-t); width: 36px; height: 36px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+    .people { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+    .people .card { flex: none; min-width: 150px; margin: 0; }
+    .live { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+    .live i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+    .live.on i { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+    .live.err i { background: var(--bad); }
+    .code { font: 700 30px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 6px; text-align: center; padding: 14px 0 6px; }
+    .err { color: var(--bad); font-size: 14px; margin: 0 6px 10px; min-height: 1em; }
+    .linkbtn { background: none; border: 0; color: var(--brand); padding: 8px 0; font-size: 15px; }
+  </style>
+</head>
+<body>
+  <header class="top"><h1 id="title">Heute</h1><div class="sub" id="subtitle"></div></header>
+  <main id="view"></main>
+  <button class="fab" id="fab" aria-label="Hinzufügen">+</button>
+  <nav class="tabs" id="tabs">
+    <button data-tab="heute" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Heute</button>
+    <button data-tab="kalender"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Kalender</button>
+    <button data-tab="aufgaben"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>Aufgaben</button>
+    <button data-tab="familie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.1a4 4 0 0 1 0 7.8M21 21v-2a4 4 0 0 0-3-3.9"/></svg>Familie</button>
+  </nav>
+  <div id="sheets"></div>
+  <script src="vendor/supabase.js"></script>
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
