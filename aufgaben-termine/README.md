@@ -1,4 +1,7 @@
-# Aufgaben-Termine
+# Rudel (Aufgaben-Termine)
+
+„Rudel“ ist der App-Name auf dem Home-Bildschirm; Ordner und Adresse heißen weiter `aufgaben-termine`.
+
 
 Familienkalender und Aufgabenplaner in einer App. Grundlage ist die Analyse von 30 Familien-, Kalender- und Aufgaben-Apps ([ANALYSE.md](ANALYSE.md)). Aus jeder App wurden nur die Vorteile übernommen.
 

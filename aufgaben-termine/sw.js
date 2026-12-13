@@ -1,5 +1,5 @@
 // Offline-Cache und Klick auf Mitteilungen
-const CACHE = 'aufgaben-termine-v3';
+const CACHE = 'rudel-v4';
 const FILES = ['./', 'index.html', 'app.js', 'logic.js', 'cloud.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -20,7 +20,7 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Aufgaben-Termine', {
+  e.waitUntil(self.registration.showNotification(d.title || 'Rudel', {
     body: d.body || '', tag: d.tag || undefined, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: d.url || self.registration.scope },
   }));
 });

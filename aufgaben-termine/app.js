@@ -1,4 +1,4 @@
-// Aufgaben-Termine – Oberfläche
+// Rudel (Aufgaben-Termine) – Oberfläche
 import {
   today, addDays, diffDays, weekday, fmtDate, pad, WD, WD_LONG, MONTHS,
   periodOf, instancesOn, urgency, countdownText, remindsToday, freqLabel,
@@ -74,7 +74,7 @@ const cloud = createCloud({
     saveLocal(); render();
     if (who && data) {
       const msg = remoteText(coll, data, who, i < 0);
-      if (msg) { if (document.hidden) notify('Aufgaben-Termine', msg, `r-${id}`); else toast(msg, 4500); }
+      if (msg) { if (document.hidden) notify('Rudel', msg, `r-${id}`); else toast(msg, 4500); }
     }
   },
   status() { if (ui.tab === 'familie' && !sheetOpen()) render(); },
@@ -183,7 +183,7 @@ function viewHeute() {
   const me = member(S.settings.me);
   const sub = `${WD_LONG[weekday(d)]}, ${Number(d.slice(8))}. ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
   if (!S.members.length) {
-    return ['Aufgaben-Termine', sub, `<div class="hero"><div class="big">📅✅</div><h3>Willkommen!</h3>
+    return ['Rudel', sub, `<div class="hero"><img src="icon.svg" alt=""><h3>Willkommen im Rudel!</h3>
       <p class="muted">Termine eintragen, Aufgaben verteilen und jeden Tag erinnert werden – für die ganze Familie.</p></div>
       <button class="btn full" data-act="setup">Los geht's – Namen eingeben</button>
       <p></p><button class="btn sec full" data-act="have-code">Ich habe einen Einladungscode</button>
@@ -392,7 +392,7 @@ function viewFamilie() {
       <div class="setting"><div><b>Datensicherung</b><div class="small muted">Auf ein anderes Gerät übertragen</div></div><div class="row"><button class="btn sec" data-act="backup">Sichern</button><button class="btn sec" data-act="restore">Laden</button></div></div>
       <div class="setting"><div><b>Alles löschen</b>${cloud.st.family ? '<div class="small muted">Für die ganze Familie!</div>' : ''}</div><button class="btn bad" data-act="reset">Löschen</button></div>
     </div>
-    <p class="small muted" style="text-align:center;margin-top:18px">Aufgaben-Termine · ${cloud.st.family ? 'Gemeinsamer Stand über Supabase' : 'Daten bleiben auf diesem Gerät'} · <a href="ANALYSE.md" style="color:inherit">Analyse der 30 Apps</a></p>
+    <p class="small muted" style="text-align:center;margin-top:18px">Rudel · ${cloud.st.family ? 'Gemeinsamer Stand über Supabase' : 'Daten bleiben auf diesem Gerät'} · <a href="ANALYSE.md" style="color:inherit">Analyse der 30 Apps</a></p>
   `];
 }
 
@@ -518,8 +518,8 @@ function openWhoAmI() {
 async function invite() {
   const c = cloud.st.family;
   const url = `${location.origin}${location.pathname}?einladung=${c.code}`;
-  const text = `Komm in unsere Familie „${c.name}“ bei Aufgaben-Termine – dann sehen wir alle Termine und Aufgaben gemeinsam. Code: ${c.code}`;
-  try { if (navigator.share) return await navigator.share({ title: 'Aufgaben-Termine', text, url }); } catch { return; }
+  const text = `Komm in unsere Familie „${c.name}“ bei Rudel – dann sehen wir alle Termine und Aufgaben gemeinsam. Code: ${c.code}`;
+  try { if (navigator.share) return await navigator.share({ title: 'Rudel', text, url }); } catch { return; }
   try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Einladung kopiert – jetzt z. B. in WhatsApp einfügen'); } catch { toast(`Code: ${c.code}`, 8000); }
 }
 
