@@ -236,5 +236,15 @@ export function createCloud(hooks) {
       await loadFamily();
     },
     nameOf,
+    /** Eigenen Namen für Hinweise an die Familie ändern („Noortje hat …“) */
+    async setMyName(name) {
+      if (!st.user || !name || nameOf() === name) return;
+      await sb.auth.updateUser({ data: { name } });
+      if (st.family) {
+        await sb.from('at_family_users').update({ name }).eq('family_id', st.family.id).eq('user_id', st.user.id);
+        const me = st.people.find((p) => p.user_id === st.user.id);
+        if (me) me.name = name;
+      }
+    },
   };
 }

@@ -40,7 +40,7 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = (sel, root = document) => root.querySelector(sel);
 const member = (id) => S.members.find((m) => m.id === id);
-const av = (m, cls = '') => m ? `<span class="av ${cls}" style="background:${m.color}" title="${esc(m.name)}">${esc(m.avatar || m.name[0])}</span>` : '';
+const av = (m, cls = '') => m ? `<span class="av ${cls}" style="background:${m.color}" title="${esc(m.name)}">${esc(m.avatar || (m.name[0] || '?').toUpperCase())}</span>` : '';
 const isParent = () => S.settings.me === 'all' || member(S.settings.me)?.role !== 'child';
 
 function applyTheme() {
@@ -209,7 +209,7 @@ function viewHeute() {
   if (!S.members.length) {
     return ['Aufgaben-Termine', sub, `<div class="hero"><div class="big">📅✅</div><h3>Willkommen!</h3>
       <p class="muted">Termine eintragen, Aufgaben verteilen und jeden Tag erinnert werden – für die ganze Familie.</p></div>
-      <button class="btn full" data-act="member-new">Familie anlegen</button>
+      <button class="btn full" data-act="setup">Los geht's – Namen eingeben</button>
       <p></p><button class="btn sec full" data-act="have-code">Ich habe einen Einladungscode</button>
       <p></p><button class="btn sec full" data-act="demo">Mit Beispiel-Familie ausprobieren</button>`];
   }
@@ -396,6 +396,7 @@ function viewFamilie() {
     <div class="list">${rows.map(({ m, p, week }) => `<div class="card row member" data-act="member-edit" data-id="${m.id}">${av(m, 'lg')}
       <div class="grow"><b>${esc(m.name)}</b> <span class="small muted">${m.role === 'child' ? 'Kind' : 'Elternteil'}</span>
       <div class="stats"><span>⭐ ${p.balance} Punkte</span><span>🏅 Level ${p.level}</span><span>✅ ${week.done}/${week.total} diese Woche</span></div></div></div>`).join('')}</div>
+    <div class="hint" style="margin:2px 6px 10px">Tippe auf eine Person, um Namen, Farbe oder Bild zu ändern.</div>
     <button class="btn sec full" data-act="member-new">+ Person hinzufügen</button>
 
     ${S.members.length > 1 ? `<h2>🏆 Rangliste der Woche</h2><div class="card">${ranked.map(({ m, week }, i) => `<div class="row" style="padding:6px 0"><span class="rank">${medal[i] || i + 1}</span>${av(m, 'sm')}<span class="grow">${esc(m.name)}</span><b>${week.done}</b><span class="small muted">erledigt</span></div>`).join('')}</div>` : ''}
@@ -407,6 +408,7 @@ function viewFamilie() {
 
     <h2>⚙️ Einstellungen</h2>
     <div class="card">
+      ${member(S.settings.me) ? `<div class="setting"><div><b>Mein Name</b><div class="small muted">${esc(member(S.settings.me).name)}</div></div><button class="btn sec" data-act="my-name">Ändern</button></div>` : ''}
       <div class="setting"><div><b>Dieses Gerät gehört</b><div class="small muted">Erinnerungen kommen für diese Person</div></div><select id="set-me" style="border:0;background:none;text-align:right">${meOpts}</select></div>
       <div class="setting"><div><b>Mitteilungen</b><div class="small muted">${perm === 'granted' ? 'Erlaubt ✓' : perm === 'denied' ? 'Blockiert – in den Browser-Einstellungen erlauben' : perm === 'unsupported' ? 'Auf dem iPhone: erst „Zum Home-Bildschirm“' : 'Noch nicht erlaubt'}</div></div>
         ${perm === 'granted' ? '<button class="btn sec" data-act="test-notify">Testen</button>' : perm === 'default' ? '<button class="btn" data-act="perm">Erlauben</button>' : ''}</div>
@@ -520,7 +522,10 @@ function openJoin(code = '') {
 function openWhoAmI() {
   const s = openSheet({ title: 'Wer bist du?', body: `<div class="hint" style="margin-top:6px">Dann kommen die Erinnerungen auf diesem Handy für dich.</div><div class="list">${S.members.map((m) => `<button type="button" class="card row" style="width:100%;border:0;text-align:left" data-m="${m.id}">${av(m)}<b class="grow">${esc(m.name)}</b></button>`).join('')}
     <button type="button" class="card row" style="width:100%;border:0;text-align:left" data-m="all"><span class="av" style="background:var(--muted)">👨‍👩‍👧‍👦</span><b class="grow">Alle (Familien-Tablet)</b></button></div>` });
-  s.wrap.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { S.settings.me = b.dataset.m; ui.who = b.dataset.m; saveLocal(); s.close(); render(); }));
+  s.wrap.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
+    S.settings.me = b.dataset.m; ui.who = b.dataset.m; saveLocal(); s.close(); render();
+    const m = member(b.dataset.m); if (m) cloud.setMyName(m.name).catch(() => {});
+  }));
 }
 
 async function invite() {
@@ -568,7 +573,7 @@ function openSheet({ title, body, onSave, saveLabel = 'Sichern', onDelete }) {
 }
 
 function openAdd() {
-  if (!S.members.length) return openMember();
+  if (!S.members.length) return openSetup();
   const s = openSheet({ title: 'Was möchtest du hinzufügen?', body: `<div class="choice">
     <button type="button" data-k="event"><span class="ic">📅</span><b>Termin</b><small>Arzt, Training, Geburtstag …</small></button>
     <button type="button" data-k="task"><span class="ic">✅</span><b>Aufgabe</b><small>Täglich, wöchentlich, monatlich – mit Erinnerung</small></button></div>` });
@@ -737,6 +742,34 @@ function openTask(task, preset) {
   sync();
 }
 
+function openSetup() {
+  const row = (ph, v = '') => `<div class="line kid"><input name="kid" placeholder="${ph}" value="${esc(v)}" autocomplete="off" style="text-align:left;width:100%;padding:12px 0"></div>`;
+  const s = openSheet({
+    title: 'Deine Familie',
+    body: `<div class="hint" style="margin-top:6px">Gib eure Namen ein. Du kannst sie später jederzeit unter <b>Familie</b> ändern.</div>
+      <div class="lbl">Dein Name</div><div class="field"><input name="me" class="big" placeholder="z. B. Jonas" autocomplete="given-name" value="${esc(cloud.st.user ? cloud.nameOf() : '')}"></div>
+      <div class="lbl">Partner/in (optional)</div><div class="field"><input name="partner" class="big" placeholder="z. B. Noortje" autocomplete="off"></div>
+      <div class="lbl">Kinder (optional)</div><div class="field" id="kids">${row('Name des Kindes')}</div>
+      <button type="button" class="linkbtn" data-addkid>+ Weiteres Kind</button>
+      <div class="err"></div><button class="btn full" type="submit" data-go>Fertig</button>`,
+    onSave: (f) => {
+      const me = f.me.value.trim();
+      if (!me) { formErr(f, 'Bitte deinen Namen eingeben'); f.me.focus(); return false; }
+      const names = [[me, 'parent'], [f.partner.value.trim(), 'parent'], ...[...f.querySelectorAll('[name=kid]')].map((i) => [i.value.trim(), 'child'])].filter(([n]) => n);
+      const start = S.members.length;
+      names.forEach(([name, role], i) => S.members.push({ id: uid(), name, role, color: COLORS[(start + i) % COLORS.length], avatar: '' }));
+      S.settings.me = S.members[start].id; ui.who = S.members.length > 1 ? 'all' : S.settings.me;
+      cloud.setMyName(me).catch(() => {});
+      toast(`👋 Willkommen, ${me}!${names.length > 1 ? ` ${names.slice(1).map(([n]) => n).join(', ')} ${names.length > 2 ? 'sind' : 'ist'} auch dabei.` : ''}`, 4500);
+    },
+  });
+  s.wrap.querySelector('[data-addkid]').addEventListener('click', () => {
+    $('#kids', s.form).insertAdjacentHTML('beforeend', row('Name des Kindes'));
+    [...s.form.querySelectorAll('[name=kid]')].pop().focus();
+  });
+  s.form.me.focus();
+}
+
 function openMember(m) {
   const x = m || { name: '', role: S.members.length ? 'child' : 'parent', color: COLORS[S.members.length % COLORS.length], avatar: AVATARS[S.members.length % AVATARS.length] };
   openSheet({
@@ -744,12 +777,13 @@ function openMember(m) {
     body: `<div class="field"><input name="name" class="big" placeholder="Name" value="${esc(x.name)}" autocomplete="off">
       <label>Rolle<select name="role"><option value="parent" ${x.role === 'parent' ? 'selected' : ''}>Elternteil</option><option value="child" ${x.role === 'child' ? 'selected' : ''}>Kind</option></select></label></div>
       <div class="lbl">Farbe</div><div class="field"><div class="colors">${COLORS.map((c) => `<label><input type="radio" name="color" value="${c}" ${x.color === c ? 'checked' : ''}><span style="background:${c}"></span></label>`).join('')}</div></div>
-      <div class="lbl">Bild</div><div class="field"><div class="pick">${AVATARS.map((a) => `<label><input type="radio" name="avatar" value="${a}" ${x.avatar === a ? 'checked' : ''}><span style="font-size:22px;padding:4px 8px">${a}</span></label>`).join('')}</div></div>`,
+      <div class="lbl">Bild</div><div class="field"><div class="pick"><label><input type="radio" name="avatar" value="" ${!x.avatar ? 'checked' : ''}><span style="font-size:17px;padding:6px 12px;font-weight:700">${esc((x.name || 'A')[0].toUpperCase())}</span></label>${AVATARS.map((a) => `<label><input type="radio" name="avatar" value="${a}" ${x.avatar === a ? 'checked' : ''}><span style="font-size:22px;padding:4px 8px">${a}</span></label>`).join('')}</div></div>`,
     onSave: (f) => {
       const fd = new FormData(f);
       const name = fd.get('name').trim();
       if (!name) { toast('Bitte einen Namen eingeben'); return false; }
-      const data = { name, role: fd.get('role'), color: fd.get('color') || x.color, avatar: fd.get('avatar') || x.avatar };
+      const data = { name, role: fd.get('role'), color: fd.get('color') || x.color, avatar: fd.get('avatar') ?? '' };
+      if (m && m.id === S.settings.me) cloud.setMyName(name).catch(() => {});
       const cur = m && member(m.id);
       if (cur) Object.assign(cur, data);
       else {
@@ -857,6 +891,8 @@ document.addEventListener('click', async (e) => {
     case 'event-edit': openEvent(S.events.find((x) => x.id === id)); break;
     case 'task-edit': openTask(S.tasks.find((x) => x.id === id)); break;
     case 'member-new': openMember(); break;
+    case 'setup': openSetup(); break;
+    case 'my-name': openMember(member(S.settings.me)); break;
     case 'member-edit': openMember(member(id)); break;
     case 'reward-new': openReward(); break;
     case 'reward-del': S.rewards = S.rewards.filter((r) => r.id !== id); save(); render(); break;
@@ -901,7 +937,7 @@ document.addEventListener('click', async (e) => {
   }
 });
 document.addEventListener('change', (e) => {
-  if (e.target.id === 'set-me') { S.settings.me = e.target.value; ui.who = e.target.value; save(); render(); }
+  if (e.target.id === 'set-me') { S.settings.me = e.target.value; ui.who = e.target.value; save(); render(); const m = member(e.target.value); if (m) cloud.setMyName(m.name).catch(() => {}); }
   if (e.target.id === 'set-theme') { S.settings.theme = e.target.value; save(); render(); }
 });
 $('#fab').addEventListener('click', openAdd);
