@@ -44,6 +44,7 @@ jobs:
         run: |
           mkdir -p dist/einsatzplan/vendor
           cp einsatzplan/index.html einsatzplan/app.js einsatzplan/parser.js dist/einsatzplan/
+          cp einsatzplan/icon.svg einsatzplan/*.png einsatzplan/manifest.webmanifest dist/einsatzplan/
           cp einsatzplan/vendor/*.mjs einsatzplan/vendor/*.js dist/einsatzplan/vendor/
           mkdir -p dist/einsatzplan/vendor/tess && cp einsatzplan/vendor/tess/* dist/einsatzplan/vendor/tess/
       - name: Aufgaben-Termine dazulegen (…/aufgaben-termine/)

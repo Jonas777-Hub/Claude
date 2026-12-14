@@ -73,7 +73,7 @@ function applyData(){
   filtersBuilt=false; ['fFirma','fBereich','fKW','fStatus'].forEach(id=>document.getElementById(id).innerHTML='');
   const a=DAYS[0], b=DAYS.at(-1);
   document.getElementById('ttlRange').textContent=`KW ${isoWeek(a)} – KW ${isoWeek(b)}`;
-  document.title=`Einsatzplan · KW ${isoWeek(a)} – KW ${isoWeek(b)}`;
+  document.title='Einsatzplan';   // fester Name – so heißt auch das Lesezeichen in der Favoritenleiste
   document.getElementById('dateRange').textContent=`${fmtY(a)} – ${fmtY(b)}`;
   document.getElementById('stand').textContent=state.data.stand||'–';
   document.getElementById('srcName').textContent=state.data.source||'PDF';
