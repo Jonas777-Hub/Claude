@@ -12,11 +12,15 @@ const ST = {
   X:{n:'Anwesend / Einsatz',sh:'●'},
   U:{n:'Urlaub',sh:'U'},
   AB:{n:'Abwesend (AB allgemein)',sh:'AB'},
-  ZA:{n:'Zeitausgleich (ZK/FZA/TFR)',sh:'ZA'},
+  UU:{n:'Unbezahlter Urlaub (UUZ)',sh:'UU'},
+  TZ:{n:'T-ZUG-Urlaub (TFR)',sh:'TZ'},
+  ZA:{n:'Zeitausgleich (ZK/FZA)',sh:'ZA'},
   K:{n:'Krank / AU',sh:'K'},
   S:{n:'Schulung',sh:'S'},
 };
-const ABSENCE = ['U','AB','ZA','K'];
+const ABSENCE = ['U','UU','TZ','AB','ZA','K'];
+const FREE = ['U','UU','TZ','AB','ZA'];   // frei ohne krank
+const ABS_S = {U:'Urlaub',UU:'unbez. Urlaub',TZ:'T-ZUG',AB:'abwesend',ZA:'Zeitausgl.',K:'krank'};
 const WD = ['Mo','Di','Mi','Do','Fr','Sa','So'];
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
@@ -53,7 +57,11 @@ function load(){
 }
 function persist(){ try{ localStorage.setItem(LS_KEY,JSON.stringify(state)); }catch(e){ toast('Speichern im Browser fehlgeschlagen'); } }
 function save(msg){ state.edits=(state.edits||0)+1; state.changed=new Date().toISOString(); persist(); if(msg) toast(msg); renderAll(); refreshSheet(); }
+/* TFR (tariflicher Urlaub) war früher Zeitausgleich → jetzt eigener Status T-ZUG-Urlaub */
+function migTFR(){ const fix=l=>(l||[]).forEach(p=>Object.values(p.days||{}).forEach(x=>{ if(x&&x.s==='ZA'&&/TFR/.test(x.t||'')){ x.s='TZ'; x.t='T-ZUG-Urlaub'; } }));
+  fix(state.people); if(state.orig&&Array.isArray(state.orig.people)) fix(state.orig.people); else if(Array.isArray(state.orig)) fix(state.orig); }
 function applyData(){
+  migTFR();
   DAYS = state.data.days; CAL = state.data.cal || {};
   KWS = [...new Set(DAYS.map(isoWeek))];
   const seen=[]; state.people.forEach(p=>{ if(!seen.includes(p.firma)) seen.push(p.firma); });
@@ -85,7 +93,7 @@ function present(p,d){ if(isClosed(d)) return 0; const x=dayOf(p,d); if(!x) retu
 // Nächster Urlaub ab heute (bzw. aktueller Urlaub): {from,to,in,now}
 const todayISO=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 function nextVacation(p){
-  const t=todayISO(); const ds=DAYS.filter(d=>d>=t); const isU=d=>['U','AB'].includes(dayOf(p,d)?.s);
+  const t=todayISO(); const ds=DAYS.filter(d=>d>=t); const isU=d=>['U','UU','TZ','AB'].includes(dayOf(p,d)?.s);
   const i=ds.findIndex(isU); if(i<0) return null;
   let j=i; for(let k=i+1;k<ds.length;k++){ if(isU(ds[k])) j=k; else if(isWorkday(ds[k])) break; }
   // Urlaub, der schon vor heute begonnen hat?
@@ -255,7 +263,7 @@ function renderKPIs(){
   const sp=document.getElementById('kSpark'); const mx=Math.max(1,...per);
   if(sp.children.length!==per.length){ sp.innerHTML=per.map(()=>'<i style="height:0"></i>').join(''); sp.offsetHeight; }
   [...sp.children].forEach((el,i)=>{ el.style.height=Math.max(2,per[i]/mx*44)+'px'; el.dataset.tip=`${WD[wdIdx(wd[i])]} ${fmt(wd[i])}: ${fmtN(per[i])} anwesend`; el.dataset.open='day:'+wd[i]; });
-  countTo(document.getElementById('kFree'),vis.reduce((s,p)=>s+absDays(p,days,['U','AB','ZA']),0),0);
+  countTo(document.getElementById('kFree'),vis.reduce((s,p)=>s+absDays(p,days,FREE),0),0);
   countTo(document.getElementById('kDays'),wd.length);
   const kws=[...new Set(days.map(isoWeek))];
   document.getElementById('kDaysH').textContent=`Arbeitstage · KW ${kws.join(', ')}`;
@@ -285,7 +293,7 @@ function renderBoard(anim){
       <div class="avail big" data-tip="Ø ${fmtN(avg)} von ${ppl.length} anwesend pro Arbeitstag (${wl})"><div class="pv"><b>${ppl.length?pct+' %':'–'}</b><span>anwesend<br><small>${wl} · Ø ${fmtN(avg)}/${ppl.length}</small></span></div><div class="bar"><i style="width:0"></i></div></div>
       <div class="firms">${Object.entries(byF).map(([f,n])=>`<span class="fpill" ${OPEN('firm',f)} data-tip="${esc(f)}: ${n} in ${esc(b)} – antippen für Details"><span class="dot" style="background:${FCOL[f]||'#999'}"></span>${esc(f)} <b>${n}</b></span>`).join('')||'<span class="note">niemand</span>'}</div>
       ${minBadge(b,wdays)}
-      ${tls.length?`<div class="tlh">${tls.map(p=>{ const off=(p.tl||p.etl)&&present(p,refD)===0; const x=dayOf(p,refD); const why=off?(x&&ST[x.s]?ST[x.s].n:'nicht da'):''; const whyS=off?({U:'Urlaub',AB:'abw.',ZA:'ZA',K:'krank'}[x&&x.s]||'weg'):'';
+      ${tls.length?`<div class="tlh">${tls.map(p=>{ const off=(p.tl||p.etl)&&present(p,refD)===0; const x=dayOf(p,refD); const why=off?(x&&ST[x.s]?ST[x.s].n:'nicht da'):''; const whyS=off?({U:'Urlaub',UU:'unbez.',TZ:'T-ZUG',AB:'abw.',ZA:'ZA',K:'krank'}[x&&x.s]||'weg'):'';
         const tip=p.ts?'Teamsprecher (eigenes Personal)':p.tl?(off?`Teamleiter – ${refL} weg (${why}), Ersatz übernimmt`:'Teamleiter (Externe)'):(off?`Ersatz-Teamleiter – ${refL} auch weg (${why})!`:`Ersatz-Teamleiter – vertritt ${refL}`);
         return `<span class="tlchip${p.ts?' ts':''}${p.etl&&!p.tl?' etl':''}${off?' off':''}" ${OPEN('person',p.id)} data-tip="${esc(tip)}"><svg viewBox="0 0 24 24"><path d="${p.ts?'M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z':'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z'}"/></svg><span class="tln">${esc(fullName(p))}</span>${p.etl&&!p.tl&&!off?'<small>Vertretung</small>':''}${off?`<small>${esc(whyS)}</small>`:''}</span>`; }).join('')}</div>`:''}
       </div><div class="cards"></div>`;
@@ -294,7 +302,7 @@ function renderBoard(anim){
     if(!ppl.length) cards.innerHTML='<div class="empty">Hierher ziehen</div>';
     for(const p of ppl){
       const c=document.createElement('div'); c.className='card'+(p.ts?' ts':p.tl?' tl':''); c.draggable=true; c.dataset.key=p.id; c.dataset.open='person:'+encodeURIComponent(p.id); c.tabIndex=0; c.style.setProperty('--fc',FCOL[p.firma]||'#999');
-      const u=absDays(p,days,['U','AB','ZA']), k=absDays(p,days,['K']);
+      const u=absDays(p,days,FREE), k=absDays(p,days,['K']);
       c.innerHTML=`<div class="top">${avatarHTML(p)}<span class="nm">${esc(fullName(p))}</span>${p.ts?'<span class="badge tsb">Teamsprecher</span>':''}${p.tl?'<span class="badge tlb">Teamleiter</span>':''}${p.etl&&!p.tl?'<span class="badge etlb">Ersatz-TL</span>':''}${vacBadge(p)}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div>
         <div class="fm">${esc(p.firma)} · ${esc(p.pnr)}</div>
         <div class="strip">${days.map(d=>`<i class="${cellClass(p,d)}" data-open="person:${encodeURIComponent(p.id+'|'+d)}" data-tip="${WD[wdIdx(d)]} ${fmt(d)}: ${esc(dayTip(p,d))}"></i>`).join('')}</div>`;
@@ -343,7 +351,7 @@ function renderGrid(anim){
 }
 function statusButtons(onPick){
   const w=document.createElement('div'); w.className='stbtns';
-  const opts=[...Object.keys(ST).map(k=>[k,ST[k].n,false]),['U','½ Urlaub',true],['AB','½ abwesend',true],['ZA','½ Zeitausgl.',true],['','leer / nicht geplant',false]];
+  const opts=[...Object.keys(ST).map(k=>[k,ST[k].n,false]),['U','½ Urlaub',true],['TZ','½ T-ZUG-Urlaub',true],['AB','½ abwesend',true],['ZA','½ Zeitausgl.',true],['','leer / nicht geplant',false]];
   for(const [k,n,h] of opts){ const b=document.createElement('button'); b.className=k?'s-'+k:''; if(!k) b.style.background='var(--panel)'; b.textContent=n; b.onclick=e=>{e.stopPropagation();onPick(k,h);}; w.append(b); }
   return w;
 }
@@ -408,8 +416,8 @@ function renderFirms(anim){
   h='<thead><tr><th>Firma</th>'+kws.map(k=>`<th>KW ${k}</th>`).join('')+'</tr></thead><tbody>';
   for(const f of firms){ const fp=vis.filter(p=>p.firma===f); h+=`<tr data-f="${esc(f)}"><td>${esc(f)} <span class="note">(${fp.length})</span></td>`+kws.map(k=>{const w=daysOfKW(k).filter(isWorkday);const a=w.length?w.reduce((s,d)=>s+fp.reduce((t,p)=>t+present(p,d),0),0)/w.length:0;return `<td>${heat(a,fp.length,FCOL[f])}</td>`;}).join('')+'</tr>'; }
   const m2=document.getElementById('mxKW'); m2.innerHTML=h+'</tbody>';
-  h='<thead><tr><th>Firma</th>'+['U','AB','ZA','K'].map(k=>`<th>${ST[k].n.split(' (')[0]}</th>`).join('')+'</tr></thead><tbody>';
-  for(const f of firms){ const fp=vis.filter(p=>p.firma===f); h+=`<tr data-f="${esc(f)}"><td>${esc(f)}</td>`+['U','AB','ZA','K'].map(k=>`<td>${fmtN(fp.reduce((s,p)=>s+absDays(p,days,[k]),0))}</td>`).join('')+'</tr>'; }
+  h='<thead><tr><th>Firma</th>'+ABSENCE.map(k=>`<th>${ST[k].n.split(' (')[0]}</th>`).join('')+'</tr></thead><tbody>';
+  for(const f of firms){ const fp=vis.filter(p=>p.firma===f); h+=`<tr data-f="${esc(f)}"><td>${esc(f)}</td>`+ABSENCE.map(k=>`<td>${fmtN(fp.reduce((s,p)=>s+absDays(p,days,[k]),0))}</td>`).join('')+'</tr>'; }
   const m3=document.getElementById('mxAbs'); m3.innerHTML=h+'</tbody>';
   [m1,m2,m3].forEach(m=>m.querySelectorAll('tbody tr').forEach(tr=>{ tr.dataset.open='firm:'+encodeURIComponent(tr.dataset.f); }));
 }
@@ -436,10 +444,10 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(popEl) closePo
 function openPerson(id){ const v=personView(id); if(v) openSheet(v); }
 function renderPersonBody(p,b,focus){
   const info=p.info||{};
-  const rg=ranges(p,DAYS,['U','AB','ZA','K']);
-  const u=absDays(p,DAYS,['U']), ab=absDays(p,DAYS,['AB']), za=absDays(p,DAYS,['ZA']), k=absDays(p,DAYS,['K']);
+  const rg=ranges(p,DAYS,ABSENCE);
+  const u=absDays(p,DAYS,['U']), uu=absDays(p,DAYS,['UU']), tz=absDays(p,DAYS,['TZ']), ab=absDays(p,DAYS,['AB']), za=absDays(p,DAYS,['ZA']), k=absDays(p,DAYS,['K']);
   const att=DAYS.filter(isWorkday).reduce((s,d)=>s+present(p,d),0);
-  const tl=[{k:'Anwesend',v:fmtN(att),h:'Arbeitstage',cls:'t-X'},{k:'Urlaub',v:fmtN(u),h:'Arbeitstage',cls:'t-U'},{k:'Abwesend (AB)',v:fmtN(ab),h:'Arbeitstage',cls:'t-AB'},{k:'Zeitausgleich',v:fmtN(za),h:'Arbeitstage',cls:'t-ZA'}];
+  const tl=[{k:'Anwesend',v:fmtN(att),h:'Arbeitstage',cls:'t-X'},{k:'Urlaub',v:fmtN(u),h:'Arbeitstage',cls:'t-U'},{k:'Abwesend (AB)',v:fmtN(ab),h:'Arbeitstage',cls:'t-AB'},{k:'Zeitausgleich',v:fmtN(za),h:'Arbeitstage',cls:'t-ZA'},...(tz?[{k:'T-ZUG-Urlaub',v:fmtN(tz),h:'Arbeitstage',cls:'t-TZ'}]:[]),...(uu?[{k:'Unbez. Urlaub',v:fmtN(uu),h:'Arbeitstage',cls:'t-UU'}]:[])];
   if(k) tl.push({k:'Krank',v:fmtN(k),h:'Arbeitstage',cls:'t-K'});
   if(info.urlaub!=null) tl.push({k:'Resturlaub lt. PDF',v:fmtN(info.urlaub),h:'Tage'});
   if(info.zk!=null) tl.push({k:'Stand Zeitkonto',v:fmtN(info.zk),h:'Stunden'});
@@ -451,7 +459,7 @@ function renderPersonBody(p,b,focus){
     <label class="tlcheck"><input type="checkbox" id="mTL" ${p.tl?'checked':''}> Teamleiter <span class="note">(Chef der Externen)</span></label>
     <label class="tlcheck"><input type="checkbox" id="mETL" ${p.etl?'checked':''}> Ersatz-Teamleiter <span class="note">(springt ein, wenn der Teamleiter fehlt)</span></label>
     <label class="tlcheck"><input type="checkbox" id="mEX" ${p.ex?'checked':''}> Nicht berücksichtigen <span class="note">(im Plan ausblenden, nicht mitzählen)</span></label></div>`);
-  h+=section('Abwesenheiten im Plan',rg.length?`<div class="rlist">${rg.map(r=>`<div class="rg s-${r.lbl.includes('Urlaub')?'U':r.lbl.includes('Krank')?'K':r.lbl.includes('Zeitaus')?'ZA':'AB'}"><b>${WD[wdIdx(r.from)]} ${fmt(r.from)}${r.to!==r.from?` – ${WD[wdIdx(r.to)]} ${fmt(r.to)}`:''}</b><span>${esc(r.lbl)}</span><em>${fmtN(r.n)} T</em></div>`).join('')}</div>`:'<div class="empty">Keine Abwesenheiten eingetragen</div>');
+  h+=section('Abwesenheiten im Plan',rg.length?`<div class="rlist">${rg.map(r=>`<div class="rg s-${r.t}"><b>${WD[wdIdx(r.from)]} ${fmt(r.from)}${r.to!==r.from?` – ${WD[wdIdx(r.to)]} ${fmt(r.to)}`:''}</b><span>${esc(r.lbl)}</span><em>${fmtN(r.n)} T</em></div>`).join('')}</div>`:'<div class="empty">Keine Abwesenheiten eingetragen</div>');
   h+=`<section class="sec2"><div class="sec2-h"><h3>Kalender</h3><span class="note">Tage antippen zum Auswählen, dann unten Status wählen</span></div><div class="cal"><div></div>${WD.map(w=>`<div class="h">${w}</div>`).join('')}`;
   for(const kw of KWS){
     h+=`<div class="kwl">KW ${kw}</div>`;
@@ -530,7 +538,7 @@ document.getElementById('btnPrint').onclick=()=>{
     <div class="pfq"><button class="chip" id="pfAll">Alle</button><button class="chip" id="pfNone">Keine</button></div>
     <p><b>Format</b><br><label><input type="radio" name="pm" value="list" checked> Sammelliste pro Firma (Spalte zum Unterschreiben)</label><br>
     <label><input type="radio" name="pm" value="single"> Ein Blatt pro Mitarbeiter (zum Austeilen)</label></p>
-    <p><b>Aufnehmen</b><br><label><input type="checkbox" class="pt" value="U" checked> Urlaub</label>&nbsp; <label><input type="checkbox" class="pt" value="AB" checked> Abwesend (AB allgemein)</label>&nbsp; <label><input type="checkbox" class="pt" value="ZA" checked> Zeitausgleich</label>&nbsp; <label><input type="checkbox" class="pt" value="K"> Krank</label></p>
+    <p><b>Aufnehmen</b><br><label><input type="checkbox" class="pt" value="U" checked> Urlaub</label>&nbsp; <label><input type="checkbox" class="pt" value="TZ" checked> T-ZUG-Urlaub</label>&nbsp; <label><input type="checkbox" class="pt" value="UU" checked> Unbezahlter Urlaub</label>&nbsp; <label><input type="checkbox" class="pt" value="AB" checked> Abwesend (AB allgemein)</label>&nbsp; <label><input type="checkbox" class="pt" value="ZA" checked> Zeitausgleich</label>&nbsp; <label><input type="checkbox" class="pt" value="K"> Krank</label></p>
     <p><label><b>Ort</b> <span class="note">(optional, wird unten vorgedruckt)</span><br><input type="text" id="pOrt" value="${esc(cfg.ort||'')}" placeholder="z. B. Werk / Halle" style="width:100%;max-width:320px"></label></p>
     <button class="btn primary" id="pgo">Drucken</button></div>`,'min(620px,100%)');
   bg.querySelector('#pc').onclick=()=>closeModal();
@@ -569,8 +577,8 @@ function ranges(p,days,types,own=isOwn(p)){
 }
 const clNote=r=>r.cl&&r.cl.length?`inkl. ${r.cl.map(d=>fmt(d)).join(' + ')} geschlossen: je ½ Tag abgezogen`:'';
 /* Urlaubstage nach Art: „10 Urlaub · 1 Zeitausgleich“ */
-const BRK_L={U:'Urlaub',ZA:'Zeitausgleich',AB:'Abwesend',K:'Krank'};
-function brk(r){ const m={}; r.forEach(x=>m[x.t]=(m[x.t]||0)+x.wd); return ['U','ZA','AB','K'].filter(t=>m[t]>0).map(t=>`${fmtN(m[t])} ${BRK_L[t]}`).join(' · '); }
+const BRK_L={U:'Urlaub',UU:'unbez. Urlaub',TZ:'T-ZUG-Urlaub',ZA:'Zeitausgleich',AB:'Abwesend',K:'Krank'};
+function brk(r){ const m={}; r.forEach(x=>m[x.t]=(m[x.t]||0)+x.wd); return ['U','TZ','UU','ZA','AB','K'].filter(t=>m[t]>0).map(t=>`${fmtN(m[t])} ${BRK_L[t]}`).join(' · '); }
 /* Dateiname beim „Als PDF speichern“ = Dokumenttitel */
 function printTitle(people,days,firms){
   const k=[...new Set(days.map(isoWeek))]; const kw=!k.length?'':k.length===1?'KW'+k[0]:'KW'+k[0]+'-KW'+k.at(-1);
@@ -583,7 +591,7 @@ function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
   const kws=[...new Set(days.map(isoWeek))];
   const span=`${fmtY(days[0])} – ${fmtY(days.at(-1))}`;
   const today=new Date().toLocaleDateString('de-DE');
-  const tl={U:'Urlaub',AB:'Abwesend',ZA:'Zeitausgleich',K:'Krank'};
+  const tl={U:'Urlaub',UU:'Unbezahlter Urlaub',TZ:'T-ZUG-Urlaub',AB:'Abwesend',ZA:'Zeitausgleich',K:'Krank'};
   const foot=f=>`<div class="pfoot"><div class="fcol"><div class="flab">&nbsp;</div><div class="fv">${ort?esc(ort)+', ':''}</div><div class="fl">Ort, Datum</div></div>
     <div class="fcol"><div class="flab">Kontrolle Teamleiter ${esc(f)}${ts[f]?`: <b>${esc(ts[f])}</b>`:''}</div><div class="fv"></div><div class="fl">Unterschrift Teamleiter</div></div></div>`;
   let h='';
@@ -595,7 +603,7 @@ function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
         <div class="plegend"><b>Kalendertage</b> = alle Tage von–bis · <b>Urlaubstage</b> = abgezogene Arbeitstage, in Klammern aufgeteilt nach Art<br>Aufgenommen: ${types.map(t=>tl[t]).join(' · ')}${days.some(isClosed)?` · <b>Betrieb geschlossen: ${days.filter(isClosed).map(d=>WD[wdIdx(d)]+' '+fmt(d)).join(' und ')}</b> (alle daheim${OF.has(f)&&types.includes('U')?' · eigenes Personal: je <b>½ Urlaubstag</b> abgezogen':''})`:''}</div>
         <table class="ptab"><thead><tr><th class="c0">#</th><th class="c1">Mitarbeiter</th><th class="c2">Eingetragen</th><th class="c3">Kalender&shy;tage</th><th class="c3 c3b">Urlaubs&shy;tage</th><th class="c4">Unterschrift Mitarbeiter</th></tr></thead><tbody>`;
       l.forEach((p,i)=>{ const r=ranges(p,days,types,OF.has(p.firma)); const kt=r.reduce((s,x)=>s+x.kt,0), at=r.reduce((s,x)=>s+x.wd,0);
-        h+=`<tr class="${r.length?'has':'empty'}"><td class="c0">${i+1}</td><td class="c1"><b>${esc(fullName(p))}</b><small>Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</small></td><td class="c2">${r.length?r.map(x=>`<div class="prg"><span class="ptg ${x.t}">${x.lbl.startsWith('½')?'½ ':''}${({ZA:'Zeitausgl.'})[x.t]||tl[x.t]}</span><span class="rd">${WD[wdIdx(x.from)]} ${fmt(x.from)}${x.to!==x.from?' – '+WD[wdIdx(x.to)]+' '+fmt(x.to):''}</span>${x.cl?.length?`<small class="pcln">inkl. ½ Tag ${x.cl.map(d=>fmt(d)).join(' + ')} (geschlossen)</small>`:''}${r.length>1?`<em>${x.kt} T · ${fmtN(x.wd)} AT</em>`:''}</div>`).join(''):'<span class="none">– keine Einträge –</span>'}</td><td class="c3">${r.length?kt:'–'}</td><td class="c3 c3b">${r.length?fmtN(at)+(brk(r)?`<small class="pbrk">(${brk(r)})</small>`:''):'–'}</td><td class="c4"></td></tr>`; });
+        h+=`<tr class="${r.length?'has':'empty'}"><td class="c0">${i+1}</td><td class="c1"><b>${esc(fullName(p))}</b><small>Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</small></td><td class="c2">${r.length?r.map(x=>`<div class="prg"><span class="ptg ${x.t}">${x.lbl.startsWith('½')?'½ ':''}${({ZA:'Zeitausgl.',UU:'unbez. Urlaub'})[x.t]||tl[x.t]}</span><span class="rd">${WD[wdIdx(x.from)]} ${fmt(x.from)}${x.to!==x.from?' – '+WD[wdIdx(x.to)]+' '+fmt(x.to):''}</span>${x.cl?.length?`<small class="pcln">inkl. ½ Tag ${x.cl.map(d=>fmt(d)).join(' + ')} (geschlossen)</small>`:''}${r.length>1?`<em>${x.kt} T · ${fmtN(x.wd)} AT</em>`:''}</div>`).join(''):'<span class="none">– keine Einträge –</span>'}</td><td class="c3">${r.length?kt:'–'}</td><td class="c3 c3b">${r.length?fmtN(at)+(brk(r)?`<small class="pbrk">(${brk(r)})</small>`:''):'–'}</td><td class="c4"></td></tr>`; });
       h+=`</tbody></table><p class="pnote">Bitte Einträge prüfen und mit Unterschrift bestätigen. Abweichungen sofort beim Teamleiter melden.</p>${foot(f)}</div>`; }
   } else {
     for(const p of people){ const own=isOwn(p,OF); const r=ranges(p,days,types,own); const kt=r.reduce((s,x)=>s+x.kt,0), at=r.reduce((s,x)=>s+x.wd,0);
@@ -681,7 +689,7 @@ async function loadPdfFile(file){
     if(pend){ Object.assign(rules,pend.ru||{}); }
     const rr=applyRoster(people);
     const orig=structuredClone(people);
-    state={data, people, orig, rules, edits:0, changed:null};
+    state={data, people, orig, rules, edits:0, changed:null, loaded:new Date().toISOString()};
     if(pend){ DAYS=data.days; const n=applyEdits(people,pend.e); if(n){ state.edits=n; state.changed=Date.now(); } localStorage.removeItem(PENDING_KEY); }
     persist(); hideWelcome(); applyData(); renderAll({anim:'view'});
     toast(`${people.length} Mitarbeiter aus „${file.name}“ geladen`+(rr?` · Abteilungsliste: ${rr.hit.length} zugeordnet${rr.miss.length?`, ${rr.miss.length} nicht gefunden`:''}`:''));
@@ -795,7 +803,7 @@ const avatarHTML=p=>`<span class="av" style="--fc:${FCOL[p.firma]}">${esc(initia
 function tiles(list){ return `<div class="tiles">${list.map(t=>`<div class="tile ${t.cls||''}" ${t.open?OPEN(...t.open):''}><div class="k">${t.k}</div><div class="v">${t.v}</div>${t.h?`<div class="h">${t.h}</div>`:''}</div>`).join('')}</div>`; }
 function section(title,html,extra=''){ return `<section class="sec2"><div class="sec2-h"><h3>${title}</h3>${extra}</div>${html}</section>`; }
 function personRow(p,days,right=''){
-  const u=absDays(p,days,['U','AB','ZA']), k=absDays(p,days,['K']);
+  const u=absDays(p,days,FREE), k=absDays(p,days,['K']);
   return `<div class="prow" ${OPEN('person',p.id)}>${avatarHTML(p)}<div class="pr-main"><div class="pr-n">${esc(fullName(p))}</div><div class="pr-s">${esc(p.firma)} · ${esc(p.bereich)}</div></div>
     <div class="pr-r">${right}${vacBadge(p)}${u?`<span class="badge s-U">${fmtN(u)} T frei</span>`:''}${k?`<span class="badge s-K">${fmtN(k)} T krank</span>`:''}</div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>`;
 }
@@ -811,7 +819,7 @@ function personView(id,focus){
   if(focus) selDaysSet=new Set([focus]); else selDaysSet=new Set();
   return {key:'p'+id,title:fullName(p),short:p.nach,avatar:initials(p),color:FCOL[p.firma],
     sub:`<span ${OPEN('firm',p.firma)} class="lnk">${esc(p.firma)}</span> · Pers.-Nr. ${esc(p.pnr)} · <span ${OPEN('bereich',p.bereich)} class="lnk">${esc(p.bereich)}</span>`,
-    actions:[{label:'🖨 Blatt',onClick:()=>doPrint({mode:'single',people:[p],types:['U','AB','ZA'],days:selDays()})},
+    actions:[{label:'🖨 Blatt',onClick:()=>doPrint({mode:'single',people:[p],types:FREE,days:selDays()})},
              {label:'Entfernen',onClick:()=>{ if(confirm(`${fullName(p)} wirklich aus der Planung entfernen?`)){ state.people=state.people.filter(x=>x!==p); closeSheet(); save('Entfernt'); } }}],
     render:body=>renderPersonBody(p,body,focus)};
 }
@@ -824,17 +832,17 @@ function dayView(d,o={}){
     sub:`KW ${isoWeek(d)} ${dayTag(d)} ${o.bereich?`· Bereich ${esc(o.bereich)}`:''} ${o.firma?`· ${esc(o.firma)}`:''} · ${ppl.length} Personen im Filter`,
     actions:[{label:'‹ Vortag',onClick:()=>nav(-1)},{label:'Folgetag ›',onClick:()=>nav(1)}],
     render:body=>{
-      const by={X:[],U:[],AB:[],ZA:[],K:[],S:[],'-':[]};
+      const by={X:[],U:[],UU:[],TZ:[],AB:[],ZA:[],K:[],S:[],'-':[]};
       ppl.forEach(p=>{ const x=dayOf(p,d); (by[x?x.s:'-']).push(p); });
       const pres=ppl.reduce((t,p)=>t+present(p,d),0);
-      let h=tiles([{k:'Anwesend',v:fmtN(pres),cls:'t-X'},{k:'Urlaub',v:by.U.length,cls:'t-U',open:['status','U']},{k:'Abwesend (AB)',v:by.AB.length,cls:'t-AB',open:['status','AB']},{k:'Zeitausgleich',v:by.ZA.length,cls:'t-ZA',open:['status','ZA']},{k:'Krank',v:by.K.length,cls:'t-K',open:['status','K']},{k:'Nicht geplant',v:by['-'].length}]);
+      let h=tiles([{k:'Anwesend',v:fmtN(pres),cls:'t-X'},{k:'Urlaub',v:by.U.length,cls:'t-U',open:['status','U']},...(by.UU.length?[{k:'Unbez. Urlaub',v:by.UU.length,cls:'t-UU',open:['status','UU']}]:[]),...(by.TZ.length?[{k:'T-ZUG-Urlaub',v:by.TZ.length,cls:'t-TZ',open:['status','TZ']}]:[]),{k:'Abwesend (AB)',v:by.AB.length,cls:'t-AB',open:['status','AB']},{k:'Zeitausgleich',v:by.ZA.length,cls:'t-ZA',open:['status','ZA']},{k:'Krank',v:by.K.length,cls:'t-K',open:['status','K']},{k:'Nicht geplant',v:by['-'].length}]);
       const presP=[...by.X,...by.S, ...ppl.filter(p=>dayOf(p,d)?.h)];
       const bs=BEREICHE.map(b=>[b,presP.filter(p=>p.bereich===b)]).filter(x=>x[1].length);
       const mx=Math.max(1,...BEREICHE.map(b=>ppl.filter(p=>p.bereich===b).length));
       if(!isClosed(d)) h+=section('Anwesend nach Bereich',bs.length?bs.map(([b,l])=>hbar(`<span class="dot" style="background:${BCOL[b]}"></span>${esc(b)}`,l.reduce((t,p)=>t+present(p,d),0),mx,BCOL[b],['bereich',b])).join(''):'<div class="empty">Niemand anwesend</div>');
       const fs=FIRMEN.map(f=>[f,ppl.filter(p=>p.firma===f)]).filter(x=>x[1].length);
       if(!isClosed(d)) h+=section('Anwesend nach Firma',fs.map(([f,l])=>hbar(`<span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}`,l.reduce((t,p)=>t+present(p,d),0),l.length,FCOL[f],['firm',f],` / ${l.length}`)).join(''));
-      for(const [k,title] of [['U','Urlaub'],['AB','Abwesend (AB allgemein)'],['ZA','Zeitausgleich'],['K','Krank / AU'],['S','Schulung']]) if(by[k].length) h+=section(`${title} <span class="cnt2 s-${k}">${by[k].length}</span>`,peopleList(sortPeople(by[k]),[d],p=>dayOf(p,d)?.h?'<span class="badge">½ Tag</span>':''));
+      for(const [k,title] of [['U','Urlaub'],['UU','Unbezahlter Urlaub'],['TZ','T-ZUG-Urlaub'],['AB','Abwesend (AB allgemein)'],['ZA','Zeitausgleich'],['K','Krank / AU'],['S','Schulung']]) if(by[k].length) h+=section(`${title} <span class="cnt2 s-${k}">${by[k].length}</span>`,peopleList(sortPeople(by[k]),[d],p=>dayOf(p,d)?.h?'<span class="badge">½ Tag</span>':''));
       if(isClosed(d)){ h=`<div class="clnote"><b>🔒 Betrieb geschlossen</b><span>An diesem Tag wird nicht gearbeitet. Eigenes Personal hat ½ Tag Urlaub, alle Externen bleiben daheim.</span></div>`+h;
         const home=ppl.filter(p=>closedFor(p,d)); if(home.length) h+=section(`Daheim – Betrieb geschlossen <span class="cnt2">${home.length}</span>`,peopleList(sortPeople(home),[d]));
         body.innerHTML=h; return; }
@@ -850,7 +858,7 @@ function firmView(f){
     render:body=>{
       const days=selDays(); const all=state.people.filter(p=>p.firma===f); const ppl=sortPeople(visible().filter(p=>p.firma===f));
       const avg=avgPresent(ppl,days);
-      let h=tiles([{k:'Mitarbeiter',v:all.length,h:ppl.length!==all.length?`${ppl.length} im Filter`:'alle im Filter'},{k:'Ø anwesend / Tag',v:fmtN(avg),cls:'t-X',open:['kpi','avg']},{k:'Urlaub & frei',v:fmtN(ppl.reduce((s,p)=>s+absDays(p,days,['U','AB','ZA']),0)),h:'Arbeitstage',cls:'t-U'},{k:'Krank',v:fmtN(ppl.reduce((s,p)=>s+absDays(p,days,['K']),0)),h:'Arbeitstage',cls:'t-K'}]);
+      let h=tiles([{k:'Mitarbeiter',v:all.length,h:ppl.length!==all.length?`${ppl.length} im Filter`:'alle im Filter'},{k:'Ø anwesend / Tag',v:fmtN(avg),cls:'t-X',open:['kpi','avg']},{k:'Urlaub & frei',v:fmtN(ppl.reduce((s,p)=>s+absDays(p,days,FREE),0)),h:'Arbeitstage',cls:'t-U'},{k:'Krank',v:fmtN(ppl.reduce((s,p)=>s+absDays(p,days,['K']),0)),h:'Arbeitstage',cls:'t-K'}]);
       h+=section('Standard-Bereich',`<label class="rule big"><span>Neue Mitarbeiter dieser Firma landen automatisch in</span><select id="shRule">${BEREICHE.map(b=>`<option ${(state.rules||{})[f]===b?'selected':''}>${b}</option>`).join('')}</select></label>`);
       h+=section('Verteilung auf Bereiche',BEREICHE.map(b=>[b,ppl.filter(p=>p.bereich===b).length]).filter(x=>x[1]).map(([b,n])=>hbar(`<span class="dot" style="background:${BCOL[b]}"></span>${esc(b)}`,n,ppl.length,BCOL[b],['bereich',b])).join('')||'<div class="empty">–</div>');
       const kws=[...new Set(days.map(isoWeek))];
@@ -869,7 +877,7 @@ function bereichView(b){
     render:body=>{
       const days=selDays(), wd=days.filter(isWorkday); const ppl=sortPeople(visible().filter(p=>p.bereich===b));
       const avg=avgPresent(ppl,days);
-      let h=tiles([{k:'Zugeteilt',v:ppl.length},{k:'Ø anwesend / Tag',v:fmtN(avg),cls:'t-X',h:ppl.length?Math.round(avg/ppl.length*100)+' %':''},{k:'Urlaub & frei',v:fmtN(ppl.reduce((s,p)=>s+absDays(p,days,['U','AB','ZA']),0)),h:'Arbeitstage',cls:'t-U'},{k:'Firmen',v:new Set(ppl.map(p=>p.firma)).size}]);
+      let h=tiles([{k:'Zugeteilt',v:ppl.length},{k:'Ø anwesend / Tag',v:fmtN(avg),cls:'t-X',h:ppl.length?Math.round(avg/ppl.length*100)+' %':''},{k:'Urlaub & frei',v:fmtN(ppl.reduce((s,p)=>s+absDays(p,days,FREE),0)),h:'Arbeitstage',cls:'t-U'},{k:'Firmen',v:new Set(ppl.map(p=>p.firma)).size}]);
       const firms=[...new Set(ppl.map(p=>p.firma))];
       h+=section('Firmen in diesem Bereich',firms.map(f=>hbar(`<span class="dot" style="background:${FCOL[f]}"></span>${esc(f)}`,ppl.filter(p=>p.firma===f).length,ppl.length,FCOL[f],['firm',f])).join('')||'<div class="empty">Niemand zugeteilt</div>');
       if(ppl.length){
@@ -1112,9 +1120,9 @@ function projView(b,k,psKey){
 }
 /* ---------- Status ---------- */
 function statusView(code){
-  const codes=code==='FREE'?['U','AB','ZA']:[code];
+  const codes=code==='FREE'?FREE:[code];
   const name=code==='FREE'?'Urlaub & frei':ST[code]?.n||code;
-  return {key:'s'+code,title:name,short:name,icon:'●',color:{U:'#d97706',AB:'#d97706',ZA:'#2563eb',K:'#dc2626',S:'#7c3aed',X:'#db2777',FREE:'#d97706'}[code],sub:'Im gewählten Zeitraum und Filter',
+  return {key:'s'+code,title:name,short:name,icon:'●',color:{U:'#d97706',UU:'#92400e',TZ:'#0d9488',AB:'#d97706',ZA:'#2563eb',K:'#dc2626',S:'#7c3aed',X:'#db2777',FREE:'#d97706'}[code],sub:'Im gewählten Zeitraum und Filter',
     render:body=>{
       const days=selDays(); const vis=visible();
       if(code==='X'){ body.innerHTML=section('Anwesend',peopleList(sortPeople(vis.filter(p=>days.some(d=>present(p,d)>0))),days,p=>`<span class="badge s-X">${fmtN(days.filter(isWorkday).reduce((s,d)=>s+present(p,d),0))} T da</span>`)); return; }
@@ -1130,7 +1138,7 @@ function weekView(k){
   return {key:'w'+k,title:`Kalenderwoche ${k}`,short:`KW ${k}`,icon:`<b>${k}</b>`,color:'#6366f1',sub:`${fmtY(daysOfKW(k)[0])} – ${fmtY(daysOfKW(k).at(-1))}`,
     render:body=>{
       const vis=visible(); const ds=daysOfKW(k);
-      let h=section('Tage',`<div class="plist">${ds.map(d=>{const v=vis.reduce((t,p)=>t+present(p,d),0); const fr=vis.filter(p=>{const x=dayOf(p,d);return x&&['U','AB','ZA'].includes(x.s);}).length; const kr=vis.filter(p=>dayOf(p,d)?.s==='K').length;
+      let h=section('Tage',`<div class="plist">${ds.map(d=>{const v=vis.reduce((t,p)=>t+present(p,d),0); const fr=vis.filter(p=>{const x=dayOf(p,d);return x&&FREE.includes(x.s);}).length; const kr=vis.filter(p=>dayOf(p,d)?.s==='K').length;
         return `<div class="prow" ${OPEN('day',d)}><span class="av day ${isHol(d)?'hol':isWE(d)?'we':isClosed(d)?'cl':''}">${dObj(d).getUTCDate()}</span><div class="pr-main"><div class="pr-n">${dayLabel(d)} ${dayTag(d)}</div><div class="pr-s">${fmtN(v)} anwesend · ${fr} frei${kr?` · ${kr} krank`:''}</div></div><div class="pr-r"><span class="mini"><i style="width:${vis.length?Math.round(v/vis.length*100):0}%"></i></span></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>`;}).join('')}</div>`);
       body.innerHTML=h;
     }};
@@ -1976,11 +1984,11 @@ function progChart(b){ const mine=getProg()[b]||{};
 
 /* ---------- Heute (auch fürs Handy) ---------- */
 let tDay=null;
-const ABS=['U','AB','ZA','K'];
+const ABS=ABSENCE;
 
 /* ---------- Shopfloor: Anwesenheit in % je Bereich und Firma (ohne Namen) – für Bildschirm/Besprechung ---------- */
 function shopStats(ppl,wd){
-  const n=ppl.length, D=wd.length||1; let pres=0; const abs={U:0,K:0,AB:0,ZA:0};
+  const n=ppl.length, D=wd.length||1; let pres=0; const abs={U:0,TZ:0,UU:0,K:0,AB:0,ZA:0};
   for(const p of ppl) for(const d of wd){ pres+=present(p,d); const x=dayOf(p,d); if(x&&abs[x.s]!=null&&present(p,d)<1) abs[x.s]+=x.h?.5:1; }
   const avg=pres/D; return {n,avg,pct:n?Math.round(avg/n*100):0,abs:Object.fromEntries(Object.entries(abs).map(([k,v])=>[k,v/D]))};
 }
@@ -1991,7 +1999,7 @@ function renderShop(anim){
   const kws=[...new Set(days.map(isoWeek))]; const all=shopStats(vis,wd);
   const bs=(F.bereich.size?BEREICHE.filter(b=>F.bereich.has(b)):BEREICHE).filter(b=>vis.some(p=>p.bereich===b));
   const firms=[...new Set(vis.map(p=>p.firma))].sort((a,b)=>vis.filter(p=>p.firma===b).length-vis.filter(p=>p.firma===a).length);
-  const absTxt=a=>[['U','Urlaub'],['K','krank'],['AB','abwesend'],['ZA','Zeitausgl.']].filter(([k])=>a[k]>=0.05).map(([k,l])=>`<span class="sab s-${k}">Ø ${fmtN(Math.round(a[k]*10)/10)} ${l}</span>`).join('');
+  const absTxt=a=>[['U','Urlaub'],['TZ','T-ZUG'],['UU','unbez. Urlaub'],['K','krank'],['AB','abwesend'],['ZA','Zeitausgl.']].filter(([k])=>a[k]>=0.05).map(([k,l])=>`<span class="sab s-${k}">Ø ${fmtN(Math.round(a[k]*10)/10)} ${l}</span>`).join('');
   const range=wd.length?`${WD[wdIdx(wd[0])]} ${fmt(wd[0])} – ${WD[wdIdx(wd.at(-1))]} ${fmt(wd.at(-1))}`:'–';
   let h=`<div class="shop-top"><div><div class="shop-k">Shopfloor</div><h2>KW ${kws.length>3?kws[0]+' – KW '+kws.at(-1):kws.join(', ')}</h2><div class="note">${range} · ${wd.length} Arbeitstage${F.firma.size||F.bereich.size||F.q?' · gefiltert':''}</div></div><div class="shop-act"><button class="btn small primary" id="shopPpt" title="Aktuelle Ansicht als PowerPoint-Folie herunterladen">📊 PowerPoint</button><button class="btn small" id="shopFs">⛶ Vollbild</button></div></div>
   <div class="shop-hero sr">${ring(all.pct,190)}<div class="sh-main"><div class="shop-k">Gesamtquote · alle Mitarbeiter</div><div class="sh-big"><span data-count="${all.pct}">${all.pct}</span> % anwesend</div>
@@ -2025,7 +2033,7 @@ async function shopPpt(only){
     const n1=v=>fmtN(Math.round(v*10)/10);
     const all=shopStats(vis,wd);
     const firmsOf=ppl=>[...new Set(ppl.map(p=>p.firma))].sort((a,b)=>ppl.filter(p=>p.firma===b).length-ppl.filter(p=>p.firma===a).length).map(f=>{ const fp=ppl.filter(p=>p.firma===f); return {f,n:fp.length,pct:shopStats(fp,wd).pct}; });
-    const absL=a=>[['U','Urlaub'],['K','krank'],['AB','abwesend'],['ZA','Zeitausgleich']].filter(([k])=>a[k]>=0.05).map(([k,l])=>`Ø ${n1(a[k])} ${l}`).join('   ·   ');
+    const absL=a=>[['U','Urlaub'],['TZ','T-ZUG-Urlaub'],['UU','unbez. Urlaub'],['K','krank'],['AB','abwesend'],['ZA','Zeitausgleich']].filter(([k])=>a[k]>=0.05).map(([k,l])=>`Ø ${n1(a[k])} ${l}`).join('   ·   ');
     const pptx=new PptxGenJS(); pptx.layout='LAYOUT_WIDE'; pptx.title='Shopfloor '+kwT; pptx.author='Einsatzplan';
     const sl=pptx.addSlide(); sl.background={color:'FFFFFF'};
     const F0='Calibri', INK='1F2937', MUT='6B7280', LN='E5E7EB';
@@ -2132,7 +2140,7 @@ function reportDialog(){
 }
 function doReport(ks){
   const pa=document.getElementById('printArea'); const today=new Date().toLocaleDateString('de-DE'); const pr=getProg();
-  const tl={U:'Urlaub',AB:'Abwesend',ZA:'Zeitausgl.',K:'Krank'};
+  const tl={U:'Urlaub',UU:'unbez. Urlaub',TZ:'T-ZUG',AB:'Abwesend',ZA:'Zeitausgl.',K:'Krank'};
   let h='';
   for(const k of ks){ const days=daysOfKW(k), wd=days.filter(isWorkday), cd=days.filter(d=>wdIdx(d)<5);
     const rows=BEREICHE.map(b=>{ const all=active().filter(p=>p.bereich===b); if(!all.length) return '';
@@ -2178,3 +2186,30 @@ if(state){ if(state.people.some(p=>!BEREICHE.includes(p.bereich))||Object.values
 if(state&&matchMedia('(max-width:760px)').matches) switchView('today');
 requestAnimationFrame(moveInd);
 setTimeout(backupCheck,2500);
+/* ---------- Montags-Erinnerung: neue VP-Auswertung laden ----------
+   Ab Montag erscheint ein Hinweis, solange die geladene PDF von vor diesem Montag ist.
+   Mit Erlaubnis zusätzlich als PC-Benachrichtigung (solange die App in einem Tab offen ist). */
+const VP_KEY=LS_KEY+'_vp';
+const getVP=()=>{ try{ return JSON.parse(localStorage.getItem(VP_KEY))||{}; }catch(e){ return {}; } };
+const setVP=o=>{ try{ localStorage.setItem(VP_KEY,JSON.stringify({...getVP(),...o})); }catch(e){} };
+function vpLoadedAt(){ if(state?.loaded) return Date.parse(state.loaded); const m=String(state?.data?.stand||'').match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m?new Date(+m[3],m[2]-1,+m[1],23,59).getTime():0; }
+function weekMonday(){ const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d; }
+function vpCheck(){
+  if(!state) return; const mon=weekMonday(), wk=mon.toISOString().slice(0,10), now=Date.now(), v=getVP();
+  if(vpLoadedAt()>=mon.getTime()) return;            // diese Woche schon aktualisiert
+  if(v.done===wk||(v.snooze&&now<v.snooze)) return;
+  const txt=`Neue Woche (KW ${isoWeek(todayISO())}) – bitte die aktuelle VP-Auswertung laden, damit alles stimmt.`;
+  if('Notification' in window&&Notification.permission==='granted'&&v.notified!==wk){
+    try{ const n=new Notification('Einsatzplan',{body:txt,tag:'vp-'+wk}); n.onclick=()=>{ window.focus(); n.close(); }; setVP({notified:wk}); }catch(e){} }
+  if(document.querySelector('.vpr')) return;
+  const el=document.createElement('div'); el.className='upd vpr';
+  const canAsk='Notification' in window&&Notification.permission==='default';
+  el.innerHTML=`<span class="upd-t"><b>📄 Montag: VP-Auswertung aktualisieren</b><small>${esc(txt)} Geladener Stand: ${esc(state.data.stand||'–')}.</small></span><button class="btn primary small" id="vpGo">PDF laden</button>${canAsk?'<button class="btn small" id="vpBell" title="Jeden Montag eine Benachrichtigung am PC, solange die App in einem Tab offen ist">🔔 Am PC erinnern</button>':''}<button class="btn small ghost" id="vpNo">Später</button>`;
+  document.body.append(el);
+  const close=()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),400); };
+  el.querySelector('#vpGo').onclick=()=>{ close(); pdfInput.click(); };
+  el.querySelector('#vpNo').onclick=()=>{ setVP({snooze:now+3*3600e3}); close(); };
+  el.querySelector('#vpBell')?.addEventListener('click',async e=>{ try{ const r=await Notification.requestPermission(); toast(r==='granted'?'🔔 Erinnerung am PC ist an':'Benachrichtigungen wurden nicht erlaubt'); if(r==='granted') e.target.remove(); }catch(err){} });
+}
+setTimeout(vpCheck,3500); setInterval(vpCheck,30*60e3);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) vpCheck(); });
