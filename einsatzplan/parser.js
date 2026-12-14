@@ -169,12 +169,14 @@ function absCode(x) {
   const l = x.l || '';
   if (x.s === 'rot') return 'K';
   if (/Allgemein/i.test(l) || /^AB_/.test(l)) return 'AB';
-  if ((/ZK/.test(l) && !/TU/.test(l)) || /FZA|TFR/.test(l)) return 'ZA';
+  if (/UUZ/.test(l)) return 'UU';   // unbezahlter Urlaub
+  if (/TFR/.test(l)) return 'TZ';   // tariflicher Urlaub (T-ZUG)
+  if ((/ZK/.test(l) && !/TU/.test(l)) || /FZA/.test(l)) return 'ZA';
   if (x.s === 'offen' && !/TU/.test(l)) return 'AB';
   return 'U';
 }
-const NAMES = { U: 'Urlaub', AB: 'Abwesend (AB allgemein)', ZA: 'Zeitausgleich', K: 'Krank / AU' };
-const HALF = { U: 'Urlaub', AB: 'abwesend', ZA: 'Zeitausgleich', K: 'krank' };
+const NAMES = { U: 'Urlaub', UU: 'Unbezahlter Urlaub', TZ: 'T-ZUG-Urlaub', AB: 'Abwesend (AB allgemein)', ZA: 'Zeitausgleich', K: 'Krank / AU' };
+const HALF = { U: 'Urlaub', UU: 'unbezahlter Urlaub', TZ: 'T-ZUG-Urlaub', AB: 'abwesend', ZA: 'Zeitausgleich', K: 'krank' };
 function num(s) { if (s == null) return null; const v = parseFloat(String(s).replace(',', '.')); return isNaN(v) || v <= -9999 ? null : v; }
 
 function buildPerson({ pnr, nach, vor, firma, nums, dayMap }) {
@@ -183,7 +185,7 @@ function buildPerson({ pnr, nach, vor, firma, nums, dayMap }) {
     const ab = v.filter(x => x.k === 'abs'), wk = v.filter(x => x.k !== 'abs');
     const full = ab.filter(x => !x.half);
     let e = null;
-    if (full.length) { const c = absCode(full[0]); e = { s: c, t: c === 'ZA' ? 'Zeitausgleich (' + ((full[0].l.match(/FZA|TFR|ZK/) || ['ZK'])[0]) + ')' : NAMES[c] }; }
+    if (full.length) { const c = absCode(full[0]); e = { s: c, t: c === 'ZA' ? 'Zeitausgleich (' + ((full[0].l.match(/FZA|ZK/) || ['ZK'])[0]) + ')' : NAMES[c] }; }
     else if (ab.length) { const c = absCode(ab[0]); e = { s: c, h: 1, t: '½ Tag ' + HALF[c] }; }
     else if (wk.length) {
       const l = wk[0].l || '';
