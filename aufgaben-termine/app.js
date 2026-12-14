@@ -78,7 +78,7 @@ const cloud = createCloud({
       if (msg) { if (document.hidden) notify('Rudel', msg, `r-${id}`); else toast(msg, 4500); }
     }
   },
-  status() { if (ui.tab === 'familie' && !sheetOpen()) render(); },
+  status() { if ((ui.tab === 'familie' || ui.tab === 'einstellungen') && !sheetOpen()) render(); },
   pushMembers: () => (S.settings.me === 'all' || !member(S.settings.me) ? [] : [S.settings.me]),
   passwordRecovery() { openNewPassword(); },
   familyReady(st) {
@@ -156,7 +156,7 @@ function checkReminders() {
 }
 
 // ---------- Ansichten ----------
-const views = { heute: viewHeute, kalender: viewKalender, aufgaben: viewAufgaben, familie: viewFamilie };
+const views = { heute: viewHeute, kalender: viewKalender, aufgaben: viewAufgaben, familie: viewFamilie, einstellungen: viewEinstellungen };
 function render() {
   applyTheme();
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
@@ -366,9 +366,8 @@ function viewFamilie() {
   });
   const ranked = [...rows].sort((a, b) => b.week.done - a.week.done || b.p.earned - a.p.earned);
   const medal = ['🥇', '🥈', '🥉'];
-  const meOpts = `<option value="all" ${S.settings.me === 'all' ? 'selected' : ''}>Alle (Familien-Tablet)</option>${S.members.map((m) => `<option value="${m.id}" ${S.settings.me === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}`;
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
-  return ['Familie', `${S.members.length} Personen`, `
+  return ['Familie', `${S.members.length} ${S.members.length === 1 ? 'Person' : 'Personen'}`, `
     ${cloudCard()}
     <div class="list">${rows.map(({ m, p, week }) => `<div class="card row member" data-act="member-edit" data-id="${m.id}">${av(m, 'lg')}
       <div class="grow"><b>${esc(m.name)}</b> <span class="small muted">${m.role === 'child' ? 'Kind' : 'Elternteil'}</span>
@@ -383,7 +382,12 @@ function viewFamilie() {
       <button class="btn sec" data-act="redeem" data-id="${r.id}">Einlösen</button><button class="btn bad" data-act="reward-del" data-id="${r.id}">✕</button></div>`).join('') || '<div class="card empty">Lege Belohnungen an, z. B. „30 Min. Tablet“ für 50 Punkte.</div>'}</div>
     <button class="btn sec full" data-act="reward-new">+ Belohnung anlegen</button>
 
-    <h2>⚙️ Einstellungen</h2>
+  `];
+}
+
+function viewEinstellungen() {
+  const meOpts = `<option value="all" ${S.settings.me === 'all' ? 'selected' : ''}>Alle (Familien-Tablet)</option>${S.members.map((m) => `<option value="${m.id}" ${S.settings.me === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}`;
+  return ['Einstellungen', '', `
     <div class="card">
       ${member(S.settings.me) ? `<div class="setting"><div><b>Mein Name</b><div class="small muted">${esc(member(S.settings.me).name)}</div></div><button class="btn sec" data-act="my-name">Ändern</button></div>` : ''}
       <div class="setting"><div><b>Dieses Gerät gehört</b><div class="small muted">Erinnerungen kommen für diese Person</div></div><select id="set-me" style="border:0;background:none;text-align:right">${meOpts}</select></div>
@@ -405,7 +409,7 @@ function notifyRow() {
   if (c.push) return `<div class="setting"><div><b>Push-Erinnerungen</b><div class="small muted">An ✓ – kommen zur eingestellten Uhrzeit, auch wenn die App geschlossen ist</div></div><div class="row"><button class="btn sec" data-act="push-test">Testen</button><button class="btn bad" data-act="push-off">Aus</button></div></div>`;
   if (c.family) return `<div class="setting"><div><b>Push-Erinnerungen</b><div class="small muted">Erinnerungen aufs Handy, auch wenn die App zu ist</div></div><button class="btn" data-act="push-on">Einschalten</button></div>`;
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
-  return `<div class="setting"><div><b>Mitteilungen</b><div class="small muted">${perm === 'granted' ? 'Erlaubt ✓ (nur solange die App offen ist – für immer: oben anmelden)' : perm === 'denied' ? 'Blockiert – in den Browser-Einstellungen erlauben' : 'Nur solange die App offen ist. Für Push bei geschlossener App: oben anmelden.'}</div></div>
+  return `<div class="setting"><div><b>Mitteilungen</b><div class="small muted">${perm === 'granted' ? 'Erlaubt ✓ (nur solange die App offen ist – für Push bei geschlossener App: unter Familie anmelden)' : perm === 'denied' ? 'Blockiert – in den Browser-Einstellungen erlauben' : 'Nur solange die App offen ist. Für Push bei geschlossener App: unter Familie anmelden.'}</div></div>
     ${perm === 'granted' ? '<button class="btn sec" data-act="test-notify">Testen</button>' : perm === 'default' ? '<button class="btn" data-act="perm">Erlauben</button>' : ''}</div>`;
 }
 
