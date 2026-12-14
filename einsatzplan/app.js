@@ -34,6 +34,11 @@ const isClosed = s => /-12-(24|31)$/.test(s) && !isWE(s) && !isHol(s);
 const isWorkday = s => !isWE(s) && !isHol(s) && !isClosed(s);
 const countDay = s => isWorkday(s) || isClosed(s);
 const CLOSED_TXT='Betrieb geschlossen – alle daheim';
+/* Eigenes Personal = Firma(en) der Teamsprecher – dort kostet ein geschlossener Tag ½ Urlaubstag */
+const ownFirms=()=>new Set((state?.people||[]).filter(p=>p.ts&&!p.ex).map(p=>p.firma));
+const isOwn=(p,of=ownFirms())=>of.has(p.firma);
+/* geschlossener Tag beim eigenen Personal: automatisch ½ Urlaub, außer es ist etwas anderes eingetragen (z. B. krank) */
+const closedHalf=(p,d,own)=>own&&isClosed(d)&&(()=>{ const x=dayOf(p,d); return !x||x.s==='U'||x.s==='X'; })();
 const daysOfKW = kw => DAYS.filter(d=>isoWeek(d)===kw);
 
 /* ---------- state ---------- */
@@ -509,13 +514,15 @@ const getPrintCfg=()=>{ try{ return JSON.parse(localStorage.getItem(PRINT_KEY))|
 function defaultTL(firma){ const tl=active().filter(p=>p.tl&&p.firma===firma); return tl.length?fullName(sortPeople(tl)[0]):''; }
 document.getElementById('btnPrint').onclick=()=>{
   if(!state){ toast('Bitte zuerst eine PDF laden'); return; }
-  const keep=F.firma; const base=sortPeople(active());
-  const firms=FIRMEN.filter(f=>base.some(p=>p.firma===f));
+  const keep=F.firma; const all0=sortPeople(active()); const filt=!!(F.pp.size||F.q); const vis0=sortPeople(visible());
+  let base=filt?vis0:all0;
+  const firms=FIRMEN.filter(f=>all0.some(p=>p.firma===f));
   const cfg=getPrintCfg(); const tlAll=sortPeople(active().filter(p=>p.tl));
-  const pre=f=>keep.size?keep.has(f):true;
-  const bg=openModalShell(`<header><div class="avatar">🖨</div><div><h2>Urlaubsliste drucken</h2><div class="note">${F.kw.size?'KW '+[...F.kw].join(', '):'alle Wochen'} · jede Firma auf eigenem Blatt · immer alle Mitarbeiter der Firma</div></div><span style="flex:1"></span><button class="gbtn" id="pc">✕</button></header><div class="body">
+  const pre=f=>filt?vis0.some(p=>p.firma===f):keep.size?keep.has(f):true;
+  const bg=openModalShell(`<header><div class="avatar">🖨</div><div><h2>Urlaubsliste drucken</h2><div class="note">${F.kw.size?'KW '+[...F.kw].join(', '):'alle Wochen'} · jede Firma auf eigenem Blatt</div></div><span style="flex:1"></span><button class="gbtn" id="pc">✕</button></header><div class="body">
+    ${filt?`<div class="ponly"><label><input type="checkbox" id="pOnly" checked> <b>Nur gefilterte Mitarbeiter drucken</b> <span class="note">(${vis0.length}: ${vis0.slice(0,4).map(p=>esc(fullName(p))).join(', ')}${vis0.length>4?' …':''})</span></label><div class="note">Haken raus = alle Mitarbeiter der angehakten Firmen</div></div>`:''}
     <p><b>Firmen</b> <span class="note">– anhaken, welche gedruckt werden</span></p>
-    <div class="pfirms">${firms.map(f=>{ const n=base.filter(p=>p.firma===f).length; const def=cfg.tl?.[f]??defaultTL(f);
+    <div class="pfirms">${firms.map(f=>{ const n=all0.filter(p=>p.firma===f).length; const def=cfg.tl?.[f]??defaultTL(f);
       const own=tlAll.filter(p=>p.firma===f).map(fullName), other=tlAll.filter(p=>p.firma!==f).map(fullName);
       const opt=t=>`<option ${t===def?'selected':''}>${esc(t)}</option>`;
       return `<div class="pfr"><label><input type="checkbox" class="pf" value="${esc(f)}" ${pre(f)?'checked':''}><span class="dot" style="background:${FCOL[f]}"></span><b>${esc(f)}</b> <span class="note">${n}</span></label>
@@ -538,27 +545,31 @@ document.getElementById('btnPrint').onclick=()=>{
     const ort=bg.querySelector('#pOrt').value.trim();
     try{ localStorage.setItem(PRINT_KEY,JSON.stringify({tl:ts,ort})); }catch(e){}
     const days=selDays();
+    base=filt&&bg.querySelector('#pOnly')?.checked?vis0:all0;
     const ppl=base.filter(p=>sel.includes(p.firma));
     if(!ppl.length){ toast('Keine Mitarbeiter'); return; }
     closeModal(true); doPrint({mode,people:ppl,types,days,ts,ort,firms:sel});
   };
 };
-function ranges(p,days,types){
+function ranges(p,days,types,own=isOwn(p)){
   const out=[]; let cur=null;
   for(const d of days){
-    const x=dayOf(p,d); const hit=x&&types.includes(x.s);
+    const ch=types.includes('U')&&closedHalf(p,d,own);
+    const x=ch?{s:'U',h:1}:dayOf(p,d); const hit=x&&types.includes(x.s);
     if(hit && countDay(d)){
       const lbl=(x.h?'½ ':'')+ST[x.s].n;
-      const w=isWorkday(d)?(x.h?0.5:1):0;
+      const w=ch?0.5:isWorkday(d)?(x.h?0.5:1):0;
       if(cur && cur.t===x.s && cur.open){ cur.to=d; cur.n+= x.h?0.5:1; cur.wd+=w; if(cur.lbl!==lbl && !(isClosed(d)&&x.h)) cur.lbl=ST[x.s].n; }
-      else { cur={from:d,to:d,lbl:isClosed(d)&&x.h?ST[x.s].n:lbl,t:x.s,n:x.h?0.5:1,wd:w,open:true}; out.push(cur); }
+      else { cur={from:d,to:d,lbl:isClosed(d)&&x.h&&!ch?ST[x.s].n:lbl,t:x.s,n:x.h?0.5:1,wd:w,open:true,cl:[]}; out.push(cur); }
+      if(ch) cur.cl.push(d);
     } else if(isWorkday(d) && cur) cur.open=false;
   }
-  out.forEach(r=>r.kt=Math.round((dObj(r.to)-dObj(r.from))/864e5)+1);
+  out.forEach(r=>{ r.kt=Math.round((dObj(r.to)-dObj(r.from))/864e5)+1; if(r.cl.length&&r.from!==r.to&&r.lbl.startsWith('½')) r.lbl=ST[r.t].n; });
   return out;
 }
+const clNote=r=>r.cl&&r.cl.length?`inkl. ${r.cl.map(d=>fmt(d)).join(' + ')} geschlossen: je ½ Tag abgezogen`:'';
 function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
-  const pa=document.getElementById('printArea');
+  const pa=document.getElementById('printArea'); const OF=ownFirms();
   const kws=[...new Set(days.map(isoWeek))];
   const span=`${fmtY(days[0])} – ${fmtY(days.at(-1))}`;
   const today=new Date().toLocaleDateString('de-DE');
@@ -571,20 +582,22 @@ function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
     for(const f of fs){ const l=people.filter(p=>p.firma===f);
       h+=`<div class="ppage${l.length>16?' dense':''}${l.length>26?' xdense':''}" style="--fc:${FCOL[f]||'#334'}"><div class="phead"><div><div class="eyebrow">Urlaubs- / Abwesenheitsliste</div><h1>${esc(f)}</h1></div>
         <div class="pmeta"><div><span>Zeitraum</span>${span}</div><div><span>Kalenderwochen</span>KW ${kws.join(', ')}</div><div><span>Stand</span>${today} · ${l.length} Mitarbeiter</div></div></div>
-        <div class="plegend"><b>Kalendertage</b> = alle Tage von–bis · <b>Arbeitstage</b> = davon Tage, an denen gearbeitet werden müsste<br>Aufgenommen: ${types.map(t=>tl[t]).join(' · ')}${days.some(isClosed)?` · <b>Betrieb geschlossen: ${days.filter(isClosed).map(d=>WD[wdIdx(d)]+' '+fmt(d)).join(' und ')}</b> (alle daheim)`:''}</div>
+        <div class="plegend"><b>Kalendertage</b> = alle Tage von–bis · <b>Arbeitstage</b> = davon Tage, an denen gearbeitet werden müsste<br>Aufgenommen: ${types.map(t=>tl[t]).join(' · ')}${days.some(isClosed)?` · <b>Betrieb geschlossen: ${days.filter(isClosed).map(d=>WD[wdIdx(d)]+' '+fmt(d)).join(' und ')}</b> (alle daheim${OF.has(f)&&types.includes('U')?' · eigenes Personal: je <b>½ Urlaubstag</b> abgezogen':''})`:''}</div>
         <table class="ptab"><thead><tr><th class="c0">#</th><th class="c1">Mitarbeiter</th><th class="c2">Eingetragen</th><th class="c3">Kalender&shy;tage</th><th class="c3 c3b">Arbeits&shy;tage</th><th class="c4">Unterschrift Mitarbeiter</th></tr></thead><tbody>`;
-      l.forEach((p,i)=>{ const r=ranges(p,days,types); const kt=r.reduce((s,x)=>s+x.kt,0), at=r.reduce((s,x)=>s+x.wd,0);
-        h+=`<tr class="${r.length?'has':'empty'}"><td class="c0">${i+1}</td><td class="c1"><b>${esc(fullName(p))}</b><small>Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</small></td><td class="c2">${r.length?r.map(x=>`<div class="prg"><span class="ptg ${x.t}">${x.lbl.startsWith('½')?'½ ':''}${({ZA:'Zeitausgl.'})[x.t]||tl[x.t]}</span><span class="rd">${WD[wdIdx(x.from)]} ${fmt(x.from)}${x.to!==x.from?' – '+WD[wdIdx(x.to)]+' '+fmt(x.to):''}</span>${r.length>1?`<em>${x.kt} T · ${fmtN(x.wd)} AT</em>`:''}</div>`).join(''):'<span class="none">– keine Einträge –</span>'}</td><td class="c3">${r.length?kt:'–'}</td><td class="c3 c3b">${r.length?fmtN(at):'–'}</td><td class="c4"></td></tr>`; });
+      l.forEach((p,i)=>{ const r=ranges(p,days,types,OF.has(p.firma)); const kt=r.reduce((s,x)=>s+x.kt,0), at=r.reduce((s,x)=>s+x.wd,0);
+        h+=`<tr class="${r.length?'has':'empty'}"><td class="c0">${i+1}</td><td class="c1"><b>${esc(fullName(p))}</b><small>Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</small></td><td class="c2">${r.length?r.map(x=>`<div class="prg"><span class="ptg ${x.t}">${x.lbl.startsWith('½')?'½ ':''}${({ZA:'Zeitausgl.'})[x.t]||tl[x.t]}</span><span class="rd">${WD[wdIdx(x.from)]} ${fmt(x.from)}${x.to!==x.from?' – '+WD[wdIdx(x.to)]+' '+fmt(x.to):''}</span>${x.cl?.length?`<small class="pcln">inkl. ½ Tag ${x.cl.map(d=>fmt(d)).join(' + ')} (geschlossen)</small>`:''}${r.length>1?`<em>${x.kt} T · ${fmtN(x.wd)} AT</em>`:''}</div>`).join(''):'<span class="none">– keine Einträge –</span>'}</td><td class="c3">${r.length?kt:'–'}</td><td class="c3 c3b">${r.length?fmtN(at):'–'}</td><td class="c4"></td></tr>`; });
       h+=`</tbody></table><p class="pnote">Bitte Einträge prüfen und mit Unterschrift bestätigen. Abweichungen sofort beim Teamleiter melden.</p>${foot(f)}</div>`; }
   } else {
-    for(const p of people){ const r=ranges(p,days,types); const kt=r.reduce((s,x)=>s+x.kt,0), at=r.reduce((s,x)=>s+x.wd,0);
+    for(const p of people){ const own=isOwn(p,OF); const r=ranges(p,days,types,own); const kt=r.reduce((s,x)=>s+x.kt,0), at=r.reduce((s,x)=>s+x.wd,0);
       h+=`<div class="pslip ppage" style="--fc:${FCOL[p.firma]||'#334'}"><div class="phead"><div><div class="eyebrow">Urlaubs- / Abwesenheitsbestätigung</div><h1>${esc(fullName(p))}</h1></div>
         <div class="pmeta"><div><span>Firma</span>${esc(p.firma)}</div><div><span>Pers.-Nr. · Bereich</span>${esc(p.pnr)} · ${esc(p.bereich)}</div><div><span>Zeitraum</span>${span}</div></div></div>
       <table class="ptab"><thead><tr><th>Von</th><th>Bis</th><th>Art</th><th>Kalendertage</th><th>Arbeitstage</th></tr></thead><tbody>
-      ${r.length?r.map(x=>`<tr><td>${WD[wdIdx(x.from)]} ${fmtY(x.from)}</td><td>${WD[wdIdx(x.to)]} ${fmtY(x.to)}</td><td>${esc(x.lbl)}</td><td>${x.kt}</td><td><b>${fmtN(x.wd)}</b></td></tr>`).join(''):'<tr><td colspan="5">Keine Einträge im Zeitraum</td></tr>'}
+      ${r.length?r.map(x=>`<tr><td>${WD[wdIdx(x.from)]} ${fmtY(x.from)}</td><td>${WD[wdIdx(x.to)]} ${fmtY(x.to)}</td><td>${esc(x.lbl)}${clNote(x)?`<small class="pcln">${esc(clNote(x))}</small>`:''}</td><td>${x.kt}</td><td><b>${fmtN(x.wd)}</b></td></tr>`).join(''):'<tr><td colspan="5">Keine Einträge im Zeitraum</td></tr>'}
       <tr class="sum"><td colspan="3"><b>Summe</b></td><td><b>${kt}</b></td><td><b>${fmtN(at)}</b></td></tr></tbody></table>
       <div class="pcal"><div class="h"></div>${WD.map(w=>`<div class="h">${w}</div>`).join('')}
-      ${kws.map(k=>`<div class="h">KW ${k}</div>`+daysOfKW(k).map(d=>{const x=dayOf(p,d);const show=x&&types.includes(x.s);return `<div class="${show?'s-'+x.s+(x.h?' half':''):isHol(d)?'hol':isWE(d)?'we':isClosed(d)?'cl':''}">${fmt(d)}<br>${show?esc((x.h?'½ ':'')+ST[x.s].sh):isHol(d)?'Feiertag':isClosed(d)?'geschlossen':''}</div>`;}).join('')).join('')}</div>
+      ${kws.map(k=>`<div class="h">KW ${k}</div>`+daysOfKW(k).map(d=>{ if(types.includes('U')&&closedHalf(p,d,own)) return `<div class="cl clh">${fmt(d)}<br>geschlossen<b>−½ U</b></div>`;
+        const x=dayOf(p,d);const show=x&&types.includes(x.s);return `<div class="${show?'s-'+x.s+(x.h?' half':''):isHol(d)?'hol':isWE(d)?'we':isClosed(d)?'cl':''}">${fmt(d)}<br>${show?esc((x.h?'½ ':'')+ST[x.s].sh):isHol(d)?'Feiertag':isClosed(d)?'geschlossen':''}</div>`;}).join('')).join('')}</div>
+      ${own&&types.includes('U')&&days.some(isClosed)?`<p class="pnote">Betrieb geschlossen am ${days.filter(isClosed).map(d=>fmt(d)).join(' und ')}: beim eigenen Personal wird jeweils <b>½ Urlaubstag</b> abgezogen (in der Summe enthalten).</p>`:''}
       <p class="chk">☐ Die Angaben sind korrekt &nbsp;&nbsp;&nbsp; ☐ Abweichung (bitte notieren): ______________________________________</p>
       <div class="sig"><div>Unterschrift Mitarbeiter</div></div>${foot(p.firma)}</div>`; }
   }
