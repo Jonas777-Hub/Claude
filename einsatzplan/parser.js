@@ -96,7 +96,9 @@ export async function parsePlanPdf(arrayBuffer, onProgress = () => {}) {
 
     rowNums.forEach((rn, ri) => {
       const yTop = rn.y - 3.2, yBot = ri + 1 < rowNums.length ? rowNums[ri + 1].y - 3.2 : rn.y + 3;
-      const rowItems = items.filter(i => i.y >= yTop && i.y < yBot && i.y > headY + 0.5);   // Kopfzeile nie mitnehmen
+      // Texte auf Höhe einer Zeilen-Grundlinie gehören immer zu der nächstgelegenen Zeile (bei eng stehenden Zeilen liegt die Grenze sonst genau auf den Daten)
+      const near = i => { let b = null, bd = 1.2; for (const r of rowNums) { const d = Math.abs(i.y - r.y); if (d < bd) { bd = d; b = r; } } return b; };
+      const rowItems = items.filter(i => { if (i.y <= headY + 0.5) return false; const n = near(i); return n ? n === rn : i.y >= yTop && i.y < yBot; });
       const line = rowItems.filter(i => Math.abs(i.y - rn.y) < 1.2 && i.x < dayAreaX).sort((a, b) => a.x - b.x);
       const pick = (a, b) => line.filter(i => i.x >= a - 1 && i.x < b - 1).map(i => i.s).join(' ').trim();
       const pnrNach = pick(rn.x + rn.w + 1, cVor);
