@@ -1464,12 +1464,12 @@ function moveInd(){ const on=document.querySelector('#seg button.on'), ind=docum
 function switchView(v){
   const old=view; view=v;
   document.querySelectorAll('#seg button').forEach(t=>t.classList.toggle('on',t.dataset.v===v)); moveInd(); document.body.classList.toggle('vt',v==='today');
-  const show=()=>{ ['today','board','grid','firms','shop'].forEach(x=>document.getElementById('v-'+x).classList.toggle('hidden',x!==v)); renderAll({anim:'view'}); enter(document.getElementById('v-'+v),{y:18,dur:520}); };
+  const show=()=>{ ['today','board','grid','plan','firms','shop'].forEach(x=>document.getElementById('v-'+x).classList.toggle('hidden',x!==v)); renderAll({anim:'view'}); enter(document.getElementById('v-'+v),{y:18,dur:520}); };
   const cur=document.getElementById('v-'+old);
   if(RM||old===v){ show(); return; }
-  if(document.startViewTransition&&!NOM()){ const ord=['today','board','grid','firms','shop']; const h=document.documentElement;
+  if(document.startViewTransition&&!NOM()){ const ord=['today','board','grid','plan','firms','shop']; const h=document.documentElement;
     h.classList.add('vt-tab'); h.dataset.dir=ord.indexOf(v)>=ord.indexOf(old)?'fwd':'back';
-    const t=document.startViewTransition(()=>{ ['today','board','grid','firms','shop'].forEach(x=>document.getElementById('v-'+x).classList.toggle('hidden',x!==v)); renderAll({anim:'vt'}); });
+    const t=document.startViewTransition(()=>{ ['today','board','grid','plan','firms','shop'].forEach(x=>document.getElementById('v-'+x).classList.toggle('hidden',x!==v)); renderAll({anim:'vt'}); });
     t.finished.finally(()=>h.classList.remove('vt-tab')); return; }
   cur.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-8px)'}],{duration:160,easing:'ease-in',fill:'forwards'}).onfinish=a=>{ show(); cur.getAnimations().forEach(x=>x.cancel()); };
 }
@@ -1482,7 +1482,7 @@ function renderAll(o={}){
   if(!state) return;
   closePop(); syncFilters(); renderKPIs();
   document.getElementById('editInfo').textContent = state.changed ? `${state.edits} manuelle Änderung(en), zuletzt ${new Date(state.changed).toLocaleString('de-DE')}` : 'keine manuellen Änderungen';
-  if(view==='today') renderToday(o.anim); else if(view==='board') renderBoard(o.anim); else if(view==='grid') renderGrid(o.anim); else if(view==='shop') renderShop(o.anim); else renderFirms(o.anim);
+  if(view==='today') renderToday(o.anim); else if(view==='board') renderBoard(o.anim); else if(view==='grid') renderGrid(o.anim); else if(view==='shop') renderShop(o.anim); else if(view==='plan') renderPlan(o.anim); else renderFirms(o.anim);
   renderTbInfo();
 }
 function renderTbInfo(){
@@ -2021,6 +2021,90 @@ function cabView(b){
     }};
 }
 
+/* ---------- Planung: Schränke/Projekte Mitarbeitern zuteilen → Balken im Kalender ---------- */
+const PLAN_KEY=LS_KEY+'_plan';
+const getPlan=()=>{ try{ return JSON.parse(localStorage.getItem(PLAN_KEY))||{items:[]}; }catch(e){ return {items:[]}; } };
+const setPlan=x=>{ try{ localStorage.setItem(PLAN_KEY,JSON.stringify(x)); }catch(e){ toast('Speichern fehlgeschlagen – Browser-Speicher voll?'); } };
+const nextD=s=>{ const d=dObj(s); d.setUTCDate(d.getUTCDate()+1); return d.toISOString().slice(0,10); };
+const PART={A:'Aufbau',V:'Verdrahtung',G:'Aufbau + Verdrahtung'};
+const PCOL=['#6366f1','#0ea5e9','#10b981','#f59e0b','#ef4444','#a855f7','#14b8a6','#f97316','#ec4899','#84cc16'];
+const pKey=it=>it.cab||('n:'+it.name);
+function pColor(k){ let h=0; for(const c of String(k)) h=(h*31+c.charCodeAt(0))>>>0; return PCOL[h%PCOL.length]; }
+/* Stunden, die ein Mitarbeiter an einem Tag arbeiten kann: Arbeitstag × Anwesenheit (Urlaub/krank = 0, ½ Tag = halb). Noch nicht geplante Tage zählen als normaler Arbeitstag. */
+function availH(p,d){ if(!isWorkday(d)) return 0; return dayOf(p,d)?present(p,d)*hpd():hpd(); }
+/* Projekte eines Mitarbeiters nacheinander abarbeiten: jedes ab seinem Starttag, so viele Stunden pro Tag wie frei sind */
+function planSched(items=getPlan().items){ const out={}, byP={};
+  for(const it of items) (byP[it.pid]=byP[it.pid]||[]).push(it);
+  for(const [pid,list] of Object.entries(byP)){ const p=state.people.find(x=>x.id===pid); if(!p) continue; const used={};
+    list.sort((a,b)=>a.start.localeCompare(b.start)||String(a.id).localeCompare(String(b.id)));
+    for(const it of list){ let d=it.start, rem=Number(it.h)||0; const seg={}; let end=d, n=0;
+      while(rem>1e-6&&n++<1000){ const c=availH(p,d)-(used[d]||0); if(c>1e-6){ const u=Math.min(c,rem); seg[d]=u; used[d]=(used[d]||0)+u; rem-=u; end=d; } d=nextD(d); }
+      out[it.id]={seg,end}; } }
+  return out; }
+/* Schränke aus „Schrank berechnen“ als Projekte */
+function planProjects(){ const c=getCab(), cfg=cabCfg(); return (c.list||[]).map(x=>{ const e=cabEst(x.pos,cfg,c); return {id:x.id,name:[cabBez(x)||x.psp||'Schrank',x.vrg?'Vrg '+x.vrg:''].filter(Boolean).join(' · '),A:e.aH,V:e.vH,G:e.aH+e.vH}; }); }
+const planName=(it,pr=planProjects())=>it.cab?(pr.find(x=>x.id===it.cab)?.name||it.name||'Schrank'):it.name;
+function planOpen(pr,cab,part,skip){ const x=pr.find(y=>y.id===cab); if(!x) return null; const done=getPlan().items.filter(i=>i.cab===cab&&i.id!==skip&&(i.part===part||i.part==='G'||part==='G')).reduce((t,i)=>t+(Number(i.h)||0),0); return Math.max(0,x[part]-done); }
+function planEditor(anchor,pid,d,itemId){
+  closePop(); const p=state.people.find(x=>x.id===pid); const pl=getPlan(); const it=itemId?pl.items.find(i=>i.id===itemId):null; const pr=planProjects();
+  const defPart=it?it.part:/verdraht/i.test(p.bereich)?'V':/aufbau|montage/i.test(p.bereich)?'A':'G';
+  popEl=document.createElement('div'); popEl.className='pop plpop';
+  popEl.innerHTML=`<h4>${esc(fullName(p))}</h4><div class="note" style="margin-bottom:10px">${it?'Projekt ändern':'Projekt zuteilen'} · ab ${WD[wdIdx(it?it.start:d)]} ${fmtY(it?it.start:d)}</div>
+    <label class="plf">Projekt<select id="plCab">${pr.map(x=>`<option value="${x.id}" ${it&&it.cab===x.id?'selected':''}>🧮 ${esc(x.name)}</option>`).join('')}<option value="" ${it&&!it.cab?'selected':''}>✏️ Eigenes Projekt …</option></select></label>
+    <label class="plf" id="plNameL">Name<input id="plName" value="${esc(it&&!it.cab?it.name:'')}" placeholder="z. B. Schrank Pult 3"></label>
+    <div class="plf">Arbeit<div class="plparts">${Object.entries(PART).map(([k,n])=>`<label><input type="radio" name="plPart" value="${k}" ${k===defPart?'checked':''}> ${n.replace('Aufbau + Verdrahtung','beides')}</label>`).join('')}</div></div>
+    <div class="plrow"><label class="plf">Stunden<input id="plH" inputmode="decimal" value="${it?fmtN(it.h):''}"></label><label class="plf">Start<input id="plStart" type="date" value="${it?it.start:d}"></label></div>
+    <div class="note" id="plInfo"></div>
+    <div class="pacts"><button class="btn primary small" id="plOk">${it?'Speichern':'Eintragen'}</button>${it?'<button class="btn small" id="plDel">🗑 Entfernen</button>':''}</div>`;
+  popEl.onclick=e=>e.stopPropagation(); document.body.append(popEl);
+  const $=s=>popEl.querySelector(s); const part=()=>popEl.querySelector('input[name=plPart]:checked').value;
+  const fill=keep=>{ const cab=$('#plCab').value; $('#plNameL').style.display=cab?'none':''; if(cab&&!keep){ const o=planOpen(pr,cab,part(),it?.id); if(o!=null) $('#plH').value=fmtN(Math.round(o*10)/10); } info(); };
+  const info=()=>{ const h=parseFloat($('#plH').value.replace(',','.')), st=$('#plStart').value; const cab=$('#plCab').value; const x=pr.find(y=>y.id===cab); let t='';
+    if(x){ const o=planOpen(pr,cab,part(),it?.id); t+=`Schrank: ${PART[part()]} ${h1(x[part()])} h · noch nicht zugeteilt: <b>${h1(o)} h</b>`; }
+    if(h>0&&st){ const tmp={id:'_tmp',pid,cab,name:'',part:part(),h,start:st}; const sc=planSched([...getPlan().items.filter(i=>i.id!==it?.id),tmp])._tmp; const nd=Object.keys(sc.seg).length; t+=`${t?'<br>':''}Fertig voraussichtlich <b>${WD[wdIdx(sc.end)]} ${fmtY(sc.end)}</b> · ${nd} Arbeitstag${nd>1?'e':''} bei ${hpd()} h/Tag`; }
+    $('#plInfo').innerHTML=t; };
+  $('#plCab').onchange=()=>fill(); popEl.querySelectorAll('input[name=plPart]').forEach(r=>r.onchange=()=>fill()); $('#plH').oninput=info; $('#plStart').oninput=info;
+  fill(!!it);
+  $('#plOk').onclick=()=>{ const h=parseFloat($('#plH').value.replace(',','.')); const cab=$('#plCab').value; const name=cab?'':$('#plName').value.trim(); const st=$('#plStart').value;
+    if(!(h>0)) { toast('Bitte Stunden eintragen'); return; } if(!cab&&!name){ toast('Bitte einen Namen für das Projekt eintragen'); return; } if(!st) return;
+    const pl2=getPlan(); const o={id:it?.id||Date.now().toString(36)+Math.random().toString(36).slice(2,5),pid,cab,name:cab?(pr.find(y=>y.id===cab)?.name||''):name,part:part(),h,start:st};
+    const i=pl2.items.findIndex(x=>x.id===o.id); if(i>=0) pl2.items[i]=o; else pl2.items.push(o); setPlan(pl2); closePop(); renderAll(); toast(it?'Gespeichert':'Eingetragen'); };
+  $('#plDel')?.addEventListener('click',()=>{ const pl2=getPlan(); pl2.items=pl2.items.filter(x=>x.id!==it.id); setPlan(pl2); closePop(); renderAll(); toast('Entfernt'); });
+  placePop(anchor);
+}
+function renderPlan(anim){
+  const el=document.getElementById('plan'); const days=selDays(); const vis=visible(); const items=getPlan().items; const sc=planSched(items); const pr=planProjects();
+  const ord=[...BEREICHE]; const ppl=[...vis].sort((a,b)=>ord.indexOf(a.bereich)-ord.indexOf(b.bereich)||a.nach.localeCompare(b.nach,'de'));
+  const kws=[...new Set(days.map(isoWeek))]; const H=hpd();
+  let h='<div class="panel gridwrap"><table class="grid plan"><thead><tr><th class="nmcol">Mitarbeiter</th>'+kws.map(k=>`<th class="kw" colspan="${days.filter(d=>isoWeek(d)===k).length}">KW ${k}</th>`).join('')+'</tr><tr><th class="nmcol note">'+ppl.length+' Personen</th>';
+  h+=days.map((d,i)=>`<th class="d ${isHol(d)?'hol':isWE(d)?'we':isClosed(d)?'cl':''} ${i===0||wdIdx(d)===0?'wk':''}">${WD[wdIdx(d)]}<br>${dObj(d).getUTCDate()}.${dObj(d).getUTCMonth()+1}</th>`).join('')+'</tr></thead><tbody>';
+  let lastB=null;
+  for(const p of ppl){
+    if(p.bereich!==lastB){ lastB=p.bereich; h+=`<tr class="grp"><td colspan="${days.length+1}">${esc(p.bereich)} <span class="note">(${ppl.filter(x=>x.bereich===p.bereich).length})</span></td></tr>`; }
+    const mine=items.filter(i=>i.pid===p.id).sort((a,b)=>a.start.localeCompare(b.start)); const tot=mine.filter(i=>sc[i.id]&&sc[i.id].end>=days[0]).reduce((t,i)=>t+(Number(i.h)||0),0);
+    const last=mine.map(i=>sc[i.id]?.end).filter(Boolean).sort().pop();
+    h+=`<tr><td class="nmcol"><a href="#" ${OPEN('person',p.id)}>${esc(fullName(p))}</a>${last&&last>=days[0]?` <span class="note">· belegt bis ${fmt(last)}</span>`:''}</td>`;
+    h+=days.map((d,i)=>{ const segs=mine.filter(it=>sc[it.id]?.seg[d]); const wk=i===0||wdIdx(d)===0?'wk':'';
+      const absent=isWorkday(d)&&dayOf(p,d)&&present(p,d)<1;
+      if(!segs.length) return `<td class="c pc ${absent||!isWorkday(d)?cellClass(p,d):''} ${wk}" data-p="${esc(p.id)}" data-d="${d}" data-tip="${esc(fullName(p))} · ${WD[wdIdx(d)]} ${fmt(d)}${absent?' · '+esc(dayTip(p,d)):isWorkday(d)?' · frei – antippen zum Zuteilen':''}">${absent||!isWorkday(d)?cellText(p,d):''}</td>`;
+      return `<td class="c pc has ${wk}" data-p="${esc(p.id)}" data-d="${d}">${segs.map(it=>{ const s=sc[it.id]; const first=Object.keys(s.seg)[0]; const st=d===first||d===days[0]; const en=d===s.end; const nm=planName(it,pr);
+        return `<i class="pb ${st?'st':''} ${en?'en':''}" data-it="${it.id}" style="--pc:${pColor(pKey(it))};height:${Math.max(30,Math.round(s.seg[d]/H*100))}%" data-tip="${esc(nm)} · ${PART[it.part]} ${fmtN(it.h)} h · ${fmt(it.start)}–${fmt(s.end)}${absent?' · '+esc(dayTip(p,d)):''}">${st?`<b>${esc(nm)}</b>`:''}</i>`; }).join('')}</td>`; }).join('')+'</tr>';
+  }
+  h+='</tbody></table></div>';
+  /* Projektübersicht */
+  const groups={}; for(const it of items){ (groups[pKey(it)]=groups[pKey(it)]||[]).push(it); }
+  const prow=Object.entries(groups).map(([k,l])=>{ const nm=planName(l[0],pr); const x=l[0].cab?pr.find(y=>y.id===l[0].cab):null; const ends=l.map(i=>sc[i.id]?.end).filter(Boolean).sort();
+    const sum=pt=>l.filter(i=>i.part===pt||i.part==='G').reduce((t,i)=>t+(Number(i.h)||0),0);
+    const open=x?['A','V'].map(pt=>{ const o=x[pt]-sum(pt); return o>0.05?`<span class="plopen">${PART[pt]}: noch ${h1(o)} h offen</span>`:''; }).join(''):'';
+    return `<div class="plp" style="--pc:${pColor(k)}"><div class="plph"><i></i><b>${esc(nm)}</b>${x?`<span class="note">${h1(x.A)} h Aufbau · ${h1(x.V)} h Verdrahtung</span>`:''}<span class="note">fertig ${ends.length?WD[wdIdx(ends.at(-1))]+' '+fmtY(ends.at(-1)):'–'}</span></div>
+      <div class="plpl">${l.map(i=>{ const pp=state.people.find(y=>y.id===i.pid); return `<button class="chip" data-plit="${i.id}" data-pid="${esc(i.pid)}">${esc(pp?fullName(pp):'?')} · ${PART[i.part].replace('Aufbau + Verdrahtung','beides')} ${fmtN(i.h)} h · ${fmt(i.start)}–${sc[i.id]?fmt(sc[i.id].end):'?'}</button>`; }).join('')}${open}</div></div>`; }).join('');
+  h+=`<div class="panel section plsum"><h3>Projekte <span class="cnt2">${Object.keys(groups).length}</span></h3>${prow||`<div class="note">Noch nichts zugeteilt. Im Kalender oben auf einen freien Tag bei einem Mitarbeiter tippen → Schrank auswählen → die App trägt die Stunden ab dem Tag ein und zeigt den Balken bis zum voraussichtlichen Ende.${pr.length?'':' Schränke aus „Schrank berechnen“ (gespeicherte Schränke) erscheinen dort automatisch zur Auswahl.'}</div>`}</div>`;
+  el.innerHTML=h;
+  el.querySelectorAll('td.pc').forEach(td=>td.onclick=e=>{ e.stopPropagation(); const b=e.target.closest('[data-it]'); if(b) planEditor(b,td.dataset.p,td.dataset.d,b.dataset.it); else if(isWorkday(td.dataset.d)) planEditor(td,td.dataset.p,td.dataset.d); });
+  el.querySelectorAll('[data-plit]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const it=getPlan().items.find(i=>i.id===b.dataset.plit); if(it) planEditor(b,it.pid,it.start,it.id); });
+  if(anim&&!RM) el.querySelectorAll('.pb.st').forEach((x,i)=>x.animate([{opacity:0,transform:'scaleX(.6)'},{opacity:1,transform:'none'}],{duration:420,delay:i*30,easing:EASE,fill:'backwards'}));
+}
+
 /* ---------- Mindestbesetzung pro Bereich ---------- */
 const MIN_KEY=LS_KEY+'_min';
 const getMin=()=>{ try{ return JSON.parse(localStorage.getItem(MIN_KEY))||{}; }catch(e){ return {}; } };
@@ -2223,7 +2307,7 @@ function doReport(ks){
 
 /* ---------- Sicherung / Backup-Erinnerung ---------- */
 const BAK_KEY=LS_KEY+'_bak';
-const EXTRA=['_prog','_print','_look','_min','_ui','_cab'];
+const EXTRA=['_prog','_print','_look','_min','_ui','_cab','_plan'];
 const getBak=()=>{ try{ return JSON.parse(localStorage.getItem(BAK_KEY))||{}; }catch(e){ return {}; } };
 const setBak=p=>{ try{ localStorage.setItem(BAK_KEY,JSON.stringify({...getBak(),...p})); }catch(e){} };
 function extraData(){ const o={}; for(const k of EXTRA){ const v=localStorage.getItem(LS_KEY+k); if(v!=null) o[k]=v; } return o; }

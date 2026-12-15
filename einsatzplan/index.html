@@ -143,6 +143,19 @@ input:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 
 
 /* ---------- GRID ---------- */
 .gridwrap{width:fit-content;max-width:100%;overflow:auto;max-height:calc(100vh - 96px);scroll-margin-top:72px;border-radius:var(--r)}
+table.grid.plan td.pc{position:relative;padding:0;vertical-align:bottom}
+table.grid.plan td.pc.has{cursor:pointer}
+table.grid.plan td.pc.has:hover{box-shadow:none}
+.pb{display:flex;align-items:center;width:100%;background:var(--pc);opacity:.9;position:relative;font-style:normal;min-height:8px}
+.pb.st{border-top-left-radius:6px;border-bottom-left-radius:6px;margin-left:2px;width:calc(100% - 2px)}.pb.en{border-top-right-radius:6px;border-bottom-right-radius:6px;width:calc(100% - 2px)}.pb.st.en{width:calc(100% - 4px)}
+.pb b{position:absolute;left:5px;top:50%;transform:translateY(-50%);white-space:nowrap;font-size:10.5px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);z-index:2;pointer-events:none}
+table.grid.plan td.pc.has{overflow:visible}table.grid.plan tbody td.pc.has + td{position:relative}
+.plpop{min-width:320px;max-width:360px}.plpop .plf{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);margin-bottom:9px}
+.plpop select,.plpop input:not([type=radio]){background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:7px 9px;color:var(--ink);font:inherit;font-size:13.5px}
+.plparts{display:flex;gap:12px;flex-wrap:wrap;color:var(--ink);font-size:13px}.plrow{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+.plpop #plInfo{margin:2px 0 10px;line-height:1.45}
+.plsum{margin-top:16px}.plsum h3{margin:0 0 10px}.plp{padding:10px 0;border-top:1px solid var(--line2)}.plph{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.plph i{width:12px;height:12px;border-radius:4px;background:var(--pc)}
+.plpl{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;align-items:center}.plpl .chip{border-left:4px solid var(--pc)}.plopen{font-size:12px;font-weight:600;color:#d97706}
 table.grid{border-collapse:separate;border-spacing:0;font-size:12px}
 table.grid th,table.grid td{border-bottom:1px solid var(--line2);border-right:1px solid var(--line2);padding:0;text-align:center}
 table.grid thead th{position:sticky;background:var(--panel);z-index:3}
@@ -1092,6 +1105,7 @@ td .psb{margin:4px 0 0;display:inline-block}
       <button data-v="today">Heute</button>
       <button class="on" data-v="board">Bereiche</button>
       <button data-v="grid">Kalender</button>
+      <button data-v="plan">Planung</button>
       <button data-v="firms">Firmen</button>
       <button data-v="shop">Shopfloor</button>
     </div>
@@ -1111,6 +1125,10 @@ td .psb{margin:4px 0 0;display:inline-block}
     <section id="v-grid" class="hidden">
       <div class="hint">Zelle anklicken = Tag bearbeiten · Name anklicken = Detailansicht · Fußzeile = anwesende Personen pro Tag (gefiltert)</div>
       <div class="panel gridwrap"><table class="grid" id="grid"></table></div>
+    </section>
+    <section id="v-plan" class="hidden">
+      <div class="hint">Freien Tag bei einem Mitarbeiter antippen = Schrank / Projekt zuteilen · Balken antippen = ändern oder entfernen · Urlaub und Krankheit werden übersprungen</div>
+      <div id="plan"></div>
     </section>
     <section id="v-shop" class="hidden"><div id="shop"></div></section>
     <section id="v-firms" class="hidden">
