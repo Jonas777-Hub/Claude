@@ -2182,10 +2182,44 @@ function renderShop(anim){
   el.querySelector('#shopFs').onclick=()=>{ const v=document.getElementById('v-shop'); if(document.fullscreenElement) document.exitFullscreen(); else v.requestFullscreen?.().catch(()=>toast('Vollbild nicht möglich')); };
 }
 
-/* ---------- Shopfloor → PowerPoint (pptxgenjs, lokal unter vendor/) – nur Zahlen, keine Namen ---------- */
+/* ---------- Shopfloor → PowerPoint (pptxgenjs, lokal unter vendor/) – nur Zahlen, keine Namen; bei Status „Planung“ eigene Folie mit den geplant Abwesenden ---------- */
 let pptxP=null;
 function loadPptx(){ if(window.PptxGenJS) return Promise.resolve(); if(pptxP) return pptxP;
   pptxP=new Promise((res,rej)=>{ const sc=document.createElement('script'); sc.src='./vendor/pptxgen.bundle.js'; sc.onload=res; sc.onerror=()=>{ pptxP=null; rej(new Error('PowerPoint-Modul konnte nicht geladen werden')); }; document.head.append(sc); }); return pptxP; }
+/* Planung-Folie(n): je Bereich eine Spalte mit den geplant Abwesenden (Name, Art, Zeitraum); lange Listen laufen in weitere Spalten/Folien */
+function planPptSlides(pptx,vis,wd,bs,kwT,range,hx){
+  const F0='Calibri', INK='1F2937', MUT='6B7280', LN='E5E7EB', MAXR=13, PERS=6;
+  const SC={U:'2563EB',TZ:'0891B2',UU:'7C3AED',AB:'DC2626',ZA:'D97706'};
+  const cols=[]; let tot=0; const tt={};
+  for(const b of bs){ const ppl=vis.filter(p=>p.bereich===b), w=planWho(ppl,wd); tot+=w.length;
+    for(const x of w) for(const r of x.runs) tt[r.s]=(tt[r.s]||0)+r.n;
+    for(let i=0;i<w.length;i+=MAXR) cols.push({b,n:w.length,ma:ppl.length,cont:i>0,w:w.slice(i,i+MAXR)}); }
+  const pages=[]; for(let i=0;i<cols.length;i+=PERS) pages.push(cols.slice(i,i+PERS)); if(!pages.length) pages.push([]);
+  const sumTxt=Object.entries(PLAB).filter(([k])=>tt[k]).map(([k,l])=>`${fmtN(tt[k])} ${tt[k]===1?'Tag':'Tage'} ${l}`).join('   ·   ');
+  pages.forEach((pg,pi)=>{ const sl=pptx.addSlide(); sl.background={color:'FFFFFF'};
+    sl.addShape('rect',{x:0,y:0,w:13.333,h:0.12,fill:{color:'2563EB'},line:{color:'2563EB'}});
+    sl.addText('SHOPFLOOR · GEPLANTE ABWESENHEIT'+(pages.length>1?`  (${pi+1}/${pages.length})`:''),{x:0.5,y:0.3,w:9,h:0.3,fontFace:F0,fontSize:12,bold:true,color:MUT,charSpacing:3});
+    sl.addText(kwT,{x:0.5,y:0.55,w:9,h:0.6,fontFace:F0,fontSize:30,bold:true,color:INK});
+    sl.addText(range,{x:0.5,y:1.12,w:9,h:0.3,fontFace:F0,fontSize:12,color:MUT});
+    sl.addText('Stand '+new Date().toLocaleDateString('de-DE'),{x:9.8,y:0.35,w:3,h:0.3,fontFace:F0,fontSize:11,color:MUT,align:'right'});
+    sl.addText([{text:String(tot),options:{bold:true,color:'2563EB',fontSize:26}},{text:tot===1?'  Person geplant weg':'  Personen geplant weg',options:{bold:true,color:INK,fontSize:16}}],{x:7.3,y:0.7,w:5.55,h:0.5,fontFace:F0,align:'right',valign:'middle'});
+    if(sumTxt) sl.addText(sumTxt,{x:5.3,y:1.12,w:7.55,h:0.3,fontFace:F0,fontSize:11,color:MUT,align:'right'});
+    if(!pg.length){ sl.addText('Im gewählten Zeitraum ist in keinem Bereich eine Abwesenheit geplant.',{x:0.5,y:3.2,w:12.33,h:0.6,fontFace:F0,fontSize:16,color:MUT,align:'center'}); return; }
+    const yB=1.65, H=5.35, gap=0.15, W=(12.333-gap*(PERS-1))/PERS, x0=0.5+(12.333-(pg.length*W+(pg.length-1)*gap))/2;
+    pg.forEach((c,i)=>{ const x=x0+i*(W+gap), bc=hx(BCOL[c.b]);
+      sl.addShape('roundRect',{x,y:yB,w:W,h:H,fill:{color:'F9FAFB'},line:{color:LN,width:0.75},rectRadius:0.08});
+      sl.addShape('rect',{x,y:yB,w:W,h:0.07,fill:{color:bc},line:{color:bc}});
+      sl.addText(c.b+(c.cont?' (Forts.)':''),{x:x+0.08,y:yB+0.12,w:W-0.16,h:0.32,fontFace:F0,fontSize:13,bold:true,color:INK,align:'center',fit:'shrink'});
+      sl.addText(`${c.n} von ${c.ma} MA geplant weg`,{x:x+0.08,y:yB+0.42,w:W-0.16,h:0.25,fontFace:F0,fontSize:10,bold:true,color:bc,align:'center'});
+      sl.addShape('line',{x:x+0.12,y:yB+0.74,w:W-0.24,h:0,line:{color:LN,width:0.75}});
+      const t=[]; c.w.forEach((w,k)=>{ t.push({text:`${w.p.nach}, ${w.p.vor}`,options:{bold:true,color:INK,fontSize:10.5,breakLine:true}});
+        w.runs.forEach((r,j)=>t.push({text:`${r.h?'½ ':''}${PLAB[r.s]} · ${rTxt(r)}`,options:{color:SC[r.s]||MUT,fontSize:9,breakLine:j<w.runs.length-1||k<c.w.length-1}}));
+        if(k<c.w.length-1) t.push({text:' ',options:{fontSize:4,breakLine:true}}); });
+      sl.addText(t,{x:x+0.1,y:yB+0.8,w:W-0.2,h:H-0.9,fontFace:F0,valign:'top',align:'left',fit:'shrink',paraSpaceAfter:0});
+    });
+    sl.addText('Geplante Abwesenheit: Urlaub, T-ZUG, unbez. Urlaub, abwesend, Zeitausgleich (ohne krank) · Quelle: Einsatzplan',{x:0.5,y:7.1,w:12,h:0.25,fontFace:F0,fontSize:9,color:'9CA3AF'});
+  });
+}
 async function shopPpt(only){
   const btn=document.getElementById('shopPpt'); if(btn){ btn.disabled=true; btn.textContent='⏳ Erstelle …'; }
   try{
@@ -2200,6 +2234,7 @@ async function shopPpt(only){
     const firmsOf=ppl=>[...new Set(ppl.map(p=>p.firma))].sort((a,b)=>ppl.filter(p=>p.firma===b).length-ppl.filter(p=>p.firma===a).length).map(f=>{ const fp=ppl.filter(p=>p.firma===f); return {f,n:fp.length,pct:shopStats(fp,wd).pct}; });
     const absL=a=>[['U','Urlaub'],['TZ','T-ZUG-Urlaub'],['UU','unbez. Urlaub'],['K','krank'],['AB','abwesend'],['ZA','Zeitausgleich']].filter(([k])=>a[k]>=0.05).map(([k,l])=>`Ø ${n1(a[k])} ${l}`).join('   ·   ');
     const pptx=new PptxGenJS(); pptx.layout='LAYOUT_WIDE'; pptx.title='Shopfloor '+kwT; pptx.author='Einsatzplan';
+    if(sc.plan) planPptSlides(pptx,vis,wd,only?sc.bs.filter(b=>b===only):sc.bs,kwT,range,hx); else {
     const sl=pptx.addSlide(); sl.background={color:'FFFFFF'};
     const F0='Calibri', INK='1F2937', MUT='6B7280', LN='E5E7EB';
     const acc=only?hx(BCOL[only]):'111827';
@@ -2253,7 +2288,8 @@ async function shopPpt(only){
       }
     }
     sl.addText('Nur Zahlen, keine Namen · Quelle: Einsatzplan',{x:0.5,y:7.1,w:8,h:0.25,fontFace:F0,fontSize:9,color:'9CA3AF'});
-    const name=('Shopfloor_'+(only?only+'_':'')+kwT.replace(/[^\dA-Za-z]+/g,'')).replace(/[^\wÄÖÜäöüß-]+/g,'_')+'.pptx';
+    }
+    const name=('Shopfloor_'+(sc.plan?'Planung_':'')+(only?only+'_':'')+kwT.replace(/[^\dA-Za-z]+/g,'')).replace(/[^\wÄÖÜäöüß-]+/g,'_')+'.pptx';
     const blob=await pptx.write({outputType:'blob'});
     const file=new File([blob],name,{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
     if(/iPhone|iPad|Android/i.test(navigator.userAgent)&&navigator.canShare?.({files:[file]})){ try{ await navigator.share({files:[file],title:name}); }catch(e){} }
