@@ -534,7 +534,7 @@ document.getElementById('btnPrint').onclick=()=>{
       const own=tlAll.filter(p=>p.firma===f).map(fullName), other=tlAll.filter(p=>p.firma!==f).map(fullName);
       const opt=t=>`<option ${t===def?'selected':''}>${esc(t)}</option>`;
       return `<div class="pfr"><label><input type="checkbox" class="pf" value="${esc(f)}" ${pre(f)?'checked':''}><span class="dot" style="background:${FCOL[f]}"></span><b>${esc(f)}</b> <span class="note">${n}</span></label>
-      <select class="pts" data-f="${esc(f)}" title="Teamleiter, der unterschreibt"><option value="">– Teamleiter leer lassen –</option>${own.length?`<optgroup label="Teamleiter ${esc(f)}">${own.map(opt).join('')}</optgroup>`:''}${other.length?`<optgroup label="Andere Teamleiter">${other.map(opt).join('')}</optgroup>`:''}</select></div>`; }).join('')}</div>
+      ${ownFirms().has(f)?'<span class="note">eigenes Personal – ohne Teamleiter</span>':`<select class="pts" data-f="${esc(f)}" title="Teamleiter, der unterschreibt"><option value="">– Teamleiter leer lassen –</option>${own.length?`<optgroup label="Teamleiter ${esc(f)}">${own.map(opt).join('')}</optgroup>`:''}${other.length?`<optgroup label="Andere Teamleiter">${other.map(opt).join('')}</optgroup>`:''}</select>`}</div>`; }).join('')}</div>
     <div class="pfq"><button class="chip" id="pfAll">Alle</button><button class="chip" id="pfNone">Keine</button></div>
     <p><b>Format</b><br><label><input type="radio" name="pm" value="list" checked> Sammelliste pro Firma (Spalte zum Unterschreiben)</label><br>
     <label><input type="radio" name="pm" value="single"> Ein Blatt pro Mitarbeiter (zum Austeilen)</label></p>
@@ -586,14 +586,19 @@ function printTitle(people,days,firms){
   if(people.length===1){ const p=people[0]; who=state.people.filter(x=>!x.ex&&x.nach===p.nach).length>1?p.nach+'_'+p.vor:p.nach; }
   else { const fs=[...new Set(people.map(p=>p.firma))]; if(fs.length===1) who=fs[0]; }
   return ['Urlaubsliste',who,kw].filter(Boolean).join('_').replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,'-'); }
+/* Einzelblatt höher als eine A4-Seite (viele Einträge/Wochen)? Dann vorm Drucken verkleinern, damit Unterschriften nicht abgeschnitten werden */
+function fitSlips(pa){ const sl=[...pa.querySelectorAll('.pslip')]; if(!sl.length) return;
+  const mm=96/25.4, st=pa.style.cssText; pa.style.cssText='display:block;position:absolute;left:-10000px;top:0;width:182mm;visibility:hidden;font-size:11pt;color:#000';
+  try{ for(const e of sl){ const hh=e.getBoundingClientRect().height/mm+26; if(hh>294) e.style.zoom=String(Math.floor(294/hh*100)/100); } } finally{ pa.style.cssText=st; } }
 function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
   const pa=document.getElementById('printArea'); const OF=ownFirms();
   const kws=[...new Set(days.map(isoWeek))];
   const span=`${fmtY(days[0])} – ${fmtY(days.at(-1))}`;
   const today=new Date().toLocaleDateString('de-DE');
   const tl={U:'Urlaub',UU:'Unbezahlter Urlaub',TZ:'T-ZUG-Urlaub',AB:'Abwesend',ZA:'Zeitausgleich',K:'Krank'};
+  /* eigenes Personal hat keinen Teamleiter: dort nur Ort, Datum (Mitarbeiter unterschreibt trotzdem) */
   const foot=f=>`<div class="pfoot"><div class="fcol"><div class="flab">&nbsp;</div><div class="fv">${ort?esc(ort)+', ':''}</div><div class="fl">Ort, Datum</div></div>
-    <div class="fcol"><div class="flab">Kontrolle Teamleiter ${esc(f)}${ts[f]?`: <b>${esc(ts[f])}</b>`:''}</div><div class="fv"></div><div class="fl">Unterschrift Teamleiter</div></div></div>`;
+    ${OF.has(f)?'<div class="fcol"></div>':`<div class="fcol"><div class="flab">Kontrolle Teamleiter ${esc(f)}${ts[f]?`: <b>${esc(ts[f])}</b>`:''}</div><div class="fv"></div><div class="fl">Unterschrift Teamleiter</div></div>`}</div>`;
   let h='';
   if(mode==='list'){
     const fs=firms.filter(f=>people.some(p=>p.firma===f));
@@ -604,10 +609,10 @@ function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
         <table class="ptab"><thead><tr><th class="c0">#</th><th class="c1">Mitarbeiter</th><th class="c2">Eingetragen</th><th class="c3">Kalender&shy;tage</th><th class="c3 c3b">Urlaubs&shy;tage</th><th class="c4">Unterschrift Mitarbeiter</th></tr></thead><tbody>`;
       l.forEach((p,i)=>{ const r=ranges(p,days,types,OF.has(p.firma)); const kt=r.reduce((s,x)=>s+x.kt,0), at=r.reduce((s,x)=>s+x.wd,0);
         h+=`<tr class="${r.length?'has':'empty'}"><td class="c0">${i+1}</td><td class="c1"><b>${esc(fullName(p))}</b><small>Pers.-Nr. ${esc(p.pnr)} · ${esc(p.bereich)}</small></td><td class="c2">${r.length?r.map(x=>`<div class="prg"><span class="ptg ${x.t}">${x.lbl.startsWith('½')?'½ ':''}${({ZA:'Zeitausgl.',UU:'unbez. Urlaub'})[x.t]||tl[x.t]}</span><span class="rd">${WD[wdIdx(x.from)]} ${fmt(x.from)}${x.to!==x.from?' – '+WD[wdIdx(x.to)]+' '+fmt(x.to):''}</span>${x.cl?.length?`<small class="pcln">inkl. ½ Tag ${x.cl.map(d=>fmt(d)).join(' + ')} (geschlossen)</small>`:''}${r.length>1?`<em>${x.kt} T · ${fmtN(x.wd)} AT</em>`:''}</div>`).join(''):'<span class="none">– keine Einträge –</span>'}</td><td class="c3">${r.length?kt:'–'}</td><td class="c3 c3b">${r.length?fmtN(at)+(brk(r)?`<small class="pbrk">(${brk(r)})</small>`:''):'–'}</td><td class="c4"></td></tr>`; });
-      h+=`</tbody></table><p class="pnote">Bitte Einträge prüfen und mit Unterschrift bestätigen. Abweichungen sofort beim Teamleiter melden.</p>${foot(f)}</div>`; }
+      h+=`</tbody></table><p class="pnote">Bitte Einträge prüfen und mit Unterschrift bestätigen.${OF.has(f)?'':' Abweichungen sofort beim Teamleiter melden.'}</p>${foot(f)}</div>`; }
   } else {
     for(const p of people){ const own=isOwn(p,OF); const r=ranges(p,days,types,own); const kt=r.reduce((s,x)=>s+x.kt,0), at=r.reduce((s,x)=>s+x.wd,0);
-      h+=`<div class="pslip ppage" style="--fc:${FCOL[p.firma]||'#334'}"><div class="phead"><div><div class="eyebrow">Urlaubs- / Abwesenheitsbestätigung</div><h1>${esc(fullName(p))}</h1></div>
+      h+=`<div class="pslip ppage${r.length+kws.length>11?' tight':''}" style="--fc:${FCOL[p.firma]||'#334'}"><div class="phead"><div><div class="eyebrow">Urlaubs- / Abwesenheitsbestätigung</div><h1>${esc(fullName(p))}</h1></div>
         <div class="pmeta"><div><span>Firma</span>${esc(p.firma)}</div><div><span>Pers.-Nr. · Bereich</span>${esc(p.pnr)} · ${esc(p.bereich)}</div><div><span>Zeitraum</span>${span}</div></div></div>
       <table class="ptab"><thead><tr><th>Von</th><th>Bis</th><th>Art</th><th>Kalendertage</th><th>Urlaubstage</th></tr></thead><tbody>
       ${r.length?r.map(x=>`<tr><td>${WD[wdIdx(x.from)]} ${fmtY(x.from)}</td><td>${WD[wdIdx(x.to)]} ${fmtY(x.to)}</td><td>${esc(x.lbl)}${clNote(x)?`<small class="pcln">${esc(clNote(x))}</small>`:''}</td><td>${x.kt}</td><td><b>${fmtN(x.wd)}</b></td></tr>`).join(''):'<tr><td colspan="5">Keine Einträge im Zeitraum</td></tr>'}
@@ -617,9 +622,9 @@ function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
         const x=dayOf(p,d);const show=x&&types.includes(x.s);return `<div class="${show?'s-'+x.s+(x.h?' half':''):isHol(d)?'hol':isWE(d)?'we':isClosed(d)?'cl':''}">${fmt(d)}<br>${show?esc((x.h?'½ ':'')+ST[x.s].sh):isHol(d)?'Feiertag':isClosed(d)?'geschlossen':''}</div>`;}).join('')).join('')}</div>
       ${own&&types.includes('U')&&days.some(isClosed)?`<p class="pnote">Betrieb geschlossen am ${days.filter(isClosed).map(d=>fmt(d)).join(' und ')}: beim eigenen Personal wird jeweils <b>½ Urlaubstag</b> abgezogen (in der Summe enthalten).</p>`:''}
       <p class="chk">☐ Die Angaben sind korrekt &nbsp;&nbsp;&nbsp; ☐ Abweichung (bitte notieren): ______________________________________</p>
-      <div class="sig"><div>Unterschrift Mitarbeiter</div></div>${foot(p.firma)}</div>`; }
+      ${own?`<div class="sig sig2"><div><span>${ort?esc(ort)+', ':''}</span>Ort, Datum</div><div><span></span>Unterschrift Mitarbeiter</div></div>`:`<div class="sig"><div>Unterschrift Mitarbeiter</div></div>${foot(p.firma)}`}</div>`; }
   }
-  pa.innerHTML=h;
+  pa.innerHTML=h; fitSlips(pa);
   const old=document.title; document.title=printTitle(people,days,firms);
   const back=()=>{ document.title=old; window.removeEventListener('afterprint',back); };
   window.addEventListener('afterprint',back); window.print(); setTimeout(back,1500);
