@@ -1922,7 +1922,7 @@ function refSection(c,d){
   return `<details class="pvl rfs" ${getCab().refOpen||mt?'open':''}><summary><b>📐 Vergleichsschränke</b> <span class="note">– Schränke mit gleicher Stückliste: die App rechnet dann mit euren echten Stunden statt mit Richtzeiten</span></summary>
     <div class="note">So wird gerechnet: Kommt eine Stückliste rein, vergleicht die App sie Teil für Teil (Identnummer) mit jedem Typ. Sind mindestens ${REF_MIN*100} % der Teile gleich, nimmt sie dessen Stunden. <b>Median</b> = der mittlere Wert, wenn man alle Schränke der Größe nach sortiert – einzelne Ausreißer verziehen ihn nicht. <b>Mittelwert</b> = alle zusammengezählt ÷ Anzahl. Haken raus bei „zählt“ = Schrank wird nicht mitgerechnet (z. B. falsch gebucht).</div>
     ${body||'<div class="note">Noch keine Vergleichsschränke.</div>'}
-    <div class="pacts">${canNew?'<button class="btn small" id="rfNew">＋ Stückliste oben als neuen Typ anlegen</button>':''}<label class="btn small" for="rfImp">📥 Vergleichsdaten laden</label><input type="file" id="rfImp" accept=".json,application/json" hidden>${T.length?'<button class="btn small" id="rfExp">📤 Sichern</button>':''}</div></details>`;
+    <div class="pacts">${canNew?'<button class="btn small" id="rfNew">＋ Stückliste oben als neuen Typ anlegen</button>':''}<label class="btn small" for="rfImp">📥 Vergleichsdaten laden</label><input type="file" id="rfImp" accept=".json,.txt,application/json,text/plain" hidden>${T.length?'<button class="btn small" id="rfExp">📤 Sichern</button>':''}</div></details>`;
 }
 function refWire(body,upd){
   const num=v=>{ const n=parseFloat(String(v).replace(',','.')); return isNaN(n)?null:n; };
@@ -1937,7 +1937,7 @@ function refWire(body,upd){
   body.querySelector('#rfImp').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
     try{ const j=JSON.parse(await f.text()); const ts=(j.types||[]).filter(t=>t&&Array.isArray(t.sig)&&Array.isArray(t.rows)); if(!ts.length) throw 0;
       upd(cc=>{ cc.ref=cc.ref||[]; for(const t of ts){ const o={name:String(t.name||''),sig:t.sig.map(String),...(Array.isArray(t.parts)?{parts:t.parts.filter(x=>x&&x.k).map(x=>({k:String(x.k),t:String(x.t||x.k),...(x.q!=null?{q:+x.q}:{})}))}:{}),mA:t.mA==='avg'?'avg':'med',mV:t.mV==='avg'?'avg':'med',rows:t.rows.map(r=>({nr:String(r.nr||''),...(r.a!=null?{a:+r.a}:{}),...(r.v!=null?{v:+r.v}:{}),...(r.xa?{xa:true}:{}),...(r.xv?{xv:true}:{})}))}; const i=cc.ref.findIndex(x=>x.name===o.name); if(i>=0) cc.ref[i]=o; else cc.ref.push(o); } cc.refOpen=true; });
-      toast(`${ts.length} Vergleichstyp${ts.length>1?'en':''} geladen`); }catch(err){ toast('Datei nicht erkannt – bitte die Vergleichsdaten-Datei (.json) wählen'); } };
+      toast(`${ts.length} Vergleichstyp${ts.length>1?'en':''} geladen`); }catch(err){ toast('Datei nicht erkannt – bitte die Vergleichsdaten-Datei (.json oder .txt) wählen'); } };
   body.querySelector('#rfExp')?.addEventListener('click',()=>{ const b=new Blob([JSON.stringify({einsatzplanVergleich:1,types:getCab().ref||[]},null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='Vergleichsschraenke.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); });
   const det=body.querySelector('.rfs'); det?.addEventListener('toggle',()=>{ const cc=getCab(); cc.refOpen=det.open; setCab(cc); });
 }
