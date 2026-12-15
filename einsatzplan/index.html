@@ -728,6 +728,9 @@ table.grid thead th.cl{background:#475569;color:#fff}
 @media (max-width:760px){.xfer{grid-template-columns:1fr}.qrbox{margin:0 auto}}
 
 /* Montags-Erinnerung VP */
+.sc-pl:empty{display:none}.sc-pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));align-content:start;gap:8px 14px;margin:4px 0 12px;padding:10px 0 0;border-top:1px solid var(--line2);text-align:left}
+.plw{display:flex;flex-direction:column;gap:3px;min-width:0}.plwn{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plwr{display:flex;flex-wrap:wrap;gap:4px}.plwr .sab{font-size:11.5px;white-space:nowrap}
+.sab.plh{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--ink);font-weight:700}
 .upd.vpr{z-index:151}
 .upd.vpr .btn.small{white-space:nowrap}
 /* ---------- PRINT ---------- */
@@ -1014,8 +1017,8 @@ tr.pbad td{background:color-mix(in srgb,#ef4444 10%,transparent)}
 .sc-f{align-content:start}
 @supports (grid-template-rows:subgrid){
   .shop-grid{grid-auto-rows:auto;row-gap:0}
-  .shop-grid>.shop-c{display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:0;align-content:start;margin-bottom:14px}
-  .shop-grid>.shop-c .sc-a:empty{display:block;margin:0}
+  .shop-grid>.shop-c{display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:0;align-content:start;margin-bottom:14px}
+  .shop-grid>.shop-c .sc-a:empty,.shop-grid>.shop-c .sc-pl:empty{display:block;margin:0;padding:0;border:0}
 }
 @media (min-width:1200px){
   .shop-grid{grid-template-columns:repeat(var(--n),minmax(0,1fr));column-gap:10px}
