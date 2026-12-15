@@ -117,7 +117,7 @@ function matches(p){
   if(F.pp.size && !F.pp.has(pkey(p))) return false;
   if(F.status){
     const days=selDays();
-    if(F.status==='urlaub' && !days.some(d=>{const x=dayOf(p,d);return x&&ABSENCE.includes(x.s)&&x.s!=='K';})) return false;
+    if((F.status==='urlaub'||F.status==='plan') && !days.some(d=>{const x=dayOf(p,d);return x&&ABSENCE.includes(x.s)&&x.s!=='K';})) return false;
     if(F.status==='da' && !days.some(d=>present(p,d)>0)) return false;
     if(F.status==='nichtda' && days.filter(isWorkday).some(d=>present(p,d)>0)) return false;
   }
@@ -194,7 +194,7 @@ function buildFilters(){
   const fk=document.getElementById('fKW'); fk.append(chipEl('kw','__all','Alle'));
   KWS.forEach(k=>{const ds=daysOfKW(k); fk.append(chipEl('kw',k,`KW ${k} · ${fmt(ds[0])}–${fmt(ds.at(-1))}`));});
   const fs=document.getElementById('fStatus');
-  [['','Alle'],['urlaub','hat Urlaub/Abwesenheit'],['da','ist anwesend'],['nichtda','komplett abwesend']].forEach(([v,l])=>fs.append(chipEl('status',v,l)));
+  [['','Alle'],['urlaub','hat Urlaub/Abwesenheit'],['da','ist anwesend'],['nichtda','komplett abwesend'],['plan','📅 Planung']].forEach(([v,l])=>fs.append(chipEl('status',v,l)));
   filtersBuilt=true;
 }
 function syncFilters(){
@@ -2142,20 +2142,29 @@ function shopStats(ppl,wd){
 }
 const shopCls=p=>p>=85?'ok':p>=70?'mid':'low';
 function ring(pct,size,col){ return `<div class="ring ${shopCls(pct)}" style="--p:${Math.max(0,Math.min(100,pct))};--sz:${size}px${col?';--rc:'+col:''}"><b><span data-count="${pct}">${pct}</span><small>%</small></b></div>`; }
+/* Shopfloor-Umfang: bei Status „Planung“ zählen alle Mitarbeiter (Quote bleibt echt), gezeigt werden nur Bereiche mit geplanter Abwesenheit (Urlaub, T-ZUG, unbez., abwesend, ZA – nicht krank) an Arbeitstagen im Zeitraum */
+function shopScope(wd){ const plan=F.status==='plan'; let vis; if(plan){ F.status=''; try{ vis=visible(); } finally{ F.status='plan'; } } else vis=visible();
+  const away=p=>wd.some(d=>{ const x=dayOf(p,d); return x&&FREE.includes(x.s); });
+  let bs=(F.bereich.size?BEREICHE.filter(b=>F.bereich.has(b)):BEREICHE).filter(b=>vis.some(p=>p.bereich===b));
+  if(plan) bs=bs.filter(b=>vis.some(p=>p.bereich===b&&away(p)));
+  return {vis,bs,plan,away}; }
+/* geplante Abwesenheit eines Bereichs: Personen und Tage je Art */
+function planAbs(ppl,wd){ const t={}; let n=0; for(const p of ppl){ let any=false; for(const d of wd){ const x=dayOf(p,d); if(x&&FREE.includes(x.s)){ t[x.s]=(t[x.s]||0)+(x.h?.5:1); any=true; } } if(any) n++; } return {n,t}; }
+const PLAB={U:'Urlaub',TZ:'T-ZUG',UU:'unbez. Urlaub',AB:'abwesend',ZA:'Zeitausgl.'};
 function renderShop(anim){
-  const el=document.getElementById('shop'); const days=selDays(); const wd=days.filter(isWorkday); const vis=visible();
+  const el=document.getElementById('shop'); const days=selDays(); const wd=days.filter(isWorkday); const {vis,bs,plan}=shopScope(wd);
   const kws=[...new Set(days.map(isoWeek))]; const all=shopStats(vis,wd);
-  const bs=(F.bereich.size?BEREICHE.filter(b=>F.bereich.has(b)):BEREICHE).filter(b=>vis.some(p=>p.bereich===b));
   const firms=[...new Set(vis.map(p=>p.firma))].sort((a,b)=>vis.filter(p=>p.firma===b).length-vis.filter(p=>p.firma===a).length);
   const absTxt=a=>[['U','Urlaub'],['TZ','T-ZUG'],['UU','unbez. Urlaub'],['K','krank'],['AB','abwesend'],['ZA','Zeitausgl.']].filter(([k])=>a[k]>=0.05).map(([k,l])=>`<span class="sab s-${k}">Ø ${fmtN(Math.round(a[k]*10)/10)} ${l}</span>`).join('');
   const range=wd.length?`${WD[wdIdx(wd[0])]} ${fmt(wd[0])} – ${WD[wdIdx(wd.at(-1))]} ${fmt(wd.at(-1))}`:'–';
-  let h=`<div class="shop-top"><div><div class="shop-k">Shopfloor</div><h2>KW ${kws.length>3?kws[0]+' – KW '+kws.at(-1):kws.join(', ')}</h2><div class="note">${range} · ${wd.length} Arbeitstage${F.firma.size||F.bereich.size||F.q?' · gefiltert':''}</div></div><div class="shop-act"><button class="btn small primary" id="shopPpt" title="Aktuelle Ansicht als PowerPoint-Folie herunterladen">📊 PowerPoint</button><button class="btn small" id="shopFs">⛶ Vollbild</button></div></div>
+  let h=`<div class="shop-top"><div><div class="shop-k">Shopfloor</div><h2>KW ${kws.length>3?kws[0]+' – KW '+kws.at(-1):kws.join(', ')}</h2><div class="note">${range} · ${wd.length} Arbeitstage${F.firma.size||F.bereich.size||F.q?' · gefiltert':''}${plan?' · <b>📅 Planung: nur Bereiche mit geplanter Abwesenheit</b>':''}</div></div><div class="shop-act"><button class="btn small primary" id="shopPpt" title="Aktuelle Ansicht als PowerPoint-Folie herunterladen">📊 PowerPoint</button><button class="btn small" id="shopFs">⛶ Vollbild</button></div></div>
   <div class="shop-hero sr">${ring(all.pct,190)}<div class="sh-main"><div class="shop-k">Gesamtquote · alle Mitarbeiter</div><div class="sh-big"><span data-count="${all.pct}">${all.pct}</span> % anwesend</div>
     <div class="sh-sub">Ø <b>${fmtN(Math.round(all.avg*10)/10)}</b> von <b>${all.n}</b> Mitarbeitern pro Arbeitstag da · Ø ${fmtN(Math.round((all.n-all.avg)*10)/10)} fehlen</div><div class="sh-abs">${absTxt(all.abs)}</div></div>
     <div class="sh-firms">${firms.map(f=>{ const st=shopStats(vis.filter(p=>p.firma===f),wd); return `<div class="sf"><span class="dot" style="background:${FCOL[f]}"></span><span class="sfn">${esc(f)}</span><b>${st.n}</b><span class="sfp ${shopCls(st.pct)}">${st.pct} %</span></div>`; }).join('')}</div></div>
+  ${plan&&!bs.length?`<div class="panel section note" style="text-align:center;padding:28px">📅 Im gewählten Zeitraum ist in keinem Bereich eine Abwesenheit geplant.</div>`:''}
   <div class="shop-grid" style="--n:${Math.max(1,bs.length)}">${bs.map((b,i)=>{ const ppl=vis.filter(p=>p.bereich===b); const st=shopStats(ppl,wd); const fs=[...new Set(ppl.map(p=>p.firma))].sort((x,y)=>ppl.filter(p=>p.firma===y).length-ppl.filter(p=>p.firma===x).length);
     return `<div class="shop-c sr" style="--bc:${BCOL[b]};--d:${i*60}ms"><div class="sc-h"><b>${esc(b)}</b><span class="sc-r"><span class="cnt">${st.n} MA</span><button class="sc-ppt" data-b="${esc(b)}" title="Folie nur für ${esc(b)}">📊</button></span></div>
-      <div class="sc-m">${ring(st.pct,108,BCOL[b])}<div><div class="sc-n">Ø <b>${fmtN(Math.round(st.avg*10)/10)}</b> / ${st.n}</div><div class="note">anwesend pro Tag</div></div></div><div class="sh-abs sc-a">${absTxt(st.abs)}</div>
+      <div class="sc-m">${ring(st.pct,108,BCOL[b])}<div><div class="sc-n">Ø <b>${fmtN(Math.round(st.avg*10)/10)}</b> / ${st.n}</div><div class="note">anwesend pro Tag</div></div></div><div class="sh-abs sc-a">${plan?(()=>{ const pa=planAbs(ppl,wd); return `<span class="sab plh">📅 ${pa.n} ${pa.n===1?'Person':'Personen'} geplant weg</span>`+Object.entries(PLAB).filter(([k])=>pa.t[k]).map(([k,l])=>`<span class="sab s-${k}">${fmtN(pa.t[k])} ${pa.t[k]===1?'Tag':'Tage'} ${l}</span>`).join(''); })():absTxt(st.abs)}</div>
       <div class="sc-f">${fs.map(f=>{ const fp=ppl.filter(p=>p.firma===f); const fst=shopStats(fp,wd); return `<div class="sfr"><span class="dot" style="background:${FCOL[f]}"></span><span class="sfn">${esc(f)}</span><span class="sfb"><i style="width:${fst.pct}%;background:${FCOL[f]}"></i></span><b>${fp.length}</b><span class="sfp ${shopCls(fst.pct)}">${fst.pct} %</span></div>`; }).join('')}</div></div>`; }).join('')}</div>
   <div class="shop-days sr"><div class="shop-k">Anwesenheit pro Arbeitstag · alle Mitarbeiter</div><div class="sd-bars">${wd.map(d=>{ const pr=vis.reduce((t,p)=>t+present(p,d),0); const pc=vis.length?Math.round(pr/vis.length*100):0;
     return `<div class="sd ${d===todayISO()?'today':''}" title="${WD[wdIdx(d)]} ${fmt(d)}: ${fmtN(pr)} von ${vis.length} (${pc} %)"><span class="sdv">${pc}</span><i class="${shopCls(pc)}" style="height:${pc}%"></i><small>${WD[wdIdx(d)]}<br>${fmt(d).slice(0,6)}</small></div>`; }).join('')}</div></div>`;
@@ -2173,7 +2182,7 @@ async function shopPpt(only){
   const btn=document.getElementById('shopPpt'); if(btn){ btn.disabled=true; btn.textContent='⏳ Erstelle …'; }
   try{
     await loadPptx();
-    const days=selDays(), wd=days.filter(isWorkday), vis0=visible(), vis=only?vis0.filter(p=>p.bereich===only):vis0;
+    const days=selDays(), wd=days.filter(isWorkday), sc=shopScope(wd), vis0=sc.vis, vis=only?vis0.filter(p=>p.bereich===only):vis0;
     const kws=[...new Set(days.map(isoWeek))]; const kwT='KW '+(kws.length>3?kws[0]+' – KW '+kws.at(-1):kws.join(', '));
     const range=wd.length?`${WD[wdIdx(wd[0])]} ${fmt(wd[0])} – ${WD[wdIdx(wd.at(-1))]} ${fmt(wd.at(-1))} · ${wd.length} Arbeitstage`:'';
     const hx=c=>String(c||'#888888').replace('#','').slice(0,6).toUpperCase();
@@ -2210,7 +2219,7 @@ async function shopPpt(only){
     const yB=4.35;
     if(!only){
       // Bereichs-Kacheln
-      const bs=(F.bereich.size?BEREICHE.filter(b=>F.bereich.has(b)):BEREICHE).filter(b=>vis.some(p=>p.bereich===b));
+      const bs=sc.bs.filter(b=>vis.some(p=>p.bereich===b));
       const gap=0.15, W=(12.333-gap*(bs.length-1))/Math.max(1,bs.length), d=Math.min(1.3,W-0.4);
       bs.forEach((b,i)=>{ const x=0.5+i*(W+gap), ppl=vis.filter(p=>p.bereich===b), st=shopStats(ppl,wd), c=hx(BCOL[b]);
         sl.addShape('roundRect',{x,y:yB,w:W,h:2.85,fill:{color:'F9FAFB'},line:{color:LN,width:0.75},rectRadius:0.08});
