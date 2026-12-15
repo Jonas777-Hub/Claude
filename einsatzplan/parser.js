@@ -51,11 +51,23 @@ export async function parsePlanPdf(arrayBuffer, onProgress = () => {}) {
     const weeks = items.map(i => ({ i, m: i.s.match(/^Woche\s+(\d+)\s*-\s*(\d{1,2})\.?\s+([A-Za-zÄÖÜäöü]+)\s+(\d{4})/) })).filter(o => o.m)
       .map(({ i, m }) => ({ x: i.x, y: i.y, kw: +m[1], date: new Date(Date.UTC(+m[4], MONTHS[m[3].toLowerCase()], +m[2])) }))
       .sort((a, b) => a.x - b.x);
-    const mons = items.filter(i => /^Mo\.\s*\d+$/.test(i.s)).sort((a, b) => a.x - b.x);
-    if (!weeks.length || mons.length < 2) { if (pn === 1) throw new Error('In der PDF wurde keine Zeitachse („Woche … / Mo. …“) gefunden.'); continue; }
-    const DW = (mons[mons.length - 1].x - mons[0].x) / ((mons.length - 1) * 7);
-    const X0 = mons[0].x - 0.21 * DW;           // linke Kante des ersten Montags
+    let mons = items.filter(i => /^Mo\.\s*\d+$/.test(i.s)).sort((a, b) => a.x - b.x);
+    // neueres Format: Tageskopf „14.12.2026“ statt „Mo. 14“
+    const dates = items.map(i => ({ i, m: i.s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/) })).filter(o => o.m)
+      .map(({ i, m }) => ({ ...i, t: Date.UTC(+m[3], +m[2] - 1, +m[1]) })).sort((a, b) => a.x - b.x);
+    const byDate = !(weeks.length && mons.length >= 2) && weeks.length && dates.length >= 2;
+    if (!weeks.length || (mons.length < 2 && !byDate)) { if (pn === 1) throw new Error('In der PDF wurde keine Zeitachse („Woche …“ mit „Mo. 14“ oder „14.12.2026“) gefunden.'); continue; }
     const start = weeks[0].date;
+    let DW, X0;
+    if (byDate) {
+      const a = dates[0], b = dates[dates.length - 1];
+      DW = (b.x - a.x) / ((b.t - a.t) / 864e5);
+      X0 = a.x - 0.132 * DW - ((a.t - start.getTime()) / 864e5) * DW;   // linke Kante des ersten Tages
+      mons = dates;
+    } else {
+      DW = (mons[mons.length - 1].x - mons[0].x) / ((mons.length - 1) * 7);
+      X0 = mons[0].x - 0.21 * DW;           // linke Kante des ersten Montags
+    }
     const nDays = weeks.length * 7;
     const pageDays = Array.from({ length: nDays }, (_, k) => iso(new Date(start.getTime() + k * 864e5)));
     if (!days) days = pageDays;
@@ -84,7 +96,7 @@ export async function parsePlanPdf(arrayBuffer, onProgress = () => {}) {
 
     rowNums.forEach((rn, ri) => {
       const yTop = rn.y - 3.2, yBot = ri + 1 < rowNums.length ? rowNums[ri + 1].y - 3.2 : rn.y + 3;
-      const rowItems = items.filter(i => i.y >= yTop && i.y < yBot);
+      const rowItems = items.filter(i => i.y >= yTop && i.y < yBot && i.y > headY + 0.5);   // Kopfzeile nie mitnehmen
       const line = rowItems.filter(i => Math.abs(i.y - rn.y) < 1.2 && i.x < dayAreaX).sort((a, b) => a.x - b.x);
       const pick = (a, b) => line.filter(i => i.x >= a - 1 && i.x < b - 1).map(i => i.s).join(' ').trim();
       const pnrNach = pick(rn.x + rn.w + 1, cVor);
@@ -110,9 +122,11 @@ export async function parsePlanPdf(arrayBuffer, onProgress = () => {}) {
         for (let k = 0; k < nDays * 2; k++) {
           const x = X0 + (k + 0.5) * DW / 2;
           const xs = [-1.6, -0.8, 0, 0.8, 1.6].map(o => x + o * DW / 10.03);
-          const fill = vote(xs.flatMap(xx => [[xx, ly - 1.95], [xx, ly - 1.3], [xx, ly - 0.6]]), PALETTE, 45);
-          const kind = fill === 'work' || fill === 'other' || fill === 'abs' ? fill : null;
-          const strip = kind === 'abs' ? vote(xs.map(xx => [xx, ly + 0.3]), STRIPS, 60) : null;
+          // Balkenfarbe: nur Balken-Farben zählen (der graue Balkenrand ist kein Hintergrund), mind. 4 von 15 Punkten
+          const fc = {}; for (const xx of xs) for (const dy of [-1.95, -1.3, -0.6]) { const n = nearest(px(xx, ly + dy), PALETTE, 45); if (n === 'work' || n === 'other' || n === 'abs') fc[n] = (fc[n] || 0) + 1; }
+          let kind = null, kn = 3; for (const k in fc) if (fc[k] > kn) { kind = k; kn = fc[k]; }
+          // Statusstreifen: unter dem Balken (älteres Format) oder im Balken unten (neueres Format)
+          const strip = kind === 'abs' ? (() => { const a = vote(xs.map(xx => [xx, ly + 0.3]), STRIPS, 60), b = vote(xs.map(xx => [xx, ly - 0.6]), STRIPS.filter(x => x[0] !== 'offen'), 60); return a && a !== 'offen' ? a : b || a; })() : null;
           slots.push(kind ? { kind, strip } : null);
         }
         // Läufe bilden und Beschriftung zuordnen
