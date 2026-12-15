@@ -2151,6 +2151,14 @@ function shopScope(wd){ const plan=F.status==='plan'; let vis; if(plan){ F.statu
 /* geplante Abwesenheit eines Bereichs: Personen und Tage je Art */
 function planAbs(ppl,wd){ const t={}; let n=0; for(const p of ppl){ let any=false; for(const d of wd){ const x=dayOf(p,d); if(x&&FREE.includes(x.s)){ t[x.s]=(t[x.s]||0)+(x.h?.5:1); any=true; } } if(any) n++; } return {n,t}; }
 const PLAB={U:'Urlaub',TZ:'T-ZUG',UU:'unbez. Urlaub',AB:'abwesend',ZA:'Zeitausgl.'};
+/* wer fehlt geplant: je Person Tage je Art, zusammenhängende Arbeitstage als Zeitraum */
+function planWho(ppl,wd){ const out=[];
+  for(const p of ppl){ const runs=[]; let tot=0;
+    for(let i=0;i<wd.length;i++){ const d=wd[i], x=dayOf(p,d); if(!x||!FREE.includes(x.s)) continue; tot+=x.h?.5:1; const k=x.s+(x.h?'½':''); const last=runs.at(-1);
+      if(last&&last.k===k&&last.i===i-1){ last.to=d; last.i=i; last.n+=x.h?.5:1; } else runs.push({k,s:x.s,h:!!x.h,from:d,to:d,i,n:x.h?.5:1}); }
+    if(runs.length) out.push({p,tot,runs}); }
+  return out.sort((a,b)=>b.tot-a.tot||a.p.nach.localeCompare(b.p.nach,'de')); }
+const rTxt=r=>r.from===r.to?`${WD[wdIdx(r.from)]} ${fmt(r.from)}`:`${WD[wdIdx(r.from)]}–${WD[wdIdx(r.to)]} ${fmt(r.from).slice(0,3)}–${fmt(r.to)}`;
 function renderShop(anim){
   const el=document.getElementById('shop'); const days=selDays(); const wd=days.filter(isWorkday); const {vis,bs,plan}=shopScope(wd);
   const kws=[...new Set(days.map(isoWeek))]; const all=shopStats(vis,wd);
@@ -2165,7 +2173,7 @@ function renderShop(anim){
   <div class="shop-grid" style="--n:${Math.max(1,bs.length)}">${bs.map((b,i)=>{ const ppl=vis.filter(p=>p.bereich===b); const st=shopStats(ppl,wd); const fs=[...new Set(ppl.map(p=>p.firma))].sort((x,y)=>ppl.filter(p=>p.firma===y).length-ppl.filter(p=>p.firma===x).length);
     return `<div class="shop-c sr" style="--bc:${BCOL[b]};--d:${i*60}ms"><div class="sc-h"><b>${esc(b)}</b><span class="sc-r"><span class="cnt">${st.n} MA</span><button class="sc-ppt" data-b="${esc(b)}" title="Folie nur für ${esc(b)}">📊</button></span></div>
       <div class="sc-m">${ring(st.pct,108,BCOL[b])}<div><div class="sc-n">Ø <b>${fmtN(Math.round(st.avg*10)/10)}</b> / ${st.n}</div><div class="note">anwesend pro Tag</div></div></div><div class="sh-abs sc-a">${plan?(()=>{ const pa=planAbs(ppl,wd); return `<span class="sab plh">📅 ${pa.n} ${pa.n===1?'Person':'Personen'} geplant weg</span>`+Object.entries(PLAB).filter(([k])=>pa.t[k]).map(([k,l])=>`<span class="sab s-${k}">${fmtN(pa.t[k])} ${pa.t[k]===1?'Tag':'Tage'} ${l}</span>`).join(''); })():absTxt(st.abs)}</div>
-      <div class="sc-f">${fs.map(f=>{ const fp=ppl.filter(p=>p.firma===f); const fst=shopStats(fp,wd); return `<div class="sfr"><span class="dot" style="background:${FCOL[f]}"></span><span class="sfn">${esc(f)}</span><span class="sfb"><i style="width:${fst.pct}%;background:${FCOL[f]}"></i></span><b>${fp.length}</b><span class="sfp ${shopCls(fst.pct)}">${fst.pct} %</span></div>`; }).join('')}</div></div>`; }).join('')}</div>
+      <div class="sc-pl">${plan?`${planWho(ppl,wd).map(w=>`<div class="plw"><span class="plwn">${esc(w.p.nach)}, ${esc(w.p.vor)}</span><span class="plwr">${w.runs.map(r=>`<span class="sab s-${r.s}">${r.h?'½ ':''}${PLAB[r.s]} · ${rTxt(r)}</span>`).join('')}</span></div>`).join('')}`:''}</div><div class="sc-f">${fs.map(f=>{ const fp=ppl.filter(p=>p.firma===f); const fst=shopStats(fp,wd); return `<div class="sfr"><span class="dot" style="background:${FCOL[f]}"></span><span class="sfn">${esc(f)}</span><span class="sfb"><i style="width:${fst.pct}%;background:${FCOL[f]}"></i></span><b>${fp.length}</b><span class="sfp ${shopCls(fst.pct)}">${fst.pct} %</span></div>`; }).join('')}</div></div>`; }).join('')}</div>
   <div class="shop-days sr"><div class="shop-k">Anwesenheit pro Arbeitstag · alle Mitarbeiter</div><div class="sd-bars">${wd.map(d=>{ const pr=vis.reduce((t,p)=>t+present(p,d),0); const pc=vis.length?Math.round(pr/vis.length*100):0;
     return `<div class="sd ${d===todayISO()?'today':''}" title="${WD[wdIdx(d)]} ${fmt(d)}: ${fmtN(pr)} von ${vis.length} (${pc} %)"><span class="sdv">${pc}</span><i class="${shopCls(pc)}" style="height:${pc}%"></i><small>${WD[wdIdx(d)]}<br>${fmt(d).slice(0,6)}</small></div>`; }).join('')}</div></div>`;
   el.innerHTML=h; reveal(el);
