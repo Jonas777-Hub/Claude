@@ -1,5 +1,5 @@
 // Offline-Cache und Klick auf Mitteilungen
-const CACHE = 'rudel-v5';
+const CACHE = 'rudel-v6';
 const FILES = ['./', 'index.html', 'app.js', 'logic.js', 'cloud.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {

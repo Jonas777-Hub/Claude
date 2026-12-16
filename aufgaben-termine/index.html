@@ -82,6 +82,23 @@
     .tick.pending { border-color: var(--warn); color: var(--warn); }
     .task.alldone { opacity: .55; }
     .task.alldone .title { text-decoration: line-through; }
+    /* Aufgaben nach Tagen */
+    .days { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+    .daybox { background: var(--card); border-radius: 16px; border: 1px solid var(--line); overflow: hidden; }
+    .dayhead { width: 100%; display: flex; align-items: center; gap: 8px; padding: 14px; border: 0; background: none; color: inherit; font-size: 16px; text-align: left; }
+    .dayhead .arrow { font-size: 22px; line-height: 1; color: var(--brand); transition: transform .15s; width: 14px; }
+    .daybox.open .dayhead .arrow { transform: rotate(90deg); }
+    .daybody { padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; }
+    .daybody .card { box-shadow: none; border: 1px solid var(--line); margin: 0; }
+    .trow .emoji { font-size: 24px; width: 34px; text-align: center; flex: none; }
+    .trow.alldone { opacity: .55; } .trow.alldone .title { text-decoration: line-through; }
+    .tu0 { color: var(--ok); } .tu1 { color: var(--warn); } .tu2 { color: #F97316; } .tu3 { color: var(--bad); font-weight: 600; }
+    .checks { display: flex; gap: 6px; flex: none; }
+    .ck { width: 34px; height: 34px; border-radius: 50%; border: 2.5px solid var(--c, var(--brand)); background: transparent; color: var(--c, var(--brand)); font-weight: 700; font-size: 14px; display: grid; place-items: center; padding: 0; }
+    .ck.big { width: 40px; height: 40px; font-size: 20px; }
+    .ck.done { background: var(--ok); border-color: var(--ok); color: #fff; }
+    .ck.pending { border-color: var(--warn); color: var(--warn); }
+    .addday { border: 1.5px dashed var(--line); background: none; color: var(--brand); border-radius: 12px; padding: 12px; font-size: 15px; font-weight: 600; }
     .checklist { margin: 8px 0 0 50px; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
 
     /* Termin */

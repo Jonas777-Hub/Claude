@@ -29,7 +29,7 @@ const TEMPLATES = [
 // ---------- Zustand ----------
 const blank = () => ({ v: 1, members: [], events: [], tasks: [], done: [], rewards: [], redeemed: [], sent: {}, settings: { me: 'all', theme: 'auto' } });
 let S = load();
-const ui = { tab: 'heute', who: S.settings.me, calMode: 'monat', calMonth: today().slice(0, 7), sel: today(), showDone: false, taskWho: 'all' };
+const ui = { tab: 'heute', who: S.settings.me, calMode: 'monat', calMonth: today().slice(0, 7), sel: today(), showDone: false, taskWho: 'all', taskMode: 'tage', openDays: new Set([today()]) };
 
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v) return { ...blank(), ...s, settings: { ...blank().settings, ...s.settings } }; } catch { /* leer */ }
@@ -282,8 +282,8 @@ function eventCard(e) {
 }
 
 function deadlineTasksOn(d) {
-  // Nicht-tägliche Aufgaben am Fälligkeitstag im Kalender zeigen
-  return S.tasks.filter((t) => !t.paused && !['daily', 'weekdays'].includes(t.freq.type)).map((t) => {
+  // Nur Aufgaben, bei denen „Im Kalender anzeigen“ an ist, am Fälligkeitstag zeigen
+  return S.tasks.filter((t) => !t.paused && t.inCal).map((t) => {
     const p = periodOf(t, d);
     return p && p.deadline === d ? { t, p } : null;
   }).filter(Boolean);
@@ -342,6 +342,8 @@ function viewKalender() {
 
 function viewAufgaben() {
   const who = ui.taskWho;
+  const seg = `<div class="seg">${[['tage', 'Nach Tagen'], ['alle', 'Alle Aufgaben']].map(([k, l]) => `<button class="${ui.taskMode === k ? 'on' : ''}" data-act="taskmode" data-id="${k}">${l}</button>`).join('')}</div>`;
+  if (ui.taskMode !== 'alle') return ['Aufgaben', 'Tippe auf einen Tag', `${whoChips(who, 'taskwho')}${seg}${taskDays(who)}`];
   const list = S.tasks.filter((t) => who === 'all' || t.assign.ids.includes(who));
   const groups = {};
   for (const t of list) (groups[t.cat || 'sonstiges'] ||= []).push(t);
@@ -355,7 +357,57 @@ function viewAufgaben() {
       <div class="small muted ellipsis">${esc(freqLabel(t.freq))} · ${t.assign.mode === 'rotate' ? `abwechselnd, jetzt: ${now.map((m) => esc(m.name)).join('')}` : t.assign.mode === 'any' ? 'einer reicht' : 'jeder'}${t.remind?.on !== false ? ` · 🔔 ${esc(t.remind?.time || '17:00')}` : ''}</div></div>
       <div class="row" style="gap:2px">${ms.map((m) => av(m, 'sm')).join('')}</div></div>`;
   }).join('')}</div>`).join('');
-  return ['Aufgaben', `${S.tasks.length} Aufgaben`, `${whoChips(who, 'taskwho')}${html || '<div class="card empty" style="margin-top:10px">Noch keine Aufgaben. Tippe auf <b>+</b>.</div>'}`];
+  return ['Aufgaben', `${S.tasks.length} Aufgaben`, `${whoChips(who, 'taskwho')}${seg}${html || '<div class="card empty" style="margin-top:10px">Noch keine Aufgaben. Tippe auf <b>+</b>.</div>'}`];
+}
+
+// Aufgaben nach Tagen: Heute (alles, was gerade offen ist) und die nächsten Tage (was dann fällig wird)
+function taskDays(who) {
+  const t = today();
+  const seen = new Set();
+  const out = [];
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(t, i);
+    let insts = instancesOn(S, d).filter((x) => who === 'all' || x.members.includes(who));
+    if (i > 0) insts = insts.filter((x) => x.period.deadline === d);
+    insts = insts.filter((x) => !seen.has(x.task.id + '|' + x.period.key));
+    insts.forEach((x) => seen.add(x.task.id + '|' + x.period.key));
+    const isDone = (x) => (who === 'all' || x.task.assign.mode === 'any' ? x.allDone : x.status[who] === 'done');
+    const open = insts.filter((x) => !isDone(x)).sort((a, b) => a.daysLeft - b.daysLeft || (b.task.priority === 'high') - (a.task.priority === 'high'));
+    const done = insts.filter(isDone);
+    const isOpen = ui.openDays.has(d);
+    const name = i === 0 ? 'Heute' : i === 1 ? 'Morgen' : WD_LONG[weekday(d)];
+    const badge = open.length ? `<span class="pill ${i === 0 ? 'u2' : 'u1'}">${open.length} offen</span>` : insts.length ? '<span class="pill u0">alles erledigt ✓</span>' : '<span class="small muted">frei</span>';
+    out.push(`<div class="daybox ${isOpen ? 'open' : ''}">
+      <button class="dayhead" data-act="day" data-id="${d}"><span class="arrow">›</span><b>${name}</b><span class="small muted">${WD[weekday(d)]}, ${fmtDate(d)}</span><span class="grow"></span>${badge}</button>
+      ${isOpen ? `<div class="daybody">${[...open, ...done].map((x) => taskRow(x, who, isDone(x), i > 0)).join('') || '<div class="small muted" style="padding:6px 4px">Noch nichts für diesen Tag.</div>'}
+        <button class="addday" data-act="day-add" data-id="${d}">+ Aufgabe für ${i === 0 ? 'heute' : i === 1 ? 'morgen' : name} hinzufügen</button></div>` : ''}
+    </div>`);
+  }
+  return `<div class="days">${out.join('')}</div>`;
+}
+
+function taskRow(inst, who, done, later) {
+  const t = inst.task;
+  const u = urgency(inst);
+  let ms = t.assign.mode === 'any' ? [] : inst.members.filter((m) => who === 'all' || m === who);
+  const checks = t.assign.mode === 'any' || ms.length <= 1
+    ? (() => {
+      const mid = t.assign.mode === 'any' ? (inst.members.includes(S.settings.me) ? S.settings.me : (who !== 'all' && inst.members.includes(who) ? who : inst.members[0])) : ms[0];
+      const st = t.assign.mode === 'any' ? (inst.allDone ? 'done' : 'open') : inst.status[mid];
+      return mid ? `<button class="ck big ${st}" aria-label="Abhaken" data-act="tick" data-task="${t.id}" data-period="${inst.period.key}" data-member="${mid}">${st === 'done' ? '✓' : st === 'pending' ? '⏳' : ''}</button>` : '';
+    })()
+    : ms.map((mid) => {
+      const m = member(mid); if (!m) return '';
+      const st = inst.status[mid];
+      return `<button class="ck ${st}" style="--c:${m.color}" aria-label="${esc(m.name)} abhaken" data-act="tick" data-task="${t.id}" data-period="${inst.period.key}" data-member="${mid}">${st === 'done' ? '✓' : st === 'pending' ? '⏳' : esc((m.avatar || m.name[0] || '?'))}</button>`;
+    }).join('');
+  const when = done ? 'Erledigt' : later ? (t.freq.type === 'once' ? 'Fällig' : freqLabel(t.freq)) : inst.daysLeft < 0 ? `${-inst.daysLeft} T. überfällig` : inst.daysLeft === 0 ? (inst.length > 1 ? 'Letzter Tag' : 'Heute') : inst.daysLeft === 1 ? 'Noch 1 Tag' : `Noch ${inst.daysLeft} Tage`;
+  const names = inst.members.map(member).filter(Boolean).map((m) => esc(m.name)).join(', ');
+  return `<div class="card row trow ${done ? 'alldone' : ''}" data-act="task-edit" data-id="${t.id}">
+    <div class="emoji">${esc(t.emoji || '📌')}</div>
+    <div class="grow"><div class="title ellipsis">${t.priority === 'high' ? '❗ ' : ''}${esc(t.title)}</div>
+      <div class="small ellipsis"><span class="${done ? 'muted' : 'tu' + u}">${when}</span><span class="muted">${names && S.members.length > 1 ? ' · ' + names : ''}</span></div></div>
+    <div class="checks">${checks}</div></div>`;
 }
 
 function viewFamilie() {
@@ -649,6 +701,7 @@ function openTask(task, preset) {
         <div class="line f-weekdays"><div class="wdpick" style="flex:1">${WD.map((w, i) => `<label><input type="checkbox" name="wd" value="${i}" ${t.freq.weekdays.includes(i) ? 'checked' : ''}><span>${w}</span></label>`).join('')}</div></div>
         <label class="f-once">Erledigen bis<input type="date" name="onceDate" value="${t.freq.date}"></label>
         <label>Startet am<input type="date" name="start" value="${t.start}"></label>
+        <label><span>Im Kalender anzeigen<br><span class="small muted">Aus: steht nur unter Aufgaben</span></span>${sw('inCal', !!t.inCal)}</label>
       </div>
       <div class="hint" id="freq-hint"></div>
 
@@ -692,7 +745,7 @@ function openTask(task, preset) {
         checklist: fd.get('checklist').split('\n').map((x) => x.trim()).filter(Boolean),
         priority: fd.has('high') ? 'high' : 'normal', points: Number(fd.get('points')) || 0, needsApproval: fd.has('needsApproval'), paused: fd.has('paused'),
         freq: { type, every: Number(fd.get('every')) || 1, dueWeekday: Number(fd.get('dueWeekday')), dueDay: fd.get('dueDay'), weekdays, date: fd.get('onceDate') || today() },
-        assign: { mode: ids.length > 1 ? fd.get('mode') : 'each', ids }, start: fd.get('start') || today(),
+        assign: { mode: ids.length > 1 ? fd.get('mode') : 'each', ids }, start: fd.get('start') || today(), inCal: fd.has('inCal'),
         remind: { on: fd.has('remindOn'), time: fd.get('remindTime') || '17:00', daysBefore: fd.get('daysBefore') },
       };
       const cur = task && S.tasks.find((x) => x.id === task.id);
@@ -882,6 +935,9 @@ document.addEventListener('click', async (e) => {
   switch (act) {
     case 'who': ui.who = id; render(); break;
     case 'taskwho': ui.taskWho = id; render(); break;
+    case 'taskmode': ui.taskMode = id; render(); break;
+    case 'day': ui.openDays.has(id) ? ui.openDays.delete(id) : ui.openDays.add(id); render(); break;
+    case 'day-add': openTask(null, { freq: { type: 'once', date: id }, start: id }); break;
     case 'tick': toggleDone(el.dataset.task, el.dataset.period, el.dataset.member); break;
     case 'approve': approve(id, true); toast('Bestätigt ✓'); break;
     case 'reject': approve(id, false); break;
@@ -973,6 +1029,6 @@ setInterval(checkReminders, 30000);
 let lastDay = today();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
-  if (today() !== lastDay) { lastDay = today(); ui.sel = today(); }
+  if (today() !== lastDay) { lastDay = today(); ui.sel = today(); ui.openDays = new Set([today()]); }
   render(); checkReminders();
 });
