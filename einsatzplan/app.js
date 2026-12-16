@@ -2210,7 +2210,7 @@ function importantInfo(vis,MIN=5){ const t=todayISO(), i=DAYS.indexOf(t), OF=own
   const away=(p,d)=>{ const x=dayOf(p,d); return x&&FREE.includes(x.s)&&!x.h; };
   for(const p of vis.filter(p=>OF.has(p.firma)&&present(p,t)>0)){
     let j=i+1,n=0; for(;j<DAYS.length;j++){ const d=DAYS[j]; if(!isWorkday(d)) continue; if(away(p,d)) n++; else break; }
-    if(n>=MIN) out.push({p,k:'last',txt:`heute letzter Tag – ${j<DAYS.length?'zurück '+WD[wdIdx(DAYS[j])]+' '+fmt(DAYS[j]):'zurück nach dem '+fmt(DAYS.at(-1))}`});
+    if(n>=MIN) out.push({p,k:'last',txt:`heute letzter Tag – ${j<DAYS.length?'zurück '+WD[wdIdx(DAYS[j])]+' '+fmt(DAYS[j]):'zurück nach dem '+fmt(DAYS.at(-1))} (${j<DAYS.length?'':'mind. '}${n} Arbeitstage weg)`});
     let k=i-1,m=0; for(;k>=0;k--){ const d=DAYS[k]; if(!isWorkday(d)) continue; if(away(p,d)) m++; else break; }
     if(m>=MIN) out.push({p,k:'back',txt:`ab heute wieder da (${m} Arbeitstage weg)`}); }
   return out.sort((a,b)=>a.k.localeCompare(b.k)||a.p.nach.localeCompare(b.p.nach,'de')); }
@@ -2225,6 +2225,13 @@ function planInfoDialog(only){ const days=selDays(), wd=days.filter(isWorkday), 
   bg.querySelector('#piGo').onclick=()=>{ const on=[...bg.querySelectorAll('.piC:checked')].map(c=>imp[+c.value]);
     const notes=bg.querySelector('#piN').value.split('\n').map(x=>x.trim()).filter(Boolean); closeModal(true); shopPpt(only,{imp:on,notes}); }; }
 /* Planung-Folie(n): links bis zu 6 Bereichs-Blasen mit den geplant Abwesenden (nur „abwesend“ + Zeitraum), rechts „Heute abwesend“ */
+/* Textlauf (pptxgenjs-Runs) so verkleinern, dass er in w × h Zoll passt – PowerPoint wendet „Text verkleinern“ erst beim Bearbeiten an */
+function fitRuns(runs,w,h){ let lines=[],cur=[]; for(const r of runs){ cur.push(r); if(r.options?.breakLine){ lines.push(cur); cur=[]; } } if(cur.length) lines.push(cur);
+  const need=sc=>lines.reduce((t,l)=>{ const fs=Math.max(...l.map(r=>(r.options?.fontSize||10)))*sc; const len=l.reduce((n,r)=>n+String(r.text).length,0);
+    const wl=Math.max(1,Math.ceil(len*fs*0.53/((w-0.1)*72))); return t+wl*fs*1.25+Math.max(...l.map(r=>r.options?.paraSpaceBefore||0))*sc; },0);
+  let sc=1; while(sc>0.45&&need(sc)>(h-0.1)*72) sc-=0.03;
+  if(sc<1) for(const r of runs){ if(r.options){ r.options.fontSize=Math.round((r.options.fontSize||10)*sc*10)/10; if(r.options.paraSpaceBefore) r.options.paraSpaceBefore=Math.round(r.options.paraSpaceBefore*sc); } }
+  return runs; }
 function planPptSlides(pptx,vis,wd,bs,kwT,range,hx,info={}){ const imp=info.imp||[], notes=info.notes||[];
   const F0='Calibri', INK='1F2937', MUT='6B7280', LN='E5E7EB', RED='DC2626', MAXL=12, PERS=6;
   const cards=[]; let tot=0, days=0;
@@ -2252,7 +2259,7 @@ function planPptSlides(pptx,vis,wd,bs,kwT,range,hx,info={}){ const imp=info.imp|
       sl.addShape('line',{x:x+0.18,y:y+0.66,w:cw-0.36,h:0,line:{color:LN,width:0.75}});
       const t=[]; c.w.forEach((w,k)=>{ t.push({text:`${w.p.nach}, ${w.p.vor}`,options:{bold:true,color:INK,fontSize:9.5,breakLine:true}});
         w.runs.forEach((r,j)=>t.push({text:absTxtR(r),options:{color:RED,fontSize:8,breakLine:j<w.runs.length-1||k<c.w.length-1}})); });
-      sl.addText(t,{x:x+0.14,y:y+0.72,w:cw-0.28,h:ch-0.8,fontFace:F0,valign:'top',align:'left',fit:'shrink',paraSpaceAfter:1});
+      sl.addText(fitRuns(t,cw-0.28,ch-0.8),{x:x+0.14,y:y+0.72,w:cw-0.28,h:ch-0.8,fontFace:F0,valign:'top',align:'left',fit:'shrink',paraSpaceAfter:1});
     });
     // rechts: heute abwesend
     const RX=7.95, RW=2.75; sl.addShape('roundRect',{x:RX,y:Y0,w:RW,h:GH,fill:{color:'FEF2F2'},line:{color:'FCA5A5',width:1},rectRadius:0.18});
@@ -2263,7 +2270,7 @@ function planPptSlides(pptx,vis,wd,bs,kwT,range,hx,info={}){ const imp=info.imp|
     else if(!ta.out.length) rt.push({text:'Heute sind alle da.',options:{color:MUT,fontSize:11}});
     else { let last=null; ta.out.forEach((o,k)=>{ if(o.p.bereich!==last){ last=o.p.bereich; rt.push({text:(last||'ohne Bereich').toUpperCase(),options:{bold:true,fontSize:8.5,color:hx(BCOL[last]),charSpacing:1,breakLine:true,paraSpaceBefore:k?5:0}}); }
       rt.push({text:`${o.p.nach}, ${o.p.vor}${o.h?'  (½ Tag)':''}`,options:{color:INK,fontSize:10.5,breakLine:k<ta.out.length-1}}); }); }
-    sl.addText(rt,{x:RX+0.15,y:Y0+0.8,w:RW-0.3,h:GH-0.9,fontFace:F0,valign:'top',align:'left',fit:'shrink'});
+    sl.addText(fitRuns(rt,RW-0.3,GH-0.9),{x:RX+0.15,y:Y0+0.8,w:RW-0.3,h:GH-0.9,fontFace:F0,valign:'top',align:'left',fit:'shrink'});
     // ganz rechts: wichtig (angehakte Vorschläge + eigene Infos)
     { const items=[...imp.map(x=>({h:`${x.p.nach}, ${x.p.vor}`,s:(x.p.bereich?x.p.bereich+' · ':'')+x.txt,k:x.k})),...notes.map(n=>({h:n,s:'',k:'note'}))];
       const bx=RX+RW+0.18, by=Y0, bw=12.83-bx, bh=GH;
@@ -2271,8 +2278,8 @@ function planPptSlides(pptx,vis,wd,bs,kwT,range,hx,info={}){ const imp=info.imp|
       sl.addText('⚠ WICHTIG',{x:bx+0.15,y:by+0.1,w:bw-0.3,h:0.3,fontFace:F0,fontSize:12,bold:true,color:'B45309',charSpacing:2});
       sl.addShape('line',{x:bx+0.15,y:by+0.45,w:bw-0.3,h:0,line:{color:'FCD34D',width:0.75}});
       const it=[]; if(!items.length) it.push({text:'Keine besonderen Infos.',options:{color:MUT,fontSize:10}});
-      items.forEach((o,k)=>{ const last=k===items.length-1; it.push({text:o.h,options:{bold:true,color:INK,fontSize:10,breakLine:!!o.s||!last,paraSpaceBefore:k?6:0}}); if(o.s) it.push({text:o.s,options:{color:o.k==='back'?'047857':'B45309',fontSize:8.5,breakLine:!last}}); });
-      sl.addText(it,{x:bx+0.15,y:by+0.52,w:bw-0.3,h:bh-0.6,fontFace:F0,valign:'top',align:'left',fit:'shrink'}); }
+      items.forEach((o,k)=>{ const last=k===items.length-1; it.push({text:o.h,options:{bold:true,color:INK,fontSize:10,breakLine:!!o.s||!last,paraSpaceBefore:k?6:0}}); if(o.s) it.push({text:o.s,options:{color:o.k==='note'?'B45309':'047857',fontSize:8.5,breakLine:!last}}); });
+      sl.addText(fitRuns(it,bw-0.3,bh-0.6),{x:bx+0.15,y:by+0.52,w:bw-0.3,h:bh-0.6,fontFace:F0,valign:'top',align:'left',fit:'shrink'}); }
     sl.addText('Übersicht ohne Art der Abwesenheit · Quelle: Einsatzplan · Stand '+new Date().toLocaleDateString('de-DE'),{x:0.5,y:7.1,w:12,h:0.25,fontFace:F0,fontSize:9,color:'9CA3AF'});
   });
 }
