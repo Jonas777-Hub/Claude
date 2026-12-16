@@ -818,6 +818,16 @@ table.grid thead th.cl{background:#475569;color:#fff}
 /* eigenes Personal: Ort, Datum und Unterschrift Mitarbeiter in einer Zeile (kein Teamleiter) */
 #printArea .sig2 div{border-top:none;padding-top:0}
 #printArea .sig2 span{display:block;border-bottom:1px solid #000;min-height:6mm;font-size:10pt;margin-bottom:1mm}
+#printArea .sig2{gap:10mm}
+#printArea .prest{display:grid;grid-template-columns:1.25fr 1fr 1.3fr 1fr;align-items:center;gap:0;margin:3mm 0 0;border:1px solid #c9ccd3;border-radius:2mm;overflow:hidden;font-size:9pt}
+#printArea .prest>div{padding:1.8mm 2.5mm;border-left:1px solid #e1e3e8}
+#printArea .prest>div:first-child{border-left:none}
+#printArea .prest .prk{font-size:7.5pt;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:#333;background:#f1f2f5;align-self:stretch;display:flex;align-items:center}
+#printArea .prest span{display:block;font-size:7pt;color:#666;text-transform:uppercase;letter-spacing:.05em}
+#printArea .prest b{font-size:12pt}
+#printArea .prest>div:last-child{background:#eef6ff}
+#printArea .prest>div:last-child b{color:#1d4ed8}
+#printArea .prest .neg b{color:#b91c1c}
 /* lange Einzelblätter (viele Einträge/Wochen) enger setzen, damit Unterschriften auf derselben Seite bleiben */
 #printArea .tight .ptab td{padding:1.2mm 2.5mm;font-size:9pt;line-height:1.2}
 #printArea .tight .pcal{margin:2.5mm 0}

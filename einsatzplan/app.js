@@ -587,6 +587,11 @@ function printTitle(people,days,firms){
   else { const fs=[...new Set(people.map(p=>p.firma))]; if(fs.length===1) who=fs[0]; }
   return ['Urlaubsliste',who,kw].filter(Boolean).join('_').replace(/[\\/:*?"<>|]+/g,'').replace(/\s+/g,'-'); }
 /* Einzelblatt höher als eine A4-Seite (viele Einträge/Wochen)? Dann vorm Drucken verkleinern, damit Unterschriften nicht abgeschnitten werden */
+/* Resturlaub lt. VP-Auswertung: „Stand Urlaub“ (inkl. Übertrag) und „Urlaub bestätigt ab heute (laufendes Jahr)“ → noch zu verplanen */
+function restBox(p){ const i=p.info||{}; if(i.urlaub==null&&i.urlaubBest==null) return '';
+  const best=i.urlaubBest??0, has=i.urlaub!=null, rest=has?Math.round((i.urlaub-best)*100)/100:null;
+  return `<div class="prest"><div class="prk">Resturlaub lt. VP-Auswertung${state?.data?.stand?` · Stand ${esc(state.data.stand)}`:''}</div>
+    <div><span>Stand Urlaub</span>${has?`<b>${fmtN(i.urlaub)}</b> Tage`:'<b>–</b> <small>nicht in der VP</small>'}</div><div><span>davon schon genehmigt (ab Stand, lfd. Jahr)</span><b>${fmtN(best)}</b> Tage</div><div class="${rest<0?'neg':''}"><span>noch zu verplanen</span>${has?`<b>${fmtN(rest)}</b> Tage`:'<b>–</b>'}</div></div>`; }
 function fitSlips(pa){ const sl=[...pa.querySelectorAll('.pslip')]; if(!sl.length) return;
   const mm=96/25.4, st=pa.style.cssText; pa.style.cssText='display:block;position:absolute;left:-10000px;top:0;width:182mm;visibility:hidden;font-size:11pt;color:#000';
   try{ for(const e of sl){ const hh=e.getBoundingClientRect().height/mm+26; if(hh>294) e.style.zoom=String(Math.floor(294/hh*100)/100); } } finally{ pa.style.cssText=st; } }
@@ -598,7 +603,7 @@ function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
   const tl={U:'Urlaub',UU:'Unbezahlter Urlaub',TZ:'T-ZUG-Urlaub',AB:'Abwesend',ZA:'Zeitausgleich',K:'Krank'};
   /* eigenes Personal hat keinen Teamleiter: dort nur Ort, Datum (Mitarbeiter unterschreibt trotzdem) */
   const foot=f=>`<div class="pfoot"><div class="fcol"><div class="flab">&nbsp;</div><div class="fv">${ort?esc(ort)+', ':''}</div><div class="fl">Ort, Datum</div></div>
-    ${OF.has(f)?'<div class="fcol"></div>':`<div class="fcol"><div class="flab">Kontrolle Teamleiter ${esc(f)}${ts[f]?`: <b>${esc(ts[f])}</b>`:''}</div><div class="fv"></div><div class="fl">Unterschrift Teamleiter</div></div>`}</div>`;
+    ${OF.has(f)?'<div class="fcol"><div class="flab">Kontrolle Vorgesetzter</div><div class="fv"></div><div class="fl">Unterschrift Vorgesetzter</div></div>':`<div class="fcol"><div class="flab">Kontrolle Teamleiter ${esc(f)}${ts[f]?`: <b>${esc(ts[f])}</b>`:''}</div><div class="fv"></div><div class="fl">Unterschrift Teamleiter</div></div>`}</div>`;
   let h='';
   if(mode==='list'){
     const fs=firms.filter(f=>people.some(p=>p.firma===f));
@@ -617,12 +622,13 @@ function doPrint({mode,people,types,days,ts={},ort='',firms=[]}){
       <table class="ptab"><thead><tr><th>Von</th><th>Bis</th><th>Art</th><th>Kalendertage</th><th>Urlaubstage</th></tr></thead><tbody>
       ${r.length?r.map(x=>`<tr><td>${WD[wdIdx(x.from)]} ${fmtY(x.from)}</td><td>${WD[wdIdx(x.to)]} ${fmtY(x.to)}</td><td>${esc(x.lbl)}${clNote(x)?`<small class="pcln">${esc(clNote(x))}</small>`:''}</td><td>${x.kt}</td><td><b>${fmtN(x.wd)}</b></td></tr>`).join(''):'<tr><td colspan="5">Keine Einträge im Zeitraum</td></tr>'}
       <tr class="sum"><td colspan="3"><b>Summe</b></td><td><b>${kt}</b></td><td><b>${fmtN(at)}</b>${brk(r)?` <span class="pbrk">(${brk(r)})</span>`:''}</td></tr></tbody></table>
+      ${own?restBox(p):''}
       <div class="pcal"><div class="h"></div>${WD.map(w=>`<div class="h">${w}</div>`).join('')}
       ${kws.map(k=>`<div class="h">KW ${k}</div>`+daysOfKW(k).map(d=>{ if(types.includes('U')&&closedHalf(p,d,own)) return `<div class="cl clh">${fmt(d)}<br>geschlossen<b>−½ U</b></div>`;
         const x=dayOf(p,d);const show=x&&types.includes(x.s);return `<div class="${show?'s-'+x.s+(x.h?' half':''):isHol(d)?'hol':isWE(d)?'we':isClosed(d)?'cl':''}">${fmt(d)}<br>${show?esc((x.h?'½ ':'')+ST[x.s].sh):isHol(d)?'Feiertag':isClosed(d)?'geschlossen':''}</div>`;}).join('')).join('')}</div>
       ${own&&types.includes('U')&&days.some(isClosed)?`<p class="pnote">Betrieb geschlossen am ${days.filter(isClosed).map(d=>fmt(d)).join(' und ')}: beim eigenen Personal wird jeweils <b>½ Urlaubstag</b> abgezogen (in der Summe enthalten).</p>`:''}
       <p class="chk">☐ Die Angaben sind korrekt &nbsp;&nbsp;&nbsp; ☐ Abweichung (bitte notieren): ______________________________________</p>
-      ${own?`<div class="sig sig2"><div><span>${ort?esc(ort)+', ':''}</span>Ort, Datum</div><div><span></span>Unterschrift Mitarbeiter</div></div>`:`<div class="sig"><div>Unterschrift Mitarbeiter</div></div>${foot(p.firma)}`}</div>`; }
+      ${own?`<div class="sig sig2"><div><span>${ort?esc(ort)+', ':''}</span>Ort, Datum</div><div><span></span>Unterschrift Mitarbeiter</div><div><span></span>Unterschrift Vorgesetzter</div></div>`:`<div class="sig"><div>Unterschrift Mitarbeiter</div></div>${foot(p.firma)}`}</div>`; }
   }
   pa.innerHTML=h; fitSlips(pa);
   const old=document.title; document.title=printTitle(people,days,firms);
