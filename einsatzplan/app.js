@@ -2210,7 +2210,7 @@ function importantInfo(vis,MIN=5){ const t=todayISO(), i=DAYS.indexOf(t), OF=own
   const away=(p,d)=>{ const x=dayOf(p,d); return x&&FREE.includes(x.s)&&!x.h; };
   for(const p of vis.filter(p=>OF.has(p.firma)&&present(p,t)>0)){
     let j=i+1,n=0; for(;j<DAYS.length;j++){ const d=DAYS[j]; if(!isWorkday(d)) continue; if(away(p,d)) n++; else break; }
-    if(n>=MIN) out.push({p,k:'last',txt:`heute letzter Tag – ${j<DAYS.length?'zurück '+WD[wdIdx(DAYS[j])]+' '+fmt(DAYS[j]):'zurück nach dem '+fmt(DAYS.at(-1))}`});
+    if(n>=MIN) out.push({p,k:'last',txt:`heute letzter Tag – ${j<DAYS.length?'zurück '+WD[wdIdx(DAYS[j])]+' '+fmt(DAYS[j]):'zurück nach dem '+fmt(DAYS.at(-1))} (${j<DAYS.length?'':'mind. '}${n} Arbeitstage weg)`});
     let k=i-1,m=0; for(;k>=0;k--){ const d=DAYS[k]; if(!isWorkday(d)) continue; if(away(p,d)) m++; else break; }
     if(m>=MIN) out.push({p,k:'back',txt:`ab heute wieder da (${m} Arbeitstage weg)`}); }
   return out.sort((a,b)=>a.k.localeCompare(b.k)||a.p.nach.localeCompare(b.p.nach,'de')); }
