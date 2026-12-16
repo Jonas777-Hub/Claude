@@ -2205,8 +2205,27 @@ const absTxtR=r=>`${r.h?'½ ':''}abwesend · ${rTxt(r)}`;
 function todayAbs(vis){ const t=todayISO(); const out=[]; if(!DAYS.includes(t)||!isWorkday(t)) return {t,work:false,out};
   for(const p of vis){ const x=dayOf(p,t); if(x&&ABSENCE.includes(x.s)) out.push({p,h:!!x.h}); }
   out.sort((a,b)=>BEREICHE.indexOf(a.p.bereich)-BEREICHE.indexOf(b.p.bereich)||a.p.nach.localeCompare(b.p.nach,'de')); return {t,work:true,out}; }
+/* wichtige Infos für die Planung-Folie (nur eigenes Personal): heute letzter Tag vor ≥5 Arbeitstagen weg / heute wieder da nach ≥5 (krank zählt nicht) */
+function importantInfo(vis,MIN=5){ const t=todayISO(), i=DAYS.indexOf(t), OF=ownFirms(), out=[]; if(i<0||!isWorkday(t)) return out;
+  const away=(p,d)=>{ const x=dayOf(p,d); return x&&FREE.includes(x.s)&&!x.h; };
+  for(const p of vis.filter(p=>OF.has(p.firma)&&present(p,t)>0)){
+    let j=i+1,n=0; for(;j<DAYS.length;j++){ const d=DAYS[j]; if(!isWorkday(d)) continue; if(away(p,d)) n++; else break; }
+    if(n>=MIN) out.push({p,k:'last',txt:`heute letzter Tag – ${j<DAYS.length?'zurück '+WD[wdIdx(DAYS[j])]+' '+fmt(DAYS[j]):'zurück nach dem '+fmt(DAYS.at(-1))}`});
+    let k=i-1,m=0; for(;k>=0;k--){ const d=DAYS[k]; if(!isWorkday(d)) continue; if(away(p,d)) m++; else break; }
+    if(m>=MIN) out.push({p,k:'back',txt:`ab heute wieder da (${m} Arbeitstage weg)`}); }
+  return out.sort((a,b)=>a.k.localeCompare(b.k)||a.p.nach.localeCompare(b.p.nach,'de')); }
+/* vor der Planung-Folie: Vorschläge anhaken, eigene Infos dazuschreiben */
+function planInfoDialog(only){ const days=selDays(), wd=days.filter(isWorkday), sc=shopScope(wd), vis=only?sc.vis.filter(p=>p.bereich===only):sc.vis;
+  const imp=importantInfo(vis), t=todayISO();
+  const bg=openModalShell(`<header><div class="avatar">📊</div><div><h2>Planung-Folie erstellen</h2><div class="note">⚠ Wichtig – was soll auf die Folie? · heute ${WD[wdIdx(t)]} ${fmt(t)}</div></div><span style="flex:1"></span><button class="gbtn" id="piX">✕</button></header><div class="body">
+    ${imp.length?`<div class="pinf">${imp.map((x,i)=>`<label class="pk-row"><input type="checkbox" class="piC" value="${i}" checked><span class="pk-nm">${esc(fullName(x.p))}</span><span class="note">${esc(x.p.bereich||'')} · ${esc(x.txt)}</span></label>`).join('')}</div>`:'<p class="note">Heute keine Vorschläge (niemand hat heute seinen letzten Tag vor längerer Abwesenheit oder ist wieder da).</p>'}
+    <p style="margin-top:14px"><label><b>Eigene Info dazuschreiben</b> <span class="note">(optional, eine Zeile pro Info)</span><br><textarea id="piN" rows="2" style="width:100%" placeholder="z. B. Fr 9:00 Abteilungsrunde in der Halle"></textarea></label></p>
+    <div style="display:flex;gap:10px;margin-top:12px"><button class="btn primary" id="piGo">📊 Folie erstellen</button><button class="btn" id="piC">Abbrechen</button></div></div>`,'min(620px,100%)');
+  bg.querySelector('#piX').onclick=bg.querySelector('#piC').onclick=()=>closeModal();
+  bg.querySelector('#piGo').onclick=()=>{ const on=[...bg.querySelectorAll('.piC:checked')].map(c=>imp[+c.value]);
+    const notes=bg.querySelector('#piN').value.split('\n').map(x=>x.trim()).filter(Boolean); closeModal(true); shopPpt(only,{imp:on,notes}); }; }
 /* Planung-Folie(n): links bis zu 6 Bereichs-Blasen mit den geplant Abwesenden (nur „abwesend“ + Zeitraum), rechts „Heute abwesend“ */
-function planPptSlides(pptx,vis,wd,bs,kwT,range,hx){
+function planPptSlides(pptx,vis,wd,bs,kwT,range,hx,info={}){ const imp=info.imp||[], notes=info.notes||[];
   const F0='Calibri', INK='1F2937', MUT='6B7280', LN='E5E7EB', RED='DC2626', MAXL=12, PERS=6;
   const cards=[]; let tot=0, days=0;
   for(const b of bs){ const ppl=vis.filter(p=>p.bereich===b), w=planWhoAbs(ppl,wd); tot+=w.length; for(const x of w) days+=x.tot;
@@ -2224,7 +2243,7 @@ function planPptSlides(pptx,vis,wd,bs,kwT,range,hx){
     sl.addText([{text:String(tot),options:{bold:true,color:'2563EB',fontSize:24}},{text:tot===1?'  Person geplant weg':'  Personen geplant weg',options:{bold:true,color:INK,fontSize:15}}],{x:4.6,y:0.7,w:4.4,h:0.45,fontFace:F0,align:'right',valign:'middle'});
     sl.addText(`${fmtN(days)} ${days===1?'Tag':'Tage'} abwesend`,{x:4.6,y:1.12,w:4.4,h:0.3,fontFace:F0,fontSize:11,color:MUT,align:'right'});
     // links: Blasen 3 × 2
-    const X0=0.5, Y0=1.62, GW=8.5, GH=5.35, g=0.18, cw=(GW-2*g)/3, ch=(GH-g)/2;
+    const X0=0.5, Y0=1.62, GW=7.25, GH=5.35, g=0.18, cw=(GW-2*g)/3, ch=(GH-g)/2;
     if(!pg.length) sl.addText('Im gewählten Zeitraum ist in keinem Bereich eine Abwesenheit geplant.',{x:X0,y:3.4,w:GW,h:0.6,fontFace:F0,fontSize:15,color:MUT,align:'center'});
     pg.forEach((c,i)=>{ const x=X0+(i%3)*(cw+g), y=Y0+Math.floor(i/3)*(ch+g), bc=hx(BCOL[c.b]);
       sl.addShape('roundRect',{x,y,w:cw,h:ch,fill:{color:'F9FAFB'},line:{color:bc,width:1.25},rectRadius:0.18});
@@ -2236,7 +2255,7 @@ function planPptSlides(pptx,vis,wd,bs,kwT,range,hx){
       sl.addText(t,{x:x+0.14,y:y+0.72,w:cw-0.28,h:ch-0.8,fontFace:F0,valign:'top',align:'left',fit:'shrink',paraSpaceAfter:1});
     });
     // rechts: heute abwesend
-    const RX=9.25, RW=3.58; sl.addShape('roundRect',{x:RX,y:Y0,w:RW,h:GH,fill:{color:'FEF2F2'},line:{color:'FCA5A5',width:1},rectRadius:0.18});
+    const RX=7.95, RW=2.75; sl.addShape('roundRect',{x:RX,y:Y0,w:RW,h:GH,fill:{color:'FEF2F2'},line:{color:'FCA5A5',width:1},rectRadius:0.18});
     sl.addText('HEUTE ABWESEND',{x:RX+0.15,y:Y0+0.1,w:RW-0.3,h:0.3,fontFace:F0,fontSize:12,bold:true,color:RED,charSpacing:2});
     sl.addText(`${WD[wdIdx(ta.t)]} ${fmt(ta.t)}${ta.work?` · ${ta.out.length} ${ta.out.length===1?'Person':'Personen'}`:''}`,{x:RX+0.15,y:Y0+0.4,w:RW-0.3,h:0.25,fontFace:F0,fontSize:10,color:MUT});
     sl.addShape('line',{x:RX+0.15,y:Y0+0.72,w:RW-0.3,h:0,line:{color:'FCA5A5',width:0.75}});
@@ -2245,10 +2264,20 @@ function planPptSlides(pptx,vis,wd,bs,kwT,range,hx){
     else { let last=null; ta.out.forEach((o,k)=>{ if(o.p.bereich!==last){ last=o.p.bereich; rt.push({text:(last||'ohne Bereich').toUpperCase(),options:{bold:true,fontSize:8.5,color:hx(BCOL[last]),charSpacing:1,breakLine:true,paraSpaceBefore:k?5:0}}); }
       rt.push({text:`${o.p.nach}, ${o.p.vor}${o.h?'  (½ Tag)':''}`,options:{color:INK,fontSize:10.5,breakLine:k<ta.out.length-1}}); }); }
     sl.addText(rt,{x:RX+0.15,y:Y0+0.8,w:RW-0.3,h:GH-0.9,fontFace:F0,valign:'top',align:'left',fit:'shrink'});
+    // ganz rechts: wichtig (angehakte Vorschläge + eigene Infos)
+    { const items=[...imp.map(x=>({h:`${x.p.nach}, ${x.p.vor}`,s:(x.p.bereich?x.p.bereich+' · ':'')+x.txt,k:x.k})),...notes.map(n=>({h:n,s:'',k:'note'}))];
+      const bx=RX+RW+0.18, by=Y0, bw=12.83-bx, bh=GH;
+      sl.addShape('roundRect',{x:bx,y:by,w:bw,h:bh,fill:{color:'FFFBEB'},line:{color:'F59E0B',width:1},rectRadius:0.18});
+      sl.addText('⚠ WICHTIG',{x:bx+0.15,y:by+0.1,w:bw-0.3,h:0.3,fontFace:F0,fontSize:12,bold:true,color:'B45309',charSpacing:2});
+      sl.addShape('line',{x:bx+0.15,y:by+0.45,w:bw-0.3,h:0,line:{color:'FCD34D',width:0.75}});
+      const it=[]; if(!items.length) it.push({text:'Keine besonderen Infos.',options:{color:MUT,fontSize:10}});
+      items.forEach((o,k)=>{ const last=k===items.length-1; it.push({text:o.h,options:{bold:true,color:INK,fontSize:10,breakLine:!!o.s||!last,paraSpaceBefore:k?6:0}}); if(o.s) it.push({text:o.s,options:{color:o.k==='back'?'047857':'B45309',fontSize:8.5,breakLine:!last}}); });
+      sl.addText(it,{x:bx+0.15,y:by+0.52,w:bw-0.3,h:bh-0.6,fontFace:F0,valign:'top',align:'left',fit:'shrink'}); }
     sl.addText('Übersicht ohne Art der Abwesenheit · Quelle: Einsatzplan · Stand '+new Date().toLocaleDateString('de-DE'),{x:0.5,y:7.1,w:12,h:0.25,fontFace:F0,fontSize:9,color:'9CA3AF'});
   });
 }
-async function shopPpt(only){
+async function shopPpt(only,info){
+  if(!info&&F.status==='plan'){ planInfoDialog(only); return; }
   const btn=document.getElementById('shopPpt'); if(btn){ btn.disabled=true; btn.textContent='⏳ Erstelle …'; }
   try{
     await loadPptx();
@@ -2262,7 +2291,7 @@ async function shopPpt(only){
     const firmsOf=ppl=>[...new Set(ppl.map(p=>p.firma))].sort((a,b)=>ppl.filter(p=>p.firma===b).length-ppl.filter(p=>p.firma===a).length).map(f=>{ const fp=ppl.filter(p=>p.firma===f); return {f,n:fp.length,pct:shopStats(fp,wd).pct}; });
     const absL=a=>[['U','Urlaub'],['TZ','T-ZUG-Urlaub'],['UU','unbez. Urlaub'],['K','krank'],['AB','abwesend'],['ZA','Zeitausgleich']].filter(([k])=>a[k]>=0.05).map(([k,l])=>`Ø ${n1(a[k])} ${l}`).join('   ·   ');
     const pptx=new PptxGenJS(); pptx.layout='LAYOUT_WIDE'; pptx.title='Shopfloor '+kwT; pptx.author='Einsatzplan';
-    if(sc.plan) planPptSlides(pptx,vis,wd,only?sc.bs.filter(b=>b===only):sc.bs,kwT,range,hx); else {
+    if(sc.plan) planPptSlides(pptx,vis,wd,only?sc.bs.filter(b=>b===only):sc.bs,kwT,range,hx,info); else {
     const sl=pptx.addSlide(); sl.background={color:'FFFFFF'};
     const F0='Calibri', INK='1F2937', MUT='6B7280', LN='E5E7EB';
     const acc=only?hx(BCOL[only]):'111827';
