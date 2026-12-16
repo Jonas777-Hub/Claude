@@ -2161,7 +2161,6 @@ function shopScope(wd){ const plan=F.status==='plan'; let vis; if(plan){ F.statu
   return {vis,bs,plan,away}; }
 /* geplante Abwesenheit eines Bereichs: Personen und Tage je Art */
 function planAbs(ppl,wd){ const t={}; let n=0; for(const p of ppl){ let any=false; for(const d of wd){ const x=dayOf(p,d); if(x&&FREE.includes(x.s)){ t[x.s]=(t[x.s]||0)+(x.h?.5:1); any=true; } } if(any) n++; } return {n,t}; }
-const PLAB={U:'Urlaub',TZ:'T-ZUG',UU:'unbez. Urlaub',AB:'abwesend',ZA:'Zeitausgl.'};
 /* wer fehlt geplant: je Person Tage je Art, zusammenhängende Arbeitstage als Zeitraum */
 function planWho(ppl,wd){ const out=[];
   for(const p of ppl){ const runs=[]; let tot=0;
@@ -2183,8 +2182,8 @@ function renderShop(anim){
   ${plan&&!bs.length?`<div class="panel section note" style="text-align:center;padding:28px">📅 Im gewählten Zeitraum ist in keinem Bereich eine Abwesenheit geplant.</div>`:''}
   <div class="shop-grid" style="--n:${Math.max(1,bs.length)}">${bs.map((b,i)=>{ const ppl=vis.filter(p=>p.bereich===b); const st=shopStats(ppl,wd); const fs=[...new Set(ppl.map(p=>p.firma))].sort((x,y)=>ppl.filter(p=>p.firma===y).length-ppl.filter(p=>p.firma===x).length);
     return `<div class="shop-c sr" style="--bc:${BCOL[b]};--d:${i*60}ms"><div class="sc-h"><b>${esc(b)}</b><span class="sc-r"><span class="cnt">${st.n} MA</span><button class="sc-ppt" data-b="${esc(b)}" title="Folie nur für ${esc(b)}">📊</button></span></div>
-      <div class="sc-m">${ring(st.pct,108,BCOL[b])}<div><div class="sc-n">Ø <b>${fmtN(Math.round(st.avg*10)/10)}</b> / ${st.n}</div><div class="note">anwesend pro Tag</div></div></div><div class="sh-abs sc-a">${plan?(()=>{ const pa=planAbs(ppl,wd); return `<span class="sab plh">📅 ${pa.n} ${pa.n===1?'Person':'Personen'} geplant weg</span>`+Object.entries(PLAB).filter(([k])=>pa.t[k]).map(([k,l])=>`<span class="sab s-${k}">${fmtN(pa.t[k])} ${pa.t[k]===1?'Tag':'Tage'} ${l}</span>`).join(''); })():absTxt(st.abs)}</div>
-      <div class="sc-pl">${plan?`${planWho(ppl,wd).map(w=>`<div class="plw"><span class="plwn">${esc(w.p.nach)}, ${esc(w.p.vor)}</span><span class="plwr">${w.runs.map(r=>`<span class="sab s-${r.s}">${r.h?'½ ':''}${PLAB[r.s]} · ${rTxt(r)}</span>`).join('')}</span></div>`).join('')}`:''}</div><div class="sc-f">${fs.map(f=>{ const fp=ppl.filter(p=>p.firma===f); const fst=shopStats(fp,wd); return `<div class="sfr"><span class="dot" style="background:${FCOL[f]}"></span><span class="sfn">${esc(f)}</span><span class="sfb"><i style="width:${fst.pct}%;background:${FCOL[f]}"></i></span><b>${fp.length}</b><span class="sfp ${shopCls(fst.pct)}">${fst.pct} %</span></div>`; }).join('')}</div></div>`; }).join('')}</div>
+      <div class="sc-m">${ring(st.pct,108,BCOL[b])}<div><div class="sc-n">Ø <b>${fmtN(Math.round(st.avg*10)/10)}</b> / ${st.n}</div><div class="note">anwesend pro Tag</div></div></div><div class="sh-abs sc-a">${plan?(()=>{ const pa=planAbs(ppl,wd); return `<span class="sab plh">📅 ${pa.n} ${pa.n===1?'Person':'Personen'} geplant weg</span>`+(()=>{ const n=Object.values(pa.t).reduce((x,y)=>x+y,0); return n?`<span class="sab s-AB">${fmtN(n)} ${n===1?'Tag':'Tage'} abwesend</span>`:''; })(); })():absTxt(st.abs)}</div>
+      <div class="sc-pl">${plan?`${planWhoAbs(ppl,wd).map(w=>`<div class="plw"><span class="plwn">${esc(w.p.nach)}, ${esc(w.p.vor)}</span><span class="plwr">${w.runs.map(r=>`<span class="sab s-AB">${absTxtR(r)}</span>`).join('')}</span></div>`).join('')}`:''}</div><div class="sc-f">${fs.map(f=>{ const fp=ppl.filter(p=>p.firma===f); const fst=shopStats(fp,wd); return `<div class="sfr"><span class="dot" style="background:${FCOL[f]}"></span><span class="sfn">${esc(f)}</span><span class="sfb"><i style="width:${fst.pct}%;background:${FCOL[f]}"></i></span><b>${fp.length}</b><span class="sfp ${shopCls(fst.pct)}">${fst.pct} %</span></div>`; }).join('')}</div></div>`; }).join('')}</div>
   <div class="shop-days sr"><div class="shop-k">Anwesenheit pro Arbeitstag · alle Mitarbeiter</div><div class="sd-bars">${wd.map(d=>{ const pr=vis.reduce((t,p)=>t+present(p,d),0); const pc=vis.length?Math.round(pr/vis.length*100):0;
     return `<div class="sd ${d===todayISO()?'today':''}" title="${WD[wdIdx(d)]} ${fmt(d)}: ${fmtN(pr)} von ${vis.length} (${pc} %)"><span class="sdv">${pc}</span><i class="${shopCls(pc)}" style="height:${pc}%"></i><small>${WD[wdIdx(d)]}<br>${fmt(d).slice(0,6)}</small></div>`; }).join('')}</div></div>`;
   el.innerHTML=h; reveal(el);
@@ -2197,38 +2196,56 @@ function renderShop(anim){
 let pptxP=null;
 function loadPptx(){ if(window.PptxGenJS) return Promise.resolve(); if(pptxP) return pptxP;
   pptxP=new Promise((res,rej)=>{ const sc=document.createElement('script'); sc.src='./vendor/pptxgen.bundle.js'; sc.onload=res; sc.onerror=()=>{ pptxP=null; rej(new Error('PowerPoint-Modul konnte nicht geladen werden')); }; document.head.append(sc); }); return pptxP; }
-/* Planung-Folie(n): je Bereich eine Spalte mit den geplant Abwesenden (Name, Art, Zeitraum); lange Listen laufen in weitere Spalten/Folien */
+/* Übersicht ohne Art: zusammenhängende geplante Abwesenheit (egal ob Urlaub, ZA, AB …) nur als „abwesend“ */
+function planWhoAbs(ppl,wd){ return planWho(ppl,wd).map(w=>{ const rs=[];
+  for(const r of w.runs){ const l=rs.at(-1); if(l&&!l.h&&!r.h&&wd.indexOf(r.from)===l.i+1){ l.to=r.to; l.i=r.i; l.n+=r.n; } else rs.push({...r}); }
+  return {...w,runs:rs}; }); }
+const absTxtR=r=>`${r.h?'½ ':''}abwesend · ${rTxt(r)}`;
+/* heute nicht da (alle Arten inkl. krank), je Bereich */
+function todayAbs(vis){ const t=todayISO(); const out=[]; if(!DAYS.includes(t)||!isWorkday(t)) return {t,work:false,out};
+  for(const p of vis){ const x=dayOf(p,t); if(x&&ABSENCE.includes(x.s)) out.push({p,h:!!x.h}); }
+  out.sort((a,b)=>BEREICHE.indexOf(a.p.bereich)-BEREICHE.indexOf(b.p.bereich)||a.p.nach.localeCompare(b.p.nach,'de')); return {t,work:true,out}; }
+/* Planung-Folie(n): links bis zu 6 Bereichs-Blasen mit den geplant Abwesenden (nur „abwesend“ + Zeitraum), rechts „Heute abwesend“ */
 function planPptSlides(pptx,vis,wd,bs,kwT,range,hx){
-  const F0='Calibri', INK='1F2937', MUT='6B7280', LN='E5E7EB', MAXR=13, PERS=6;
-  const SC={U:'2563EB',TZ:'0891B2',UU:'7C3AED',AB:'DC2626',ZA:'D97706'};
-  const cols=[]; let tot=0; const tt={};
-  for(const b of bs){ const ppl=vis.filter(p=>p.bereich===b), w=planWho(ppl,wd); tot+=w.length;
-    for(const x of w) for(const r of x.runs) tt[r.s]=(tt[r.s]||0)+r.n;
-    for(let i=0;i<w.length;i+=MAXR) cols.push({b,n:w.length,ma:ppl.length,cont:i>0,w:w.slice(i,i+MAXR)}); }
-  const pages=[]; for(let i=0;i<cols.length;i+=PERS) pages.push(cols.slice(i,i+PERS)); if(!pages.length) pages.push([]);
-  const sumTxt=Object.entries(PLAB).filter(([k])=>tt[k]).map(([k,l])=>`${fmtN(tt[k])} ${tt[k]===1?'Tag':'Tage'} ${l}`).join('   ·   ');
+  const F0='Calibri', INK='1F2937', MUT='6B7280', LN='E5E7EB', RED='DC2626', MAXL=12, PERS=6;
+  const cards=[]; let tot=0, days=0;
+  for(const b of bs){ const ppl=vis.filter(p=>p.bereich===b), w=planWhoAbs(ppl,wd); tot+=w.length; for(const x of w) days+=x.tot;
+    let cur=[], ln=0; const push=()=>{ if(cur.length) cards.push({b,n:w.length,ma:ppl.length,cont:cards.some(c=>c.b===b),w:cur}); cur=[]; ln=0; };
+    for(const x of w){ const l=1+x.runs.length; if(ln+l>MAXL) push(); cur.push(x); ln+=l; } push(); }
+  /* passen alle Bereiche auf eine Folie, nicht aufteilen – lieber Schrift etwas kleiner */
+  if(cards.length>PERS&&new Set(cards.map(c=>c.b)).size<=PERS){ const m=[]; for(const c of cards){ const l=m.find(x=>x.b===c.b); if(l) l.w=l.w.concat(c.w); else m.push({...c,w:[...c.w]}); } cards.splice(0,cards.length,...m); }
+  const pages=[]; for(let i=0;i<cards.length;i+=PERS) pages.push(cards.slice(i,i+PERS)); if(!pages.length) pages.push([]);
+  const ta=todayAbs(vis);
   pages.forEach((pg,pi)=>{ const sl=pptx.addSlide(); sl.background={color:'FFFFFF'};
     sl.addShape('rect',{x:0,y:0,w:13.333,h:0.12,fill:{color:'2563EB'},line:{color:'2563EB'}});
-    sl.addText('SHOPFLOOR · GEPLANTE ABWESENHEIT'+(pages.length>1?`  (${pi+1}/${pages.length})`:''),{x:0.5,y:0.3,w:9,h:0.3,fontFace:F0,fontSize:12,bold:true,color:MUT,charSpacing:3});
-    sl.addText(kwT,{x:0.5,y:0.55,w:9,h:0.6,fontFace:F0,fontSize:30,bold:true,color:INK});
-    sl.addText(range,{x:0.5,y:1.12,w:9,h:0.3,fontFace:F0,fontSize:12,color:MUT});
-    sl.addText('Stand '+new Date().toLocaleDateString('de-DE'),{x:9.8,y:0.35,w:3,h:0.3,fontFace:F0,fontSize:11,color:MUT,align:'right'});
-    sl.addText([{text:String(tot),options:{bold:true,color:'2563EB',fontSize:26}},{text:tot===1?'  Person geplant weg':'  Personen geplant weg',options:{bold:true,color:INK,fontSize:16}}],{x:7.3,y:0.7,w:5.55,h:0.5,fontFace:F0,align:'right',valign:'middle'});
-    if(sumTxt) sl.addText(sumTxt,{x:5.3,y:1.12,w:7.55,h:0.3,fontFace:F0,fontSize:11,color:MUT,align:'right'});
-    if(!pg.length){ sl.addText('Im gewählten Zeitraum ist in keinem Bereich eine Abwesenheit geplant.',{x:0.5,y:3.2,w:12.33,h:0.6,fontFace:F0,fontSize:16,color:MUT,align:'center'}); return; }
-    const yB=1.65, H=5.35, gap=0.15, W=(12.333-gap*(PERS-1))/PERS, x0=0.5+(12.333-(pg.length*W+(pg.length-1)*gap))/2;
-    pg.forEach((c,i)=>{ const x=x0+i*(W+gap), bc=hx(BCOL[c.b]);
-      sl.addShape('roundRect',{x,y:yB,w:W,h:H,fill:{color:'F9FAFB'},line:{color:LN,width:0.75},rectRadius:0.08});
-      sl.addShape('rect',{x,y:yB,w:W,h:0.07,fill:{color:bc},line:{color:bc}});
-      sl.addText(c.b+(c.cont?' (Forts.)':''),{x:x+0.08,y:yB+0.12,w:W-0.16,h:0.32,fontFace:F0,fontSize:13,bold:true,color:INK,align:'center',fit:'shrink'});
-      sl.addText(`${c.n} von ${c.ma} MA geplant weg`,{x:x+0.08,y:yB+0.42,w:W-0.16,h:0.25,fontFace:F0,fontSize:10,bold:true,color:bc,align:'center'});
-      sl.addShape('line',{x:x+0.12,y:yB+0.74,w:W-0.24,h:0,line:{color:LN,width:0.75}});
-      const t=[]; c.w.forEach((w,k)=>{ t.push({text:`${w.p.nach}, ${w.p.vor}`,options:{bold:true,color:INK,fontSize:10.5,breakLine:true}});
-        w.runs.forEach((r,j)=>t.push({text:`${r.h?'½ ':''}${PLAB[r.s]} · ${rTxt(r)}`,options:{color:SC[r.s]||MUT,fontSize:9,breakLine:j<w.runs.length-1||k<c.w.length-1}}));
-        if(k<c.w.length-1) t.push({text:' ',options:{fontSize:4,breakLine:true}}); });
-      sl.addText(t,{x:x+0.1,y:yB+0.8,w:W-0.2,h:H-0.9,fontFace:F0,valign:'top',align:'left',fit:'shrink',paraSpaceAfter:0});
+    sl.addText('SHOPFLOOR · GEPLANTE ABWESENHEIT'+(pages.length>1?`  (${pi+1}/${pages.length})`:''),{x:0.5,y:0.3,w:8,h:0.3,fontFace:F0,fontSize:12,bold:true,color:MUT,charSpacing:3});
+    sl.addText(kwT,{x:0.5,y:0.55,w:6,h:0.6,fontFace:F0,fontSize:30,bold:true,color:INK});
+    sl.addText(range,{x:0.5,y:1.12,w:6,h:0.3,fontFace:F0,fontSize:12,color:MUT});
+    sl.addText([{text:String(tot),options:{bold:true,color:'2563EB',fontSize:24}},{text:tot===1?'  Person geplant weg':'  Personen geplant weg',options:{bold:true,color:INK,fontSize:15}}],{x:4.6,y:0.7,w:4.4,h:0.45,fontFace:F0,align:'right',valign:'middle'});
+    sl.addText(`${fmtN(days)} ${days===1?'Tag':'Tage'} abwesend`,{x:4.6,y:1.12,w:4.4,h:0.3,fontFace:F0,fontSize:11,color:MUT,align:'right'});
+    // links: Blasen 3 × 2
+    const X0=0.5, Y0=1.62, GW=8.5, GH=5.35, g=0.18, cw=(GW-2*g)/3, ch=(GH-g)/2;
+    if(!pg.length) sl.addText('Im gewählten Zeitraum ist in keinem Bereich eine Abwesenheit geplant.',{x:X0,y:3.4,w:GW,h:0.6,fontFace:F0,fontSize:15,color:MUT,align:'center'});
+    pg.forEach((c,i)=>{ const x=X0+(i%3)*(cw+g), y=Y0+Math.floor(i/3)*(ch+g), bc=hx(BCOL[c.b]);
+      sl.addShape('roundRect',{x,y,w:cw,h:ch,fill:{color:'F9FAFB'},line:{color:bc,width:1.25},rectRadius:0.18});
+      sl.addText(c.b+(c.cont?' (Forts.)':''),{x:x+0.1,y:y+0.08,w:cw-0.2,h:0.32,fontFace:F0,fontSize:13,bold:true,color:INK,align:'center',fit:'shrink'});
+      sl.addText(`${c.n} von ${c.ma} MA geplant weg`,{x:x+0.1,y:y+0.38,w:cw-0.2,h:0.22,fontFace:F0,fontSize:9.5,bold:true,color:bc,align:'center'});
+      sl.addShape('line',{x:x+0.18,y:y+0.66,w:cw-0.36,h:0,line:{color:LN,width:0.75}});
+      const t=[]; c.w.forEach((w,k)=>{ t.push({text:`${w.p.nach}, ${w.p.vor}`,options:{bold:true,color:INK,fontSize:9.5,breakLine:true}});
+        w.runs.forEach((r,j)=>t.push({text:absTxtR(r),options:{color:RED,fontSize:8,breakLine:j<w.runs.length-1||k<c.w.length-1}})); });
+      sl.addText(t,{x:x+0.14,y:y+0.72,w:cw-0.28,h:ch-0.8,fontFace:F0,valign:'top',align:'left',fit:'shrink',paraSpaceAfter:1});
     });
-    sl.addText('Geplante Abwesenheit: Urlaub, T-ZUG, unbez. Urlaub, abwesend, Zeitausgleich (ohne krank) · Quelle: Einsatzplan',{x:0.5,y:7.1,w:12,h:0.25,fontFace:F0,fontSize:9,color:'9CA3AF'});
+    // rechts: heute abwesend
+    const RX=9.25, RW=3.58; sl.addShape('roundRect',{x:RX,y:Y0,w:RW,h:GH,fill:{color:'FEF2F2'},line:{color:'FCA5A5',width:1},rectRadius:0.18});
+    sl.addText('HEUTE ABWESEND',{x:RX+0.15,y:Y0+0.1,w:RW-0.3,h:0.3,fontFace:F0,fontSize:12,bold:true,color:RED,charSpacing:2});
+    sl.addText(`${WD[wdIdx(ta.t)]} ${fmt(ta.t)}${ta.work?` · ${ta.out.length} ${ta.out.length===1?'Person':'Personen'}`:''}`,{x:RX+0.15,y:Y0+0.4,w:RW-0.3,h:0.25,fontFace:F0,fontSize:10,color:MUT});
+    sl.addShape('line',{x:RX+0.15,y:Y0+0.72,w:RW-0.3,h:0,line:{color:'FCA5A5',width:0.75}});
+    const rt=[]; if(!ta.work) rt.push({text:DAYS.includes(ta.t)?'Heute ist kein Arbeitstag.':'Heute liegt nicht im geladenen Plan.',options:{color:MUT,fontSize:11}});
+    else if(!ta.out.length) rt.push({text:'Heute sind alle da.',options:{color:MUT,fontSize:11}});
+    else { let last=null; ta.out.forEach((o,k)=>{ if(o.p.bereich!==last){ last=o.p.bereich; rt.push({text:(last||'ohne Bereich').toUpperCase(),options:{bold:true,fontSize:8.5,color:hx(BCOL[last]),charSpacing:1,breakLine:true,paraSpaceBefore:k?5:0}}); }
+      rt.push({text:`${o.p.nach}, ${o.p.vor}${o.h?'  (½ Tag)':''}`,options:{color:INK,fontSize:10.5,breakLine:k<ta.out.length-1}}); }); }
+    sl.addText(rt,{x:RX+0.15,y:Y0+0.8,w:RW-0.3,h:GH-0.9,fontFace:F0,valign:'top',align:'left',fit:'shrink'});
+    sl.addText('Übersicht ohne Art der Abwesenheit · Quelle: Einsatzplan · Stand '+new Date().toLocaleDateString('de-DE'),{x:0.5,y:7.1,w:12,h:0.25,fontFace:F0,fontSize:9,color:'9CA3AF'});
   });
 }
 async function shopPpt(only){
