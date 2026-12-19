@@ -229,7 +229,8 @@ function renderBaum(focusPlayer) {
       <div class="chips" style="flex:1;min-width:0">${views.map((v) => `<button class="chip ${v.id === view.id ? 'on' : ''}" data-view="${v.id}">${esc(v.label)}</button>`).join('')}</div>
       <div class="tools"><input type="search" id="tq" placeholder="Spieler finden…" list="plist">
       <datalist id="plist">${t.players.filter(Boolean).map((p) => `<option value="${esc(p.name)}">`).join('')}</datalist>
-      <button class="btn sm" data-zoom="-1" title="Kleiner">−</button><button class="btn sm" data-zoom="1" title="Größer">+</button></div>
+      <button class="btn sm" data-zoom="-1" title="Kleiner">−</button><button class="btn sm" data-zoom="1" title="Größer">+</button>
+      <button class="btn sm" data-act="print" title="Ganzen Turnierbaum auf DIN A3 quer drucken">🖨 A3 drucken</button></div>
     </div>
     <div class="treewrap" id="tw"><div class="tree" style="width:${width}px;height:${height}px;zoom:${zoom}">
       <div class="rh">${heads}</div>
@@ -296,6 +297,7 @@ function renderTipp() {
         <button class="btn" data-act="random">🎲 Rest zufällig</button>
         <button class="btn" data-act="real">📥 Echte Ergebnisse übernehmen</button>
         <button class="btn" data-act="share">🔗 Tipp teilen</button>
+        <button class="btn" data-act="print">🖨 Auf A3 drucken</button>
         <span class="sp"></span>
         <button class="btn" data-act="rename">Umbenennen</button>
         <button class="btn dan" data-act="clear">Leeren</button>
@@ -481,6 +483,7 @@ document.addEventListener('click', async (e) => {
     if (await ask({ title: 'Tipp löschen?', text: 'Tipp „' + tp.name + '“ löschen?', ok: 'Löschen', danger: true }) == null) return;
     S.tipps[t.id] = tippsOf(t).filter((x) => x.id !== tp.id); delete S.activeTipp[t.id];
   }
+  if (act === 'print') { printTree(); return; }
   if (act === 'share') {
     const url = shareLink();
     let done = false;
@@ -511,6 +514,114 @@ document.addEventListener('mouseover', (e) => {
   document.querySelectorAll('#v-baum .pl.hl').forEach((x) => x.classList.remove('hl'));
   if (b && b.dataset.p !== '' && +b.dataset.p >= 0) document.querySelectorAll(`#v-baum .pl[data-p="${b.dataset.p}"]`).forEach((x) => x.classList.add('hl'));
 });
+
+// ---------- Drucken: ganzer Baum auf DIN A3 quer ----------
+// Gespiegelt: linke Hälfte läuft von links, rechte von rechts, Finale in der Mitte.
+function printSvg(t, tp) {
+  const rs = L.computeBracket(t, tp.picks);
+  const names = L.roundNames(t);
+  const R = rs.length, N = t.players.length;
+  const W = 404, Ht = 281, top = 17, H = Ht - top - 2; // mm (A3 quer minus 8 mm Rand)
+  const k = R - 1; // Spalten je Seite
+  const cf = R > 1 ? 50 : 80, g = 3;
+  const sideW = (W - cf - 2 * g) / 2;
+  const unit = k ? (sideW - (k - 1) * g) / (k + 0.25) : 0;
+  const colW = (r) => (r === 0 ? unit * 1.25 : unit);
+  const colX = (r) => { let x = 0; for (let q = 0; q < r; q++) x += colW(q) + g; return x; };
+  const rows = Math.max(1, N / 4); // Spiele der 1. Runde je Seite
+  const U = H / rows;
+  const bh = Math.min(U * 0.86, 16), lh = bh / 2;
+  const fs = Math.min(lh * 0.7, 4.2);
+  const cw = fs * 0.56; // geschätzte Zeichenbreite
+  const fit = (name, w) => {
+    const max = Math.floor(w / cw);
+    if (name.length <= max) return name;
+    const parts = name.split(' ');
+    if (parts.length > 1) { const short = parts[0][0] + '. ' + parts.slice(1).join(' '); if (short.length <= max) return short; }
+    return name.slice(0, Math.max(1, max - 1)) + '…';
+  };
+  let out = '';
+  const box = (m, x, y, w, final = false) => {
+    out += `<rect x="${x}" y="${y}" width="${w}" height="${bh}" rx="0.8" fill="#fff" stroke="${final ? '#b7791f' : '#9aa3b5'}" stroke-width="${final ? 0.6 : 0.25}"/>`;
+    out += `<line x1="${x}" y1="${y + lh}" x2="${x + w}" y2="${y + lh}" stroke="#d5dae4" stroke-width="0.2"/>`;
+    [m.a, m.b].forEach((p, side) => {
+      const yy = y + lh * side + lh / 2 + fs * 0.36;
+      const won = (m.pick != null && m.pick === p) || (m.bye && p != null && p >= 0 && m.win === p);
+      const lost = m.pick != null && m.pick !== p;
+      if (won) out += `<rect x="${x}" y="${y + lh * side}" width="1" height="${lh}" fill="#16a34a"/>`;
+      const pl = p != null && p >= 0 ? t.players[p] : null;
+      const seedW = fs * 1.5;
+      if (pl?.seed) out += `<text x="${x + 1.6 + seedW - 0.6}" y="${yy}" font-size="${fs * 0.78}" text-anchor="end" fill="#b7791f" font-weight="700">${pl.seed}</text>`;
+      let mark = '';
+      if (won && m.real != null) mark = m.real === p ? '✓' : '✗';
+      const avail = w - seedW - 2.5 - (mark ? fs : 0);
+      const txt = p === -1 ? 'Freilos' : pl ? fit(pl.name, avail) : '';
+      out += `<text x="${x + 1.6 + seedW}" y="${yy}" font-size="${fs}" fill="${won ? '#000' : lost || p === -1 ? '#8a93a6' : '#1f2937'}" font-weight="${won ? 700 : 400}"${p === -1 ? ' font-style="italic"' : ''}>${esc(txt)}</text>`;
+      if (mark) out += `<text x="${x + w - 1}" y="${yy}" font-size="${fs}" text-anchor="end" fill="${mark === '✓' ? '#16a34a' : '#dc2626'}" font-weight="700">${mark}</text>`;
+    });
+  };
+  const yc = (r, j) => top + (j + 0.5) * 2 ** r * U;
+  for (let r = 0; r < k; r++) {
+    const n = rs[r].length / 2;
+    for (let s = 0; s < 2; s++) {
+      const x = s === 0 ? colX(r) : W - colX(r) - colW(r);
+      for (let j = 0; j < n; j++) {
+        const m = rs[r][s * n + j];
+        const y = yc(r, j);
+        box(m, x, y - bh / 2, colW(r));
+        // Linie zum nächsten Spiel
+        const y2 = r + 1 < k ? yc(r + 1, j >> 1) : top + H / 2;
+        const lit = m.win != null && m.win >= 0;
+        const st = `stroke="${lit ? '#16a34a' : '#9aa3b5'}" stroke-width="${lit ? 0.45 : 0.25}" fill="none"`;
+        if (s === 0) {
+          const x1 = x + colW(r), xm = x1 + g / 2, x2 = r + 1 < k ? colX(r + 1) : sideW + g;
+          out += `<path d="M${x1} ${y}H${xm}V${y2}H${x2}" ${st}/>`;
+        } else {
+          const x1 = x, xm = x1 - g / 2, x2 = r + 1 < k ? W - colX(r + 1) : W - sideW - g;
+          out += `<path d="M${x1} ${y}H${xm}V${y2}H${x2}" ${st}/>`;
+        }
+      }
+    }
+    // Rundennamen oben
+    for (let s = 0; s < 2; s++) {
+      const x = s === 0 ? colX(r) : W - colX(r) - colW(r);
+      out += `<text x="${x + colW(r) / 2}" y="${top - 2.2}" font-size="2.6" text-anchor="middle" fill="#475569" font-weight="700">${esc(names[r].toUpperCase())}</text>`;
+    }
+  }
+  // Finale + Sieger
+  const f = rs[R - 1][0];
+  const fx = (W - cf) / 2, fbh = Math.max(bh, 9);
+  const fy = top + H / 2 - fbh / 2;
+  out += `<text x="${W / 2}" y="${fy - 3}" font-size="3.2" text-anchor="middle" fill="#b7791f" font-weight="800">${esc(names[R - 1].toUpperCase())}</text>`;
+  // Finale etwas größer zeichnen
+  const fsF = Math.min(fbh / 2 * 0.62, 4.2);
+  out += `<rect x="${fx}" y="${fy}" width="${cf}" height="${fbh}" rx="1" fill="#fffbeb" stroke="#b7791f" stroke-width="0.6"/><line x1="${fx}" y1="${fy + fbh / 2}" x2="${fx + cf}" y2="${fy + fbh / 2}" stroke="#e5d3a1" stroke-width="0.25"/>`;
+  [f.a, f.b].forEach((p, side) => {
+    const pl = p != null && p >= 0 ? t.players[p] : null;
+    const won = f.pick != null && f.pick === p;
+    const yy = fy + fbh / 2 * side + fbh / 4 + fsF * 0.36;
+    out += `<text x="${W / 2}" y="${yy}" font-size="${fsF}" text-anchor="middle" font-weight="${won ? 800 : 400}" fill="${won ? '#000' : '#374151'}">${esc(p === -1 ? 'Freilos' : pl ? pl.name : '')}</text>`;
+  });
+  const ch = f.win != null && f.win >= 0 ? t.players[f.win].name : '';
+  out += `<text x="${W / 2}" y="${fy + fbh + 9}" font-size="3" text-anchor="middle" fill="#475569" font-weight="700">SIEGER</text>`;
+  out += `<rect x="${fx - 4}" y="${fy + fbh + 11}" width="${cf + 8}" height="9" rx="1.5" fill="${ch ? '#fbbf24' : '#fff'}" stroke="#b7791f" stroke-width="0.5"/>`;
+  out += `<text x="${W / 2}" y="${fy + fbh + 17.2}" font-size="4.4" text-anchor="middle" font-weight="800" fill="#000">${esc(ch)}</text>`;
+  // Kopf
+  const pr = L.progress(t, tp.picks);
+  const date = new Date().toLocaleDateString('de-DE');
+  out += `<text x="0" y="6" font-size="6" font-weight="800" fill="#0b1020">${esc(t.name)}</text>`;
+  out += `<text x="0" y="11" font-size="3" fill="#475569">Prediction Turnierbaum · ${esc(tp.name)} · ${pr.done}/${pr.total} getippt · gedruckt am ${date}</text>`;
+  out += `<text x="${W}" y="6" font-size="3" text-anchor="end" fill="#475569">Fett + grüner Strich = kommt weiter · ✓/✗ = echtes Ergebnis richtig/falsch</text>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${Ht}mm" viewBox="0 0 ${W} ${Ht}" font-family="Inter, Arial, Helvetica, sans-serif">${out}</svg>`;
+}
+
+function printTree() {
+  const t = T(), tp = tipp();
+  let el = document.getElementById('printArea');
+  if (!el) { el = document.createElement('div'); el.id = 'printArea'; document.body.append(el); }
+  el.innerHTML = printSvg(t, tp);
+  try { window.print(); } catch { toast('Drucken ist hier nicht möglich – öffne die App im Browser'); }
+}
 
 function render() {
   renderHead();
