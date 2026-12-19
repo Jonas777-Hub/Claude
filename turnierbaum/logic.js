@@ -314,8 +314,8 @@ export function parseWikiBracket(text) {
       const m = k.match(/^RD(\d+)-(team|score|seed)0*(\d+)$/i);
       if (!m) continue;
       const rd = +m[1], idx = +m[3], what = m[2].toLowerCase();
-      (teams[rd] ||= {});
-      (teams[rd][idx] ||= {});
+      teams[rd] = teams[rd] || {};
+      teams[rd][idx] = teams[rd][idx] || {};
       teams[rd][idx][what] = v;
       if (rd === 1 && what === 'team') size = Math.max(size, idx);
     }

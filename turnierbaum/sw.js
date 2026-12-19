@@ -1,5 +1,5 @@
 // Offline-Cache: erst Netz (Änderungen kommen sofort an), sonst Cache
-const CACHE = 'turnierbaum-v1';
+const CACHE = 'turnierbaum-v2';
 const FILES = ['./', 'index.html', 'app.js', 'logic.js', 'presets.js', 'manifest.webmanifest', 'icon.svg', 'apple-touch-icon.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
