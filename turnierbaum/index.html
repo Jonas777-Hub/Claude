@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Prediction Turnierbaum</title>
+<meta name="claude:search" content="Tippspiel-App für Turnierbäume: Man klickt in jedem Spiel den Sieger an, der dann in die nächste Runde kommt, bis zum Finale. Voreingestellt ist die Darts-WM 2027 mit allen 128 Spielern und echten Ergebnissen; eigene Turniere lassen sich aus einer Namensliste anlegen. Dunkles, sportliches Design mit Turnierbaum-Ansicht, Spielelisten und Trefferquote. Auch: Bracket Predictor, Tippspiel, KO-Baum.">
 <meta name="description" content="Prediction Turnierbaum: Turnierbäume tippen – Darts-WM und eigene Turniere.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -149,6 +150,9 @@ label.cb input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--acc)
 @media(min-width:900px){.grid2{grid-template-columns:1fr 1fr}}
 label.f{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
 
+.dlg{position:fixed;inset:0;z-index:60;background:rgba(3,6,18,.65);display:grid;place-items:center;padding:16px;animation:fade .2s}
+.dbox{width:min(420px,100%);background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.dbox p{margin:0 0 10px;font-size:14px}
 .toast{position:fixed;left:50%;bottom:calc(20px + var(--safe-b));transform:translateX(-50%) translateY(20px);background:#f8fafc;color:#0b1020;padding:10px 16px;border-radius:12px;font-weight:600;font-size:13px;opacity:0;pointer-events:none;transition:all .25s var(--ease);z-index:50;max-width:90vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .empty{padding:30px;text-align:center;color:var(--muted)}

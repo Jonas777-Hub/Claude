@@ -60,6 +60,27 @@ function pick(r, i, player) {
   render();
 }
 
+// Eigener Dialog (statt confirm/prompt). Ergebnis: Eingabetext bzw. true, null = abgebrochen
+function ask({ title, text = '', input = null, ok = 'OK', cancel = 'Abbrechen', danger = false, noCancel = false }) {
+  return new Promise((resolve) => {
+    const bg = document.createElement('div');
+    bg.className = 'dlg';
+    bg.innerHTML = `<form class="dbox"><h2>${esc(title)}</h2>${text ? `<p class="muted">${esc(text)}</p>` : ''}
+      ${input != null ? `<input id="dlgIn" value="${esc(input)}">` : ''}
+      <div class="row" style="justify-content:flex-end;margin-top:14px">${noCancel ? '' : `<button type="button" class="btn" data-x>${esc(cancel)}</button>`}
+      <button class="btn ${danger ? 'dan' : 'pri'}">${esc(ok)}</button></div></form>`;
+    document.body.append(bg);
+    const inp = bg.querySelector('#dlgIn');
+    (inp || bg.querySelector('.btn.pri,.btn.dan')).focus();
+    if (inp) inp.select();
+    const end = (v) => { bg.remove(); document.removeEventListener('keydown', esc_); resolve(v); };
+    const esc_ = (e) => { if (e.key === 'Escape') end(null); };
+    document.addEventListener('keydown', esc_);
+    bg.querySelector('form').onsubmit = (e) => { e.preventDefault(); end(inp ? inp.value : true); };
+    bg.onclick = (e) => { if (e.target === bg || e.target.closest('[data-x]')) { e.stopPropagation(); end(null); } };
+  });
+}
+
 // ---------- Kopf ----------
 function renderHead() {
   const t = T();
@@ -432,7 +453,7 @@ async function importFromHash() {
 // ---------- Aktionen ----------
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
-  if (!b) return;
+  if (!b || b.closest('.dlg')) return;
   const t = T(), tp = tipp();
   if (b.dataset.tab) { S.tab = b.dataset.tab; save(); render(); window.scrollTo(0, 0); return; }
   if (b.classList.contains('pl') && b.dataset.p !== '') { pick(+b.dataset.r, +b.dataset.i, +b.dataset.p); return; }
@@ -444,7 +465,7 @@ document.addEventListener('click', async (e) => {
   if (b.dataset.refresh) { toast('Lade von Wikipedia …'); await refresh(b.dataset.refresh); return; }
   if (b.dataset.del) {
     const x = S.tournaments[b.dataset.del];
-    if (!confirm(`„${x.name}“ mit allen Tipps löschen?`)) return;
+    if (await ask({ title: 'Turnier löschen?', text: `„${x.name}“ mit allen Tipps löschen?`, ok: 'Löschen', danger: true }) == null) return;
     delete S.tournaments[x.id]; delete S.tipps[x.id];
     if (S.active === x.id) S.active = PRESETS[0].id;
     save(); render(); return;
@@ -454,29 +475,29 @@ document.addEventListener('click', async (e) => {
   if (act === 'seed') { tp.picks = L.autoFill(t, tp.picks, 'seed'); toast('Gesetzte Spieler gewinnen – offene Duelle ohne Setzplatz bleiben frei'); }
   if (act === 'random') { tp.picks = L.autoFill(t, tp.picks, 'random'); toast('Alle offenen Spiele zufällig getippt'); }
   if (act === 'real') { tp.picks = L.applyReal(t, tp.picks); toast('Echte Ergebnisse eingetragen'); }
-  if (act === 'clear') { if (!confirm('Alle Tipps in „' + tp.name + '“ löschen?')) return; tp.picks = {}; tp.follow = false; }
-  if (act === 'rename') { const n = prompt('Name des Tipps', tp.name); if (n && n.trim()) tp.name = n.trim(); }
+  if (act === 'clear') { if (await ask({ title: 'Tipp leeren?', text: 'Alle Tipps in „' + tp.name + '“ löschen?', ok: 'Leeren', danger: true }) == null) return; tp.picks = {}; tp.follow = false; }
+  if (act === 'rename') { const n = await ask({ title: 'Tipp umbenennen', input: tp.name, ok: 'Speichern' }); if (n && n.trim()) tp.name = n.trim(); }
   if (act === 'deltipp') {
-    if (!confirm('Tipp „' + tp.name + '“ löschen?')) return;
+    if (await ask({ title: 'Tipp löschen?', text: 'Tipp „' + tp.name + '“ löschen?', ok: 'Löschen', danger: true }) == null) return;
     S.tipps[t.id] = tippsOf(t).filter((x) => x.id !== tp.id); delete S.activeTipp[t.id];
   }
   if (act === 'share') {
     const url = shareLink();
-    try {
-      if (navigator.share) await navigator.share({ title: `${tp.name} – ${t.name}`, text: `Mein Tipp für ${t.name}`, url });
-      else { await navigator.clipboard.writeText(url); toast('Link kopiert'); }
-    } catch { try { await navigator.clipboard.writeText(url); toast('Link kopiert'); } catch { prompt('Link kopieren:', url); } }
+    let done = false;
+    try { if (navigator.share) { await navigator.share({ title: `${tp.name} – ${t.name}`, text: `Mein Tipp für ${t.name}`, url }); done = true; } } catch {}
+    if (!done) { try { await navigator.clipboard.writeText(url); toast('Link kopiert'); } catch { await ask({ title: 'Link zum Tipp', text: 'Diesen Link kopieren und verschicken:', input: url, ok: 'Fertig', noCancel: true }); } }
   }
   save(); render();
 });
 
-document.addEventListener('change', (e) => {
+document.addEventListener('change', async (e) => {
   if (e.target.id !== 'tippSel') return;
   const t = T();
   if (e.target.value === '__new') {
-    const n = prompt('Name des neuen Tipps', `Tipp ${tippsOf(t).length + 1}`);
+    renderHead();
+    const n = await ask({ title: 'Neuer Tipp', input: `Tipp ${tippsOf(t).length + 1}`, ok: 'Anlegen' });
     if (n && n.trim()) {
-      const fromReal = confirm('Bereits gespielte Spiele gleich eintragen?\n\nOK = ja, Abbrechen = komplett leer starten');
+      const fromReal = Object.keys(t.real || {}).length > 0 && (await ask({ title: 'Schon gespielte Spiele?', text: 'Sollen die bereits gespielten Spiele gleich eingetragen werden?', ok: 'Ja, eintragen', cancel: 'Nein, leer starten' })) != null;
       const tp = { id: uid(), name: n.trim(), picks: fromReal ? L.applyReal(t, {}) : {}, follow: fromReal };
       tippsOf(t).push(tp); S.activeTipp[t.id] = tp.id;
     }
@@ -508,4 +529,4 @@ render();
   const t = T();
   if (t.wiki && (!t.fetched || Date.now() - new Date(t.fetched).getTime() > 15 * 60e3)) refresh(t.id, true);
 }
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+try { if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch {}
