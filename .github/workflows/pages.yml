@@ -52,6 +52,10 @@ jobs:
           mkdir -p dist/aufgaben-termine/vendor
           cp aufgaben-termine/vendor/*.js dist/aufgaben-termine/vendor/
           cp aufgaben-termine/*.html aufgaben-termine/*.js aufgaben-termine/*.svg aufgaben-termine/*.png aufgaben-termine/*.webmanifest aufgaben-termine/ANALYSE.md dist/aufgaben-termine/
+      - name: Prediction Turnierbaum dazulegen (…/turnierbaum/)
+        run: |
+          mkdir -p dist/turnierbaum
+          cp turnierbaum/*.html turnierbaum/*.js turnierbaum/*.svg turnierbaum/*.png turnierbaum/*.webmanifest dist/turnierbaum/
       - name: Einsatzplan-Version (für die Anzeige „Neue Version verfügbar")
         run: |
           V=$(cat einsatzplan/index.html einsatzplan/app.js einsatzplan/parser.js | sha256sum | cut -c1-12)
