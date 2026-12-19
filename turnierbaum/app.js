@@ -12,16 +12,16 @@ let S = load();
 function load() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(LS)) || {}; } catch {}
-  s.tournaments ||= {};
-  s.tipps ||= {};
-  s.active ||= PRESETS[0].id;
-  s.activeTipp ||= {};
-  s.tab ||= 'spiele';
-  s.ui ||= {};
+  s.tournaments = s.tournaments || {};
+  s.tipps = s.tipps || {};
+  s.active = s.active || PRESETS[0].id;
+  s.activeTipp = s.activeTipp || {};
+  s.tab = s.tab || 'spiele';
+  s.ui = s.ui || {};
   // Voreinstellungen ergänzen bzw. neueren Stand übernehmen
   for (const p of PRESETS) {
     const cur = s.tournaments[p.id];
-    if (!cur || (cur.updated || '') < p.updated) s.tournaments[p.id] = { ...structuredClone(p), preset: true };
+    if (!cur || (cur.updated || '') < p.updated) s.tournaments[p.id] = { ...JSON.parse(JSON.stringify(p)), preset: true };
   }
   return s;
 }
@@ -633,11 +633,12 @@ function render() {
 }
 
 // ---------- Start ----------
-await importFromHash();
+importFromHash().catch(() => {}).then(() => {
 render();
 // Ergebnisse still im Hintergrund aktualisieren (höchstens alle 15 Minuten)
 {
   const t = T();
   if (t.wiki && (!t.fetched || Date.now() - new Date(t.fetched).getTime() > 15 * 60e3)) refresh(t.id, true);
 }
+});
 try { if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch {}
