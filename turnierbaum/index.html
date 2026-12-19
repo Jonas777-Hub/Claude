@@ -165,6 +165,14 @@ label.f{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
   .treebar .tools{width:100%}
   .treebar .tools input{flex:1;width:auto}
 }
+#printArea{display:none}
+@page{size:A3 landscape;margin:8mm}
+@media print{
+  html,body{background:#fff!important}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block}
+  #printArea svg{display:block;width:404mm;height:281mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 </style>
 </head>
 <body>
