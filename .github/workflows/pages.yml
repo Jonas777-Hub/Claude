@@ -56,6 +56,11 @@ jobs:
         run: |
           mkdir -p dist/turnierbaum
           cp turnierbaum/*.html turnierbaum/*.js turnierbaum/*.svg turnierbaum/*.png turnierbaum/*.webmanifest dist/turnierbaum/
+          # Neue Dateiadressen je Version, damit kein Browser eine alte Version festhält
+          V=$(git rev-parse --short HEAD); D=$(TZ=Europe/Berlin date +%d.%m.%Y\ %H:%M)
+          sed -i "s/?v=dev/?v=$V/g" dist/turnierbaum/index.html dist/turnierbaum/app.js
+          sed -i "s/__VERSION__/$D ($V)/" dist/turnierbaum/app.js
+          sed -i "s/turnierbaum-v[0-9]*'/turnierbaum-$V'/" dist/turnierbaum/sw.js
       - name: Einsatzplan-Version (für die Anzeige „Neue Version verfügbar")
         run: |
           V=$(cat einsatzplan/index.html einsatzplan/app.js einsatzplan/parser.js | sha256sum | cut -c1-12)

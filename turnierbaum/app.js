@@ -1,6 +1,9 @@
 // Prediction Turnierbaum – Oberfläche. Alles wird nur im Browser gespeichert (localStorage).
-import * as L from './logic.js';
-import { PRESETS } from './presets.js';
+import * as L from './logic.js?v=dev';
+import { PRESETS } from './presets.js?v=dev';
+
+// Wird beim Veröffentlichen ersetzt (Datum + Commit), steht unten im Reiter „Turniere“
+const VERSION = '__VERSION__';
 
 const LS = 'turnierbaum-v1';
 const $ = (s, el = document) => el.querySelector(s);
@@ -351,7 +354,7 @@ function renderTurniere() {
         <p class="muted small" id="wMsg"></p>
       </div>
     </div>
-    <p class="muted small" style="margin-top:16px">Alle Tipps bleiben nur in diesem Browser gespeichert. Daten der Voreinstellungen: Wikipedia (CC BY-SA 4.0).</p>`;
+    <p class="muted small" style="margin-top:16px">Alle Tipps bleiben nur in diesem Browser gespeichert. Daten der Voreinstellungen: Wikipedia (CC BY-SA 4.0).<br>App-Version: <b>${esc(VERSION === '__' + 'VERSION__' ? 'Entwicklung' : VERSION)}</b> – auf allen Rechnern gleich? Sonst Seite mit Strg+F5 neu laden.</p>`;
   $('#nCreate').onclick = () => {
     const name = $('#nName').value.trim() || 'Mein Turnier';
     const players = L.playersFromText($('#nList').value, $('#nShuffle').checked);
