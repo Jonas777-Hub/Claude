@@ -33,7 +33,7 @@ for(const f of['EG','DG']){const g=G[f.toLowerCase()],z=f==='EG'?0:k.OK,L=w=>ope
  const zu=f==='EG'?-.25:k.OK,ob=f==='EG'?()=>k.OK:under;
  for(const[w,p]of[['S',0],['N',k.T-k.AW]])wand(g,'x',p,k.AW,[[0,zu],[k.B,zu],[k.B,f==='EG'?k.OK:under(0)],[0,f==='EG'?k.OK:under(0)]],L(w),m.putz);
  for(const[w,p]of[['W',0],['E',k.B-k.AW]]){const pr=[[k.Y0,zu],[k.Y1,zu],[k.Y1,ob(k.Y1)]];if(f==='DG')pr.push([k.T/2,under(k.T/2)]);pr.push([k.Y0,ob(k.Y0)]);wand(g,'y',p,k.AW,pr,L(w),m.putz)}
- for(const q of walls.filter(q=>q[0]===f)){const[,x0,y0,x1,y1,t]=q,h=t.map(d=>[d[0],d[1],z+e,z+2.05]).concat((q[6]||[]).map(d=>[d[0],d[1],z+d[2],z+d[3]]));
+ for(const q of walls.filter(q=>q[0]===f)){const[,x0,y0,x1,y1,t]=q,h=t.map(d=>[d[0],d[1],z+e,z+2.05]).concat((q[6]||[]).map(d=>[d[0],d[1],z+d[2]+(d[2]?0:e),z+d[3]]));
   if(x1-x0>y1-y0)wand(g,'x',y0,y1-y0,[[x0,z],[x1,z],[x1,z+k.H],[x0,z+k.H]],h,m.innen);
   else{const pr=[[y0,z],[y1,z]];if(f==='EG')pr.push([y1,k.H],[y0,k.H]);else{const n=12;for(let i=n;i>=0;i--){const y=y0+(y1-y0)*i/n;pr.push([y,inn(y)])}}wand(g,'y',x0,x1-x0,pr,h,m.innen)}
   for(const d of t){const b=x1-x0>y1-y0,w=d[1]-d[0],end=d[2],s=d[3];/* Tuerblatt offen */
@@ -48,7 +48,7 @@ for(const f of['EG','DG']){const g=G[f.toLowerCase()],z=f==='EG'?0:k.OK,L=w=>ope
 // Boeden und Decke mit Treppenloch
 kasten(G.eg,k.X0,k.Y0,-.25,k.X1,k.Y1,0,m.diele);kasten(G.eg,k.X0,4.44,-.01,k.X1,k.Y1,.006,m.fliese);
 const S=k.ST;for(const[x0,y0,x1,y1]of[[k.X0,k.Y0,k.X1,S.y0],[k.X0,S.y1,k.X1,k.Y1],[k.X0,S.y0,S.x0,S.y1],[S.x1,S.y0,k.X1,S.y1]])kasten(G.dg,x0,y0,k.H,x1,y1,k.OK,m.diele);
-kasten(G.dg,k.X0,4.44,k.OK,3.1,k.Y1,k.OK+.006,m.fliese);
+kasten(G.dg,k.X0,4.44,k.OK,2.7,k.Y1,k.OK+.006,m.fliese);kasten(G.dg,3.835,2.865,k.OK,6.435,4.265,k.OK+.006,m.fliese);
 const n=S.n-1,dx=(S.x1-S.x0)/n,dh=k.OK/S.n;for(let i=0;i<n;i++)kasten(G.eg,S.x1-(i+1)*dx,S.y0,(i+1)*dh-.2,S.x1-i*dx+.03,S.y1,(i+1)*dh,m.platte);
 for(let x=S.x0+.1;x<=S.x1+.01;x+=.2)kasten(G.dg,x-.012,S.y1+.02,k.OK,x+.012,S.y1+.045,k.OK+.95,m.rahmen);kasten(G.dg,S.x0,S.y1+.01,k.OK+.95,S.x1,S.y1+.055,k.OK+1,m.platte);
 // Dach
@@ -83,9 +83,9 @@ for(const[f,art,x0,y0,x1,y1,h]of moeb){const g=G['m'+f],z=f==='EG'?.007:k.OK+.00
  else K(x0,y0,0,x1,y1,h,m.weiss)}
 {const o=kasten(G.mEG,k.X1-.06,1.65,.9,k.X1-.02,3.05,1.7,m.gummi)}
 // Aussen
-{const[a,b,c,d]=k.PLOT,g=G.aussen;kasten(g,a,b,k.GEL-.5,c,d,k.GEL,m.gras);kasten(g,k.GX+.2,k.T,k.GEL-.1,k.GX+3.2,d,k.GEL+.03,m.pflaster);kasten(g,5.8,k.T,k.GEL-.1,7.3,d,k.GEL+.03,m.pflaster);kasten(g,5.6,k.T,k.GEL,7.5,k.T+1.2,-.03,m.beton);kasten(g,3.4,-2.6,k.GEL-.1,8.4,0,-.03,m.holz);
+{const[a,b,c,d]=k.PLOT,g=G.aussen;kasten(g,a,b,k.GEL-.5,c,d,k.GEL,m.gras);kasten(g,k.GX+.2,k.T,k.GEL-.1,k.GX+3.2,d,k.GEL+.03,m.pflaster);kasten(g,5.8,k.T,k.GEL-.1,7.3,d,k.GEL+.03,m.pflaster);kasten(g,5.6,k.T,k.GEL,7.5,k.T+1.2,-.03,m.beton);kasten(g,0.6,-2.6,k.GEL-.1,5.6,0,-.03,m.holz);
 kasten(g,1.9,k.T+.35,k.GEL,2.9,k.T+.75,.75,m.weiss);const v=add(g,new THREE.CylinderGeometry(.32,.32,.03,28),m.rahmen);v.rotation.x=Math.PI/2;v.position.set(2.4,.3,-(k.T+.76));
-kasten(g,4.4,-2.1,.65,6,-1.2,.7,m.platte);for(const x of[4.5,5.8])kasten(g,x,-1.7,-.03,x+.08,-1.6,.65,m.rahmen);
+kasten(g,2.2,-2.1,.65,3.8,-1.2,.7,m.platte);for(const x of[2.3,3.6])kasten(g,x,-1.7,-.03,x+.08,-1.6,.65,m.rahmen);
 const baum=(x,y,h)=>{const s=add(g,new THREE.CylinderGeometry(.09,.14,h*.5,8),m.stamm);s.position.set(x,k.GEL+h*.25,-y);for(let i=0;i<6;i++){const o=add(g,new THREE.IcosahedronGeometry(h*(.17+rnd()*.07),1),m.laub);o.position.set(x+(rnd()-.5)*h*.36,k.GEL+h*(.5+rnd()*.32),-(y+(rnd()-.5)*h*.36))}};
 baum(17,8.5,5);baum(3,-14.5,5.2);baum(-1.2,-8.5,4.4);baum(20,1.5,4);
 for(let y=-17.8;y<13;y+=.9){const o=add(g,new THREE.IcosahedronGeometry(.62,1),m.laub);o.position.set(c-.6,k.GEL+.45,-y);o.rotation.y=rnd()*6}
