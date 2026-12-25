@@ -6,3 +6,4 @@
 - Antworten kurz und in einfachem Deutsch. Der Nutzer will ohne Suchen sehen, was fertig ist.
 
 Hausplan: `hausplan/haus.py` erzeugt daten.js, hausplan.dxf, hausplan.pdf und materialliste.xlsx. Shoppreise stehen in `hausplan/vergleich.py`.
+Rundgang: `haus_innen.py` + `haus_moebel.py` (Blender) schreiben haus_*.json und licht_*.jpg, `raum.js` zeigt sie. Nach Änderungen am Grundriss neu rechnen.

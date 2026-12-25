@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><title>Hausplan Dirlewang</title>
-<meta name="claude:search" content="Vorentwurf für ein Einfamilienhaus mit Garage: drehbares 3D-Modell, das sich Schritt für Schritt aufbaut, dazu Grundrisse, Ansichten, Schnitt und Lageplan im Stil einer CAD-Zeichnung zum Zoomen, Raumliste, Materialliste mit Mengen und Einzelpreisen, Einrichtungsliste und Kostenübersicht. Die Ankleide lässt sich in 3D begehen. House plan, floor plan, 3D house model.">
+<meta name="claude:search" content="Vorentwurf für ein Einfamilienhaus mit Garage: drehbares 3D-Modell, das sich Schritt für Schritt aufbaut, dazu Grundrisse, Ansichten, Schnitt und Lageplan im Stil einer CAD-Zeichnung zum Zoomen, Raumliste, Materialliste mit Mengen und Einzelpreisen, Einrichtungsliste und Kostenübersicht. Das ganze Haus lässt sich in 3D begehen. House plan, floor plan, 3D house model.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap">
 <style>
@@ -31,9 +31,10 @@ details{border-bottom:1px solid var(--linie)}summary{display:flex;flex-wrap:wrap
 #esum{font-size:22px;font-weight:600;margin:18px 0 6px;max-width:none}#esum small{display:block;font-weight:400;font-size:15px;color:var(--matt)}
 #einr{columns:2 420px;column-gap:56px}#einr>div{break-inside:avoid;padding-top:18px}#einr h3{display:flex;justify-content:space-between;color:var(--cyan)}#einr table{margin:0}#einr td{vertical-align:top}#einr small{display:block;color:var(--matt);font-size:14px}#einr .n td:first-child::after{content:'zum Einzug';display:block;font-size:14px;color:var(--gelb)}
 .sh a{color:var(--cyan)}
-.gross{position:relative;margin-top:18px}.gross img{width:100%;height:clamp(420px,70vh,720px);object-fit:cover;display:block;border-radius:4px}#betreten{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:var(--cyan);color:#08282b;font-size:20px;font-weight:600;min-height:58px;padding:0 30px;white-space:nowrap;box-shadow:0 6px 30px #000a}
+.gross{position:relative;margin-top:18px}.gross img{width:100%;height:clamp(420px,70vh,720px);object-fit:cover;display:block;border-radius:4px}.gross button{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:var(--cyan);color:#08282b;font-size:20px;font-weight:600;min-height:58px;padding:0 30px;white-space:nowrap;box-shadow:0 6px 30px #000a}
 .mehr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:18px 40px;margin-top:22px}.mehr b{display:block;font:600 30px/1.1 "Barlow Condensed",sans-serif}.mehr span{color:var(--matt);font-size:15px}
 #gang{position:fixed;inset:0;z-index:50;background:#141c22;touch-action:none;user-select:none;-webkit-user-select:none}#gang[hidden],#warten[hidden]{display:none}#gang canvas{display:block;touch-action:none;cursor:grab}
+#karte{position:absolute;right:12px;top:66px;width:clamp(120px,34vw,190px);background:#141c22d9;border-radius:4px;padding:6px;cursor:pointer}#wo{align-self:center;font:600 24px/1 "Barlow Condensed",sans-serif;text-shadow:0 1px 6px #000}
 #gang button{background:#141c22d9}#gang button[aria-pressed=true]{background:var(--cyan)}#oben{position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;gap:8px;pointer-events:none}#oben button{pointer-events:auto}
 #orte{position:absolute;left:0;right:0;bottom:12px;display:flex;gap:8px;overflow-x:auto;padding:4px 12px;justify-content:safe center}#orte button{flex:none}
 #stick{position:absolute;left:18px;bottom:86px;width:116px;height:116px;border-radius:50%;background:#141c2299;border:2px solid #ffffff66;touch-action:none;display:grid;place-items:center}#stick i{width:48px;height:48px;border-radius:50%;background:#ffffffd9;pointer-events:none}
@@ -45,6 +46,9 @@ details{border-bottom:1px solid var(--linie)}summary{display:flex;flex-wrap:wrap
 <div id="buehne"><div id="stand">3D-Modell wird geladen</div></div>
 <div class="leiste"><button id="play">Aufbau abspielen</button><input id="zeit" type="range" min="0" max="100" value="100" aria-label="Baufortschritt">
 <button id="dach" aria-pressed="false">Dach abnehmen</button><button id="og" aria-pressed="false">Ins Erdgeschoss schauen</button><button id="abend" aria-pressed="false">Abend</button><button id="seite">Gartenseite</button></div>
+<section class="dunkel"><h2>Geh durch dein Haus</h2><p class="hin" style="margin-top:6px">Alle Räume unten und oben, mit Treppe und Garage. Tippe auf einen Raum und du läufst von selbst hin.</p>
+<div class="gross"><img src="rundgang.jpg" width="1600" height="900" alt="Blick durch das Wohnzimmer mit grauem Sofa, Sitzfenster und Esstisch"><button id="betreten">Haus betreten</button></div>
+<div class="mehr"><div><b>Ziehen</b><span>dreht den Blick</span></div><div><b>Kreis links</b><span>zum Gehen, am PC auch W A S D</span></div><div><b>Boden antippen</b><span>du läufst dorthin</span></div><div><b>Karte antippen</b><span>bringt dich in den Raum</span></div></div></section>
 <section><h2>Pläne</h2><p class="hin">Ziehen zum Verschieben, Mausrad oder zwei Finger zum Zoomen.</p>
 <div class="reihe" id="tabs"></div><div id="plan"></div>
 <div class="reihe"><button id="zp">Größer</button><button id="zm">Kleiner</button><button id="z0">Ganzer Plan</button></div></section>
@@ -52,8 +56,8 @@ details{border-bottom:1px solid var(--linie)}summary{display:flex;flex-wrap:wrap
 <div><h2>Von 400.000 € bleiben <span id="rest"></span> Reserve</h2><div id="kosten"></div><p class="hin" style="margin-top:16px">Summe der Materialliste unten, Richtwerte und keine Angebote. Übliche Hauspreise liegen bei 2.500 bis 3.000 € je m². Kommen deine Angebote am oberen Ende heraus, reicht die Reserve nicht.</p></div></div></section>
 <section><h2>Material und Kosten im Einzelnen</h2><p class="hin" style="margin-top:6px">Mengen aus dem Plan berechnet, Verschnitt ist drin, Preise mit MwSt. Tippe auf ein Gewerk, um die Liste zu öffnen. „Selbst“ heißt: Du zahlst nur das Material. Posten mit Shop-Links sind verglichen (Stand 25.12.2026, meist ohne Versand), alle anderen sind markiert. Handwerkerpreise sind geschätzt.</p>
 <div class="reihe"><button id="auf">Alle öffnen</button><button id="nurs" aria-pressed="false">Nur was ich selbst mache</button></div><div id="mat"></div></section>
-<section class="dunkel"><h2>Deine Ankleide zum Durchlaufen</h2><p class="hin" style="margin-top:6px">Tippe auf „Raum betreten“ und geh hinein. Ziehen dreht den Blick, mit dem Kreis links gehst du. Du kannst auch auf den Boden tippen.</p>
-<div class="gross"><img src="kleiderschrank.jpg" width="1300" height="1144" alt="Drei hohe schwarze Schränke mit Licht: links zwei Kleiderstangen übereinander, in der Mitte Mäntel und Glasschubladen, rechts Schuhe und Taschen"><button id="betreten">Raum betreten</button></div>
+<section class="dunkel"><h2>Deine Ankleide</h2><p class="hin" style="margin-top:6px">Hier startest du direkt in der Ankleide. Von dort kommst du auch in alle anderen Räume.</p>
+<div class="gross"><img src="kleiderschrank.jpg" width="1300" height="1144" alt="Drei hohe schwarze Schränke mit Licht: links zwei Kleiderstangen übereinander, in der Mitte Mäntel und Glasschubladen, rechts Schuhe und Taschen"><button id="ankbet">Ankleide betreten</button></div>
 <div class="mehr"><div><b>3,00 m</b><span>Kleiderstange, vorher 1,75 m</span></div><div><b>2,50 m</b><span>hohe Schränke, vorher 1,75 m</span></div><div><b>20 Fächer</b><span>im Regal gegenüber, vorher 16</span></div><div><b>11 Böden</b><span>in den Schränken, vorher 6</span></div></div>
 <div class="ank"><img src="ankleide.jpg" width="1200" height="960" loading="lazy" alt="Gegenüberliegende Seite mit Spiegel, Glasvitrine in der Ecke und schwarzem Regal über die ganze Wand"><div><h3>So ist er aufgeteilt</h3><p>Links hängen Hemden und Jacken in zwei Reihen übereinander. In der Mitte ist Platz für Mäntel und Kleider, darunter drei Schubladen mit Glasfront. Rechts stehen Schuhe und Taschen auf Glasböden.</p><p style="margin-top:12px">Vitrine und Spiegel stehen an der Seitenwand. Das Regal geht jetzt über fast die ganze Wand unter der Schräge. Zum Laufen bleiben rund 1,40 m, vor der Vitrine 80 cm.</p><p class="hin" style="margin-top:12px">Die Tür ist 61 cm Richtung Dachfenster gerückt und öffnet ins Schlafzimmer, damit alles passt.</p></div></div>
 <table id="pax"></table><p class="hin" style="margin-top:12px">Preise bei IKEA vom 25.12.2026, Licht ist drin. Regal, Kisten und Spiegel stehen unten in der Einrichtungsliste, Lieferung kommt dazu. IKEA nennt die Farbe Dunkelgrau. Lass dir im Laden bestätigen, dass die Spots an den Treiber passen.</p></section>
@@ -67,9 +71,9 @@ details{border-bottom:1px solid var(--linie)}summary{display:flex;flex-wrap:wrap
 <div><h3>Eigenleistung</h3><p>In der Liste sparst du damit rund <span id="spar"></span>. Dazu gehören Elektrik, Dämmung, Trockenbau, Malern, Böden, Fliesen, Innentüren, Pflaster, Terrasse und Küche. Die Bank erkennt oft nur einen Teil an.</p></div>
 <div><h3>Statik und Bauantrag</h3><p>Wandstärken, Decke und Dach sind übliche Werte, nicht berechnet. Schneelast, Fundament und Wärmeschutz rechnet der Statiker oder Energieberater. Auch der volle Warmwasserspeicher oben und der Träger über der Küchenöffnung gehören in die Statik.</p></div>
 <div><h3>Garage an der Grenze</h3><p>Die Garage steht im Plan direkt an der Westgrenze. Das ist in Bayern bis 9 m Länge und 3 m mittlerer Höhe meist möglich. Die Tür zum Haus muss der Planer beim Brandschutz prüfen.</p></div></div></section>
-<div id="gang" role="dialog" aria-label="Begehbare Ankleide" hidden><p id="warten">Raum wird geladen</p><div id="oben"><button id="licht" aria-pressed="false">Abendlicht</button><button id="raus">Schließen</button></div>
+<div id="gang" role="dialog" aria-label="Rundgang durchs Haus" hidden><p id="warten">Haus wird geladen</p><div id="oben"><button id="licht" aria-pressed="false">Abendlicht</button><span id="wo"></span><button id="raus">Schließen</button></div>
 <div id="stick" aria-hidden="true"><i></i></div><p id="hilfe">Ziehen: umsehen. Kreis oder Tasten W A S D: gehen.</p>
-<div id="orte"><button data-o="tuer">Tür</button><button data-o="schrank">Schrank</button><button data-o="hemden">Nah ran</button><button data-o="vitrine">Vitrine</button><button data-o="regal">Regal</button><button data-o="spiegel">Spiegel</button></div></div>
+<canvas id="karte" role="img" aria-label="Karte mit deinem Standort"></canvas><div id="orte"></div></div>
 <script src="daten.js"></script>
 <script>{
 const D=HAUS,$=i=>document.getElementById(i),de=(v,n=1)=>v.toLocaleString('de-DE',{minimumFractionDigits:n,maximumFractionDigits:n}),eur=v=>de(v,0)+' €';
@@ -110,4 +114,4 @@ P.onpointermove=e=>{const a=pt.get(e.pointerId);if(!a)return;const n=[e.clientX,
  if(pt.size===1){vb[0]-=(n[0]-a[0])*s;vb[1]-=(n[1]-a[1])*s;setz()}else{const b=[...pt].find(q=>q[0]!==e.pointerId)[1],h=(u,v)=>Math.hypot(u[0]-v[0],u[1]-v[1]);zoom(h(a,b)/Math.max(h(n,b),1))}pt.set(e.pointerId,n)};
 }</script>
 <script type="module" src="modell.js"></script>
-<script type="module">const b=document.getElementById('betreten');b.onclick=()=>import('./raum.js').then(m=>m.auf()).catch(()=>{b.textContent='3D geht auf diesem Gerät nicht'})</script></body></html>
+<script type="module">for(const[i,r]of[['betreten','Diele'],['ankbet','Ankleide']]){const b=document.getElementById(i);b.onclick=()=>import('./raum.js').then(m=>m.auf(r)).catch(()=>{b.textContent='3D geht auf diesem Gerät nicht'})}</script></body></html>

@@ -1,5 +1,5 @@
 """Fotorealistisches Bild der Ankleide (Blender/Cycles). Aufruf: python ankleide_bild.py <1|2> <breite> <samples> <ziel.png>
-Mit 3 als Nummer entsteht der begehbare Raum: 3 <texturgroesse> <samples> <ordner> schreibt raum.bin, raum.json, licht_an.jpg, licht_abend.jpg.
+Nummer 3 ist nur fuer haus_innen.py: gleiche Moebel, aber sparsame Netze fuer den Rundgang.
 Raum in Planmassen (m): x 3.835-6.435, y 0.365-2.75, Boden = 0, Kniestock 1.60, Schraege 35 Grad, Decke 2.50."""
 import bpy, bmesh, math, random, sys
 from mathutils import Vector
@@ -239,8 +239,6 @@ c=bpy.data.cameras.new('c'); cam=bpy.data.objects.new('c',c); sc.collection.obje
 if nr==1: cam.location=(5.09,-.06,1.2); ziel=(5.12,2.2,1.17); c.lens=24.5; F=.88
 else: cam.location=(3.92,2.08,1.5); ziel=(5.55,.75,1.0); c.lens=15.5; F=.8
 cam.rotation_euler=(Vector(ziel)-cam.location).to_track_quat('-Z','Y').to_euler()
-if EXP:
-    import ankleide_3d; ankleide_3d.schreiben(globals()); sys.exit()
 r=sc.render; r.engine='CYCLES'; cy=sc.cycles; cy.device='CPU'; cy.samples=SA; cy.use_adaptive_sampling=True; cy.adaptive_threshold=.02; cy.use_denoising=True; cy.denoiser='OPENIMAGEDENOISE'; cy.max_bounces=8; cy.sample_clamp_indirect=6
 r.resolution_x=BR; r.resolution_y=int(BR*F); sc.view_settings.view_transform='AgX'; sc.view_settings.look='AgX - Medium High Contrast'; sc.view_settings.exposure=.75
 r.filepath=OUT; r.image_settings.file_format='JPEG' if OUT.endswith('jpg') else 'PNG'; r.image_settings.quality=90; bpy.ops.render.render(write_still=True)
