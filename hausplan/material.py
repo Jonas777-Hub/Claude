@@ -29,13 +29,14 @@ def liste(h):
     g='Bodenplatte'; a(g,'Dämmplatten XPS 12 cm',F*1.05,'m²',28,8); a(g,'Folie',F*1.15,'m²',1.5,1.5); a(g,'Beton C25/30, 25 cm',beton,'m³',231,60,t='Listenpreis 2026 rund 194 € netto je m³'); a(g,'Betonstahl, Matten und Stäbe',F*22,'kg',1.7,1,t='endgültig nach Statik'); a(g,'Randschalung',U,'m',12,18); a(g,'Abdichtung Bitumenbahn',F*1.1,'m²',10,12)
     g='Mauerwerk'; a(g,'Porenbeton 36,5 cm, Außenwände',aw*1.05,'m²',75,45,t='5 % Verschnitt'); a(g,'Kalksandstein oder Porenbeton 17,5 cm',i17*1.05,'m²',35,38); a(g,'Porenbeton 11,5 cm',i11*1.05,'m²',24,34); a(g,'Dünnbettmörtel 25 kg',(aw*4.4+i17*2.2+i11*1.5)/25,'Sack',14,0); a(g,'Kimmschicht und Sperrbahn',ring*2+20,'m',8,8)
     a(g,'Stürze über Fenstern und Türen',len(h.OPEN)+tueren,'Stück',95,40); a(g,'Träger über der Küchenöffnung',1,'Stück',450,450,t='Größe nach Statik'); a(g,'Ringanker mit Beton und Stahl',U,'m',25,30)
+    a(g,'Lieferung der Baustoffe',1,'pauschal',1200,0,t='Shoppreise gelten meist ohne Lieferung')
     g='Decke und Treppe'; a(g,'Fertigteil-Deckenplatten',decke,'m²',62,45); a(g,'Beton C25/30 auf die Decke',decke*.14,'m³',231,60); a(g,'Betonstahl Decke',decke*14,'kg',1.7,1); a(g,f'Holztreppe, {h.ST["n"]} Steigungen mit Geländer',1,'Stück',4500,1500)
     g='Dach'; a(g,'Konstruktionsholz (Sparren, Pfetten)',dach*.05,'m³',650,900); a(g,'Unterdeckbahn',dach*1.1,'m²',4,5); a(g,'Dachlatten und Konterlatten',dach*4.2,'m',1.6,1.6); a(g,'Betondachsteine',dach*1.05,'m²',24,28); a(g,'Firststeine mit Lüftungsband',h.B+.6,'m',35,25); a(g,'Ortgang',4*(h.T/2+h.UEB)/cos,'m',25,20); a(g,'Dachrinne',2*(h.B+.6),'m',22,25); a(g,'Fallrohre',9,'m',20,20); a(g,'Dachfenster 78 × 118 cm mit Eindeckrahmen',len(h.DFENSTER),'Stück',650,400); a(g,'Vordach am Eingang',1,'Stück',900,400); a(g,'Gerüst',U*6.8,'m²',0,11)
     g='Fenster und Türen'
     nm={'S':'Süd','N':'Nord','W':'West','E':'Ost'}
     for o in h.OPEN:
         b,hh=o[3]-o[2],o[5]-o[4]; m=f'{b:.2f} × {hh:.2f} m'.replace('.',','); ort=f'{o[0]} {nm[o[1]]}'
-        if o[6]=='fenster': a(g,f'Fenster {m}, {ort}',1,'Stück',round(150+330*b*hh,-1),150,t='3-fach verglast, Kunststoff')
+        if o[6]=='fenster': a(g,f'Fenster {m}, {ort}',1,'Stück',round(150+175*b*hh,-1),150,t='3-fach verglast, Kunststoff')
         elif o[6]=='schiebe': a(g,f'Hebe-Schiebetür {m}, {ort}',1,'Stück',3900,900)
         elif o[6]=='haustuer': a(g,f'Haustür {m}',1,'Stück',2600,500)
         else: a(g,'Brandschutztür zur Garage',1,'Stück',750,250)
@@ -54,4 +55,4 @@ def liste(h):
     g='Nebenkosten'
     for p,v,t in [('Grunderwerbsteuer 3,5 %',2800,'vom Bauplatz'),('Notar und Grundbuch',1600,'rund 2 %'),('Architekt oder Planer, Bauantrag',18000,'nur Entwurf, Antrag, Werkplan'),('Statik',4000,''),('Energienachweis',1500,''),('Vermesser',3000,''),('Bodengutachten',1500,''),('Baugenehmigung',1000,''),('Hausanschlüsse Strom, Wasser, Kanal, Internet',12000,'je nach Gemeinde sehr verschieden'),('Baustrom und Bauwasser',2000,''),('Versicherungen für die Bauzeit',1200,'')]: a(g,p,1,'pauschal',0,v,t=t)
     a('Bauplatz','Bauplatz 800 m²',1,'pauschal',80000,0,t='deine Angabe')
-    return R
+    import vergleich; return vergleich.material(R)

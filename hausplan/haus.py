@@ -53,7 +53,7 @@ MOEB = [
  ('EG','schrank',6.0,3.93,7.9,M0-.02,.9),('EG','schrank',3.8,M1+.02,4.16,5.7,2.1),
  ('EG','sanitaer',2.9,6.6,3.45,6.98,.42),('EG','sanitaer',3.0,5.85,3.4,6.1,.85),('EG','schrank',4.32,6.7,5.8,Y1-.02,2.0),
  ('EG','technik',4.62,M1+.02,5.5,5.36,1.6),
- ('DG','bett',X0+.03,1.3,X0+2.08,3.1,.5),('DG','schrank',4.7,2.13,6.42,2.74,2.1),('DG','schrank',3.86,Y0+.01,6.42,Y0+.4,1.4),
+ ('DG','bett',X0+.03,1.3,X0+2.08,3.1,.5),('DG','schrank',4.68,2.155,6.43,2.735,2.36),('DG','schrank',4.95,Y0+.01,6.42,Y0+.4,1.47),
  ('DG','technik',5.75,2.89,6.4,3.54,1.9),('DG','technik',5.1,2.89,5.7,3.5,1.8),('DG','technik',4.45,2.89,5.05,3.5,.85),
  ('DG','bett',6.57,.55,7.47,2.55,.45),('DG','tisch',8.5,1.6,X1-.02,2.9,.74),('DG','schrank',6.57,3.62,7.75,M0-.02,2.1),
  ('DG','wanne',X0+.02,6.35,2.1,Y1-.02,.55),('DG','dusche',X0,M1,1.3,M1+.95,.05),
@@ -313,7 +313,7 @@ def pdf():
     c.save()
 def web():
     k=dict(B=B,T=T,AW=AW,X0=X0,X1=X1,Y0=Y0,Y1=Y1,H=H_EG,OK=OKDG,KNIE=KNIE,TAN=TAN,DACH=DACH,UEB=UEB,GEL=GEL,GX=GX,GY0=GY0,GH=GH,GW=GW,ST=ST,PLOT=PLOT,FIRST=FIRST)
-    d=dict(k=k,open=OPEN,walls=WALLS,df=DFENSTER,dfy=DFY,moeb=MOEB,wfl=WFL,rooms=[[r[0],r[1],flaeche(r)] for r in ROOMS],kosten=kosten(),material=material.liste(sys.modules[__name__]),einr=einrichtung.LISTE,
+    d=dict(k=k,open=OPEN,walls=WALLS,df=DFENSTER,dfy=DFY,moeb=MOEB,wfl=WFL,rooms=[[r[0],r[1],flaeche(r)] for r in ROOMS],kosten=kosten(),material=material.liste(sys.modules[__name__]),einr=einrichtung.LISTE,pax=einrichtung.vergleich.PAX,
       blaetter=[dict(id=s.id,name=s.name,mst=s.mst,p=s.p) for s in BLAETTER])
     open('daten.js','w').write('window.HAUS='+json.dumps(d,ensure_ascii=False,separators=(',',':'))+';\n')
 if __name__=='__main__':
