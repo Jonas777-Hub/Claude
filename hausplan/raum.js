@@ -94,7 +94,7 @@ const C=ren.domElement;C.onpointerdown=e=>{pt.set(e.pointerId,[e.clientX,e.clien
 C.onpointermove=e=>{const a=pt.get(e.pointerId);if(!a)return;const dx=e.clientX-a[0],dy=e.clientY-a[1];
  if(pt.size>1){const b=[...pt].find(q=>q[0]!==e.pointerId)[1],h=(x,y)=>Math.hypot(x-b[0],y-b[1]);P.fov*=h(a[0],a[1])/Math.max(20,h(e.clientX,e.clientY))}
  else{zug+=Math.abs(dx)+Math.abs(dy);if(zug>5){blick=null;folgen=false;const s=P.fov/57.3/el.clientHeight*1.25;P.yaw+=dx*s;P.pitch+=dy*s}}pt.set(e.pointerId,[e.clientX,e.clientY])};
-C.onpointerup=e=>{const n=pt.size;pt.delete(e.pointerId);if(zug>5||n>1)return;const r=C.getBoundingClientRect(),c=new THREE.Raycaster();c.setFromCamera(new THREE.Vector2((e.clientX-r.x)/r.width*2-1,1-(e.clientY-r.y)/r.height*2),cam);
+C.onpointerup=e=>{const n=pt.size;pt.delete(e.pointerId);if(zug>5||n>1)return;const r=C.getBoundingClientRect(),c=new THREE.Raycaster();setzen();cam.updateMatrixWorld();c.setFromCamera(new THREE.Vector2((e.clientX-r.x)/r.width*2-1,1-(e.clientY-r.y)/r.height*2),cam);
  const d=c.ray.direction,o=c.ray.origin,l=Math.hypot(d.x,d.z)||1;let t=d.y<-.03?(o.y-hoehe())/-d.y*l:5;t=Math.min(t,7);const eb=P.e===2?(hoehe()>OK/2?1:0):P.e;let x=P.x,y=P.y;for(let s=0;s<t;s+=.05){const a=P.x+d.x/l*s,b=P.y-d.z/l*s;if(stoss(waende[eb],a,b,.02))break;x=a;y=b}
  if(x>ST.x0&&x<ST.x1&&y>ST.y0&&y<ST.y1)return zeige(...RAUM[eb?0:7].slice(1,6));nach(eb,x,y)};C.onpointercancel=e=>pt.delete(e.pointerId);
 C.addEventListener('wheel',e=>{e.preventDefault();P.fov*=e.deltaY>0?1.06:.94},{passive:false});
