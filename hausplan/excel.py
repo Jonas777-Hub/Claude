@@ -9,8 +9,8 @@ def kopf(w,z,t):
     for i,x in enumerate(t,1):
         c=w.cell(z,i,x); c.font=A(bold=True,color='FFFFFF'); c.fill=KOPF; c.alignment=Alignment(wrap_text=True,vertical='center',horizontal='left' if i<3 else 'center')
     w.row_dimensions[z].height=48
-def schreiben(R,budget):
-    wb=Workbook(); u=wb.active; u.title='Übersicht'; w=wb.create_sheet('Einkaufsliste'); n=wb.create_sheet('Hinweise')
+def schreiben(R,budget,M):
+    wb=Workbook(); u=wb.active; u.title='Übersicht'; w=wb.create_sheet('Einkaufsliste'); mb=wb.create_sheet('Einrichtung'); n=wb.create_sheet('Hinweise')
     w['A1']='Einkaufsliste mit Kosten'; w['A1'].font=A(bold=True,size=16)
     w['A2']='Gelbe Felder kannst du ändern, alles andere rechnet sich selbst. Bei „Selbst?“ auf Ja stellen, dann zählt nur das Material.'; w['A2'].font=A(color='555555')
     kopf(w,4,['Gewerk','Was','Menge','Einheit','Material je Einheit','Material gesamt','Handwerker je Einheit','Selbst?','Handwerker gesamt','Zusammen','Echter Preis (Angebot, Rechnung)','Gekauft?','Hinweis'])
@@ -39,12 +39,34 @@ def schreiben(R,budget):
     for z,t,v in((e+3,'Dein Budget',budget),(e+4,'Bleibt als Reserve',f'=D{e+3}-D{e+1}'),(e+5,'Reserve in % der Baukosten ohne Bauplatz',f'=D{e+4}/(D{e+1}-SUMIFS(D5:D{e},A5:A{e},"Bauplatz"))')):
         u.cell(z,1,t).font=A(bold=True); c=u.cell(z,4,v); c.font=A(bold=True,color='0000FF' if z==e+3 else '000000'); c.number_format='0.0%' if z==e+5 else EUR
     u.cell(e+3,4).fill=GELB
-    for k,b in zip('ABCDEF',[42,15,15,15,10,20]): u.column_dimensions[k].width=b
+    ez=e+7
+    for z,t,v in((ez,'Einrichtung (eigenes Blatt, nicht im Hauspreis)',f'=Einrichtung!H{7+len(M)}'),(ez+1,'Reserve, wenn die Einrichtung daraus bezahlt wird',f'=D{e+4}-D{ez}')):
+        u.cell(z,1,t).font=A(bold=True); c=u.cell(z,4,v); c.font=A(bold=True,color='008000' if z==ez else '000000'); c.number_format=EUR
+    mb['A1']='Einrichtung Raum für Raum'; mb['A1'].font=A(bold=True,size=16)
+    mb['A2']='Oben rechts die Preisstufe wählen. Was du schon hast, bei „Schon da?“ auf Ja stellen, dann kostet es 0 €.'; mb['A2'].font=A(color='555555')
+    mb['F3']='Preisstufe:'; mb['F3'].font=A(bold=True); mb['F3'].alignment=Alignment(horizontal='right'); mb['G3']='günstig'; mb['G3'].font=A(bold=True,color='0000FF'); mb['G3'].fill=GELB
+    mb['H3']='günstig oder mittel'; mb['H3'].font=A(color='555555'); dv=DataValidation(type='list',formula1='"günstig,mittel"'); mb.add_data_validation(dv); dv.add('G3')
+    kopf(mb,5,['Raum','Was','Größe, passend zum Plan','Anzahl','Preis günstig','Preis mittel','Schon da?','Kosten','Zum Einzug nötig?','Gekauft?']); a0=6; a1=5+len(M)
+    for z,(g,p,gr,nn,x,y,q_) in enumerate(M,a0):
+        for i,v in enumerate([g,p,gr or None,nn,x,y,'Nein',f'=IF(G{z}="Ja",0,D{z}*IF($G$3="mittel",F{z},E{z}))','Ja' if q_ else 'Nein','Nein'],1):
+            c=mb.cell(z,i,v); c.font=A(color='0000FF') if i in(4,5,6) else A(bold=i==8); c.border=L; c.alignment=Alignment(vertical='center',wrap_text=i in(2,3),horizontal='center' if i in(4,7,9,10) else None)
+            if i in(4,5,6,7,9,10): c.fill=GELB
+            if i in(5,6,8): c.number_format=EUR
+    for z,t,v in((a1+2,'Summe',f'=SUM(H{a0}:H{a1})'),(a1+3,'davon zum Einzug nötig',f'=SUMIFS(H{a0}:H{a1},I{a0}:I{a1},"Ja")')):
+        for i in range(1,11): mb.cell(z,i).fill=GRAU
+        mb.cell(z,1,t).font=A(bold=True,size=11); c=mb.cell(z,8,v); c.font=A(bold=True,size=11); c.number_format=EUR
+    dj=DataValidation(type='list',formula1='"Ja,Nein"'); mb.add_data_validation(dj)
+    for k in 'GIJ': dj.add(f'{k}{a0}:{k}{a1}')
+    mb.conditional_formatting.add(f'A{a0}:C{a1}',FormulaRule(formula=[f'$J{a0}="Ja"'],font=Font(strike=True,color='888888')))
+    for k,b in zip('ABCDEFGHIJ',[24,40,46,9,12,12,11,13,12,11]): mb.column_dimensions[k].width=b
+    mb.freeze_panes='C6'; mb.auto_filter.ref=f'A5:J{a1}'; mb.page_setup.orientation='landscape'; mb.page_setup.paperSize=9; mb.page_setup.fitToWidth=1; mb.page_setup.fitToHeight=0; mb.sheet_properties.pageSetUpPr.fitToPage=True; mb.print_title_rows='5:5'
+    for k,b in zip('ABCDEF',[48,15,15,15,10,20]): u.column_dimensions[k].width=b
     u.page_setup.fitToWidth=1; u.page_setup.fitToHeight=1; u.sheet_properties.pageSetUpPr.fitToPage=True
     T=['Woher die Zahlen kommen','Mengen: aus dem Hausplan berechnet (Wände, Decke, Dach, Fenster, Räume), Verschnitt ist eingerechnet.','Geschätzte Mengen: Kabel, Dosen, Schalter, Lampen, Rohre, Stahl, Holz für den Dachstuhl und Erdabfuhr. Sie hängen von Elektroplan, Statik und Boden ab.',
      'Preise: Richtwerte mit MwSt. Im Internet abgeglichen sind nur Beton, Bodenplatte, Porenbeton, Dach, Fenster, Wärmepumpe, Fußbodenheizung und Elektrik. Der Rest ist Erfahrungsschätzung.',
-     'Nicht enthalten: Rollläden, Photovoltaik, Wallbox, Möbel, Zaun, Bauleitung, Zinsen während der Bauzeit, Miete bis zum Einzug, Fels oder Grundwasser im Boden.',
+     'Nicht enthalten: Rollläden, Photovoltaik, Wallbox, Möbel (siehe Blatt Einrichtung), Zaun, Bauleitung, Zinsen während der Bauzeit, Miete bis zum Einzug, Fels oder Grundwasser im Boden.',
      'Vergleich: Fertighaus.de nennt 2.500 bis 3.000 € je m² schlüsselfertig, die LBS für 2025 rund 2.500 € je m². Die Liste liegt etwas darunter, weil jedes Gewerk einzeln vergeben wird.',
+     'Einrichtung: Die Preise sind Schätzungen ohne Händlervergleich. Größen passen zum Plan, vor dem Kauf im fertigen Raum nachmessen.',
      'Vor dem Kauf: Beton, Stahl, Steine, Dachstuhl und Fenster erst nach Statik und Werkplan bestellen.','',
      'Quellen','https://rechner-portal.de/bau-handwerk/beton-mauerwerk/bodenplatte-kosten-rechner','https://hausjournal.net/bodenplatte-kosten-pro-quadratmeter','https://www.hornbach.de/p/porenbeton-planstein-pp2-0-35-600-mm-x-240-mm-x-249-mm-pal-36-st/12270629/','https://www.fertighaus.de/ratgeber/hausbau/dachstuhl-kosten-und-preise/','https://reduco.ai/blog/heizung/waermepumpe-neubau-kosten','https://www.co2online.de/modernisieren-und-bauen/heizung/fussbodenheizung/fussbodenheizung-kosten/','https://www.aroundhome.de/fenster/kosten/','https://hausjournal.net/elektroinstallation-kosten','https://www.fertighaus.de/ratgeber/news/kleine-haeuser-quadratmeterpreis-2026/']
     for i,t in enumerate(T,1): c=n.cell(i,1,t); c.font=A(bold=t in('Woher die Zahlen kommen','Quellen'),size=12 if t in('Woher die Zahlen kommen','Quellen') else 10); c.alignment=Alignment(wrap_text=True,vertical='top')

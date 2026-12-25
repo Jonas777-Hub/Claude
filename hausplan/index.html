@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><title>Hausplan Dirlewang</title>
-<meta name="claude:search" content="Vorentwurf für ein Einfamilienhaus mit Garage: drehbares 3D-Modell, das sich Schritt für Schritt aufbaut, dazu Grundrisse, Ansichten, Schnitt und Lageplan im Stil einer CAD-Zeichnung zum Zoomen, Raumliste, Materialliste mit Mengen und Einzelpreisen und Kostenübersicht. House plan, floor plan, 3D house model.">
+<meta name="claude:search" content="Vorentwurf für ein Einfamilienhaus mit Garage: drehbares 3D-Modell, das sich Schritt für Schritt aufbaut, dazu Grundrisse, Ansichten, Schnitt und Lageplan im Stil einer CAD-Zeichnung zum Zoomen, Raumliste, Materialliste mit Mengen und Einzelpreisen, Einrichtungsliste und Kostenübersicht. House plan, floor plan, 3D house model.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap">
 <style>
@@ -28,6 +28,8 @@ table{width:100%;border-collapse:collapse;margin-top:14px}td{padding:8px 0;borde
 details{border-bottom:1px solid var(--linie)}summary{display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:space-between;align-items:center;min-height:52px;padding:8px 0;cursor:pointer;font-weight:600;font-size:18px;list-style:none}summary::-webkit-details-marker{display:none}summary::before{content:'+';color:var(--cyan);width:18px;font-size:22px}details[open] summary::before{content:'–'}summary span:first-child{flex:1}summary:focus-visible{outline:3px solid var(--gelb)}
 #mat table{margin:0 0 18px;font-size:16px}#mat th{text-align:right;font-weight:500;color:var(--matt);font-size:15px;padding:6px 0 6px 14px}#mat th:first-child{text-align:left;padding-left:0}#mat td+td{padding-left:14px}#mat small{display:block;color:var(--matt);font-size:14px}#mat .s{color:var(--gelb)}
 @media(max-width:700px){#mat thead{display:none}#mat tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;padding:10px 0;border-bottom:1px solid var(--linie)}#mat td,#mat td+td{border:0;padding:0;text-align:left;white-space:normal}#mat td:first-child,#mat td:last-child{grid-column:1/-1}#mat td[data-l]::before{content:attr(data-l) ' ';color:var(--matt)}}
+#esum{font-size:22px;font-weight:600;margin:18px 0 6px;max-width:none}#esum small{display:block;font-weight:400;font-size:15px;color:var(--matt)}
+#einr{columns:2 420px;column-gap:56px}#einr>div{break-inside:avoid;padding-top:18px}#einr h3{display:flex;justify-content:space-between;color:var(--cyan)}#einr table{margin:0}#einr td{vertical-align:top}#einr small{display:block;color:var(--matt);font-size:14px}#einr .n td:first-child::after{content:'zum Einzug';font-size:14px;color:var(--gelb)}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script></head><body>
 <header><h1>Haus mit <span id="wfl">102</span> m² und Garage</h1><p>Dirlewang, 9,50 × 7,50 m, Satteldach 35°, zwei Schlafzimmer, Ankleide</p></header>
@@ -41,7 +43,10 @@ details{border-bottom:1px solid var(--linie)}summary{display:flex;flex-wrap:wrap
 <div><h2>Von 400.000 € bleiben <span id="rest"></span> Reserve</h2><div id="kosten"></div><p class="hin" style="margin-top:16px">Summe der Materialliste unten, Richtwerte und keine Angebote. Übliche Hauspreise liegen bei 2.500 bis 3.000 € je m². Kommen deine Angebote am oberen Ende heraus, reicht die Reserve nicht.</p></div></div></section>
 <section><h2>Material und Kosten im Einzelnen</h2><p class="hin" style="margin-top:6px">Mengen aus dem Plan berechnet, Verschnitt ist drin, Preise mit MwSt. Tippe auf ein Gewerk, um die Liste zu öffnen. „Selbst“ heißt: Du zahlst nur das Material.</p>
 <div class="reihe"><button id="auf">Alle öffnen</button><button id="nurs" aria-pressed="false">Nur was ich selbst mache</button></div><div id="mat"></div></section>
-<section class="dunkel"><h2>Das musst du vor dem nächsten Schritt klären</h2><div class="punkte">
+<section class="dunkel"><h2>Einrichtung Raum für Raum</h2><p class="hin" style="margin-top:6px">Nicht im Hauspreis enthalten. Die Größen passen zum Plan, die Preise sind geschätzt. Einbauküche und Lampen stehen schon in der Materialliste.</p>
+<div class="reihe"><button id="eg" aria-pressed="true">Günstig</button><button id="em" aria-pressed="false">Mittel</button><button id="en" aria-pressed="false">Nur was zum Einzug nötig ist</button></div>
+<p id="esum" aria-live="polite"></p><div id="einr"></div></section>
+<section><h2>Das musst du vor dem nächsten Schritt klären</h2><div class="punkte">
 <div><h3>Bebauungsplan</h3><p>Frag bei der Gemeinde oder der Verwaltungsgemeinschaft nach Dachneigung, Kniestock, Wandhöhe, Baugrenzen und Garage. Der Kniestock von 1,60 m ist nicht überall erlaubt.</p></div>
 <div><h3>Bauplatz</h3><p>Sind Straße, Kanal und Wasser im Preis schon enthalten? Form 25 × 32 m und Straße im Norden sind nur angenommen. Lass auch den Boden untersuchen.</p></div>
 <div><h3>Elektrik selbst machen</h3><p>Schlitze, Dosen und Leitungen gehen in Absprache mit einem eingetragenen Elektrobetrieb. Er muss alles prüfen, anschließen und anmelden.</p></div>
@@ -60,6 +65,11 @@ const pr=v=>de(v,v%1?2:0)+' €';let nur=false;const malen=()=>{const offen=[...
  return `<details data-g="${g}"${nur||offen.includes(g)?' open':''}><summary><span>${g}</span><span>${eur(z.reduce((a,m)=>a+w(m),0))}</span></summary><table><thead><tr><th>Was</th><th>Menge</th><th>Preis je Einheit</th><th>Material</th><th>Handwerker</th><th>Zusammen</th></tr></thead><tbody>`+z.map(m=>`<tr><td>${m[1]}${m[7]?`<small>${m[7]}</small>`:''}</td><td data-l="Menge">${de(m[2],m[2]%1?1:0)} ${m[3]}</td><td data-l="je Einheit">${m[4]?pr(m[4]):'–'}</td><td data-l="Material">${m[4]?eur(m[2]*m[4]):'–'}</td><td data-l="Handwerker"${m[6]?' class="s"':''}>${m[6]?'selbst':m[5]?eur(m[2]*m[5]):'–'}</td><td data-l="Zusammen"><b>${eur(w(m))}</b></td></tr>`).join('')+'</tbody></table></details>'}).join('')};malen();
 $('auf').onclick=()=>{const d=[...document.querySelectorAll('#mat details')],o=d.some(x=>!x.open);d.forEach(x=>x.open=o);$('auf').textContent=o?'Alle schließen':'Alle öffnen'};
 $('nurs').onclick=()=>{nur=!nur;$('nurs').setAttribute('aria-pressed',nur);malen()};
+const E={m:0,n:0},ez=()=>{const z=D.einr.filter(e=>!E.n||e[6]),w=e=>e[3]*e[4+E.m],sum=l=>l.reduce((a,e)=>a+w(e),0),r=D.kosten.at(-1)[1]-sum(z);
+ $('esum').innerHTML=`${eur(sum(z))}<small>${r>=0?`Aus der Reserve bezahlt, bleiben davon ${eur(r)} für den Bau.`:`Das sind ${eur(-r)} mehr als die Reserve.`}</small>`;
+ $('einr').innerHTML=[...new Set(z.map(e=>e[0]))].map(g=>{const l=z.filter(e=>e[0]===g);return`<div><h3><span>${g}</span><span>${eur(sum(l))}</span></h3><table>${l.map(e=>`<tr${e[6]&&!E.n?' class="n"':''}><td>${e[3]>1?e[3]+' × ':''}${e[1]}${e[2]?`<small>${e[2]}</small>`:''}</td><td>${eur(w(e))}</td></tr>`).join('')}</table></div>`}).join('');
+ $('eg').setAttribute('aria-pressed',!E.m);$('em').setAttribute('aria-pressed',!!E.m);$('en').setAttribute('aria-pressed',!!E.n)};ez();
+$('eg').onclick=()=>{E.m=0;ez()};$('em').onclick=()=>{E.m=1;ez()};$('en').onclick=()=>{E.n=+!E.n;ez()};
 const F={WAND:'#e9eef0',FENSTER:'#35d6dd',TUER:'#f0dc4a',MOEBEL:'#71828d',TREPPE:'#ff9d3d',MASS:'#4fd05a',TEXT:'#ffffff',DACH:'#ff6f6f',DACHZ:'#8a4a50',HILFS:'#8fa1ac',BODEN:'#4fd05a',GRENZE:'#e77be0'};
 let vb,voll;const mt=v=>{const c=v*100;return de(v,Math.abs(c-Math.round(c))<1e-6?2:3)};
 const zeig=i=>{const s=D.blaetter[i],q=s.mst>=200?3:s.mst>=100?1.5:1,xs=[],ys=[];let o='';

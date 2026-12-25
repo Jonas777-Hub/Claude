@@ -2,7 +2,7 @@
 Koordinaten in Metern: x nach Osten, y nach Norden, z nach oben, 0 = Fertigfussboden EG.
 Aufruf: python haus.py   (braucht ezdxf, reportlab, shapely)"""
 import json, math, os, sys
-import material
+import material, einrichtung
 from shapely.geometry import box, Polygon
 from shapely.ops import unary_union
 
@@ -313,8 +313,8 @@ def pdf():
     c.save()
 def web():
     k=dict(B=B,T=T,AW=AW,X0=X0,X1=X1,Y0=Y0,Y1=Y1,H=H_EG,OK=OKDG,KNIE=KNIE,TAN=TAN,DACH=DACH,UEB=UEB,GEL=GEL,GX=GX,GY0=GY0,GH=GH,GW=GW,ST=ST,PLOT=PLOT,FIRST=FIRST)
-    d=dict(k=k,open=OPEN,walls=WALLS,df=DFENSTER,dfy=DFY,moeb=MOEB,wfl=WFL,rooms=[[r[0],r[1],flaeche(r)] for r in ROOMS],kosten=kosten(),material=material.liste(sys.modules[__name__]),
+    d=dict(k=k,open=OPEN,walls=WALLS,df=DFENSTER,dfy=DFY,moeb=MOEB,wfl=WFL,rooms=[[r[0],r[1],flaeche(r)] for r in ROOMS],kosten=kosten(),material=material.liste(sys.modules[__name__]),einr=einrichtung.LISTE,
       blaetter=[dict(id=s.id,name=s.name,mst=s.mst,p=s.p) for s in BLAETTER])
     open('daten.js','w').write('window.HAUS='+json.dumps(d,ensure_ascii=False,separators=(',',':'))+';\n')
 if __name__=='__main__':
-    os.chdir(os.path.dirname(os.path.abspath(__file__))); import excel; web(); excel.schreiben(material.liste(sys.modules[__name__]),BUDGET); dxf(); pdf(); print('Wohnfläche',WFL,[(r[1],flaeche(r)) for r in ROOMS]); print(kosten(),'First',FIRST)
+    os.chdir(os.path.dirname(os.path.abspath(__file__))); import excel; web(); excel.schreiben(material.liste(sys.modules[__name__]),BUDGET,einrichtung.LISTE); dxf(); pdf(); print('Wohnfläche',WFL,[(r[1],flaeche(r)) for r in ROOMS]); print(kosten(),'First',FIRST)
