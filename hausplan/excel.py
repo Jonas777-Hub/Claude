@@ -5,6 +5,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.formatting.rule import FormulaRule
 EUR='#,##0 "€";[Red]-#,##0 "€";"–"'; EUR2='#,##0.00 "€";-#,##0.00 "€";"–"'
 A=lambda **k:Font(name='Arial',size=k.pop('size',10),**k); KOPF=PatternFill('solid',fgColor='24323D'); GELB=PatternFill('solid',fgColor='FFF7C2'); GRAU=PatternFill('solid',fgColor='E9EEF1'); L=Border(bottom=Side(style='thin',color='D0D7DC'))
+TXT={'Shop':'Shoppreis','teils':'Shoppreis + Schätzung','geschätzt':'geschätzt','Angebot':'Angebot nötig'}
 def kopf(w,z,t):
     for i,x in enumerate(t,1):
         c=w.cell(z,i,x); c.font=A(bold=True,color='FFFFFF'); c.fill=KOPF; c.alignment=Alignment(wrap_text=True,vertical='center',horizontal='left' if i<3 else 'center')
@@ -13,10 +14,10 @@ def schreiben(R,budget,M):
     wb=Workbook(); u=wb.active; u.title='Übersicht'; w=wb.create_sheet('Einkaufsliste'); mb=wb.create_sheet('Einrichtung'); pv=wb.create_sheet('Preisvergleich'); ks=wb.create_sheet('Kleiderschrank'); n=wb.create_sheet('Hinweise')
     w['A1']='Einkaufsliste mit Kosten'; w['A1'].font=A(bold=True,size=16)
     w['A2']='Gelbe Felder kannst du ändern, alles andere rechnet sich selbst. Bei „Selbst?“ auf Ja stellen, dann zählt nur das Material.'; w['A2'].font=A(color='555555')
-    kopf(w,4,['Gewerk','Was','Menge','Einheit','Material je Einheit','Material gesamt','Handwerker je Einheit','Selbst?','Handwerker gesamt','Zusammen','Echter Preis (Angebot, Rechnung)','Gekauft?','Hinweis'])
+    kopf(w,4,['Gewerk','Was','Menge','Einheit','Material je Einheit','Material gesamt','Handwerker je Einheit','Selbst?','Handwerker gesamt','Zusammen','Echter Preis (Angebot, Rechnung)','Gekauft?','Hinweis','Materialpreis ist'])
     z0=5
-    for z,(g,p,m,e,a,b,s,t,_) in enumerate(R,z0):
-        for i,v in enumerate([g,p,m,e,a,f'=C{z}*E{z}',b,'Ja' if s else 'Nein',f'=IF(H{z}="Ja",0,C{z}*G{z})',f'=F{z}+I{z}',None,'Nein',t or None],1):
+    for z,(g,p,m,e,a,b,s,t,_,hk) in enumerate(R,z0):
+        for i,v in enumerate([g,p,m,e,a,f'=C{z}*E{z}',b,'Ja' if s else 'Nein',f'=IF(H{z}="Ja",0,C{z}*G{z})',f'=F{z}+I{z}',None,'Nein',t or None,TXT[hk]],1):
             c=w.cell(z,i,v); c.font=A(color='0000FF') if i in(3,5,7) else A(bold=i==10); c.border=L; c.alignment=Alignment(vertical='center',wrap_text=i in(2,13),horizontal='center' if i in(4,8,12) else None)
             if i in(3,5,7,8,11,12): c.fill=GELB
             if i in(5,7): c.number_format=EUR2
@@ -24,11 +25,11 @@ def schreiben(R,budget,M):
             if i==3: c.number_format='#,##0.0' if isinstance(v,float) and v%1 else '#,##0'
     z1=z0+len(R)-1; s=z1+1; w.cell(s,1,'Summe')
     for i in(6,9,10,11): w.cell(s,i,f'=SUM({chr(64+i)}{z0}:{chr(64+i)}{z1})').number_format=EUR
-    for i in range(1,14): w.cell(s,i).font=A(bold=True,size=11); w.cell(s,i).fill=GRAU
+    for i in range(1,15): w.cell(s,i).font=A(bold=True,size=11); w.cell(s,i).fill=GRAU
     d=DataValidation(type='list',formula1='"Ja,Nein"',allow_blank=False); w.add_data_validation(d); d.add(f'H{z0}:H{z1}'); d.add(f'L{z0}:L{z1}')
     w.conditional_formatting.add(f'A{z0}:B{z1}',FormulaRule(formula=[f'$L{z0}="Ja"'],font=Font(strike=True,color='888888')))
-    for k,b in zip('ABCDEFGHIJKLM',[25,46,9,10,12,13,13,9,13,13,17,11,48]): w.column_dimensions[k].width=b
-    w.freeze_panes='C5'; w.auto_filter.ref=f'A4:M{z1}'; w.page_setup.orientation='landscape'; w.page_setup.paperSize=9; w.page_setup.fitToWidth=1; w.page_setup.fitToHeight=0; w.sheet_properties.pageSetUpPr.fitToPage=True; w.print_title_rows='4:4'
+    for k,b in zip('ABCDEFGHIJKLMN',[25,46,9,10,12,13,13,9,13,13,17,11,48,20]): w.column_dimensions[k].width=b
+    w.freeze_panes='C5'; w.auto_filter.ref=f'A4:N{z1}'; w.page_setup.orientation='landscape'; w.page_setup.paperSize=9; w.page_setup.fitToWidth=1; w.page_setup.fitToHeight=0; w.sheet_properties.pageSetUpPr.fitToPage=True; w.print_title_rows='4:4'
     u['A1']='Hauskosten im Überblick'; u['A1'].font=A(bold=True,size=16); u['A2']='Alle Preise mit MwSt., Richtwerte und keine Angebote.'; u['A2'].font=A(color='555555')
     kopf(u,4,['Gewerk','Material','Handwerker','Zusammen','Anteil','Durch Eigenleistung gespart']); G=list(dict.fromkeys(r[0] for r in R)); e=4+len(G); q=lambda k:f"Einkaufsliste!${k}${z0}:${k}${z1}"
     for z,g in enumerate(G,5):
@@ -46,23 +47,23 @@ def schreiben(R,budget,M):
     mb['A2']='Oben rechts die Preisstufe wählen. Was du schon hast, bei „Schon da?“ auf Ja stellen, dann kostet es 0 €.'; mb['A2'].font=A(color='555555')
     mb['F3']='Preisstufe:'; mb['F3'].font=A(bold=True); mb['F3'].alignment=Alignment(horizontal='right'); mb['G3']='günstig'; mb['G3'].font=A(bold=True,color='0000FF'); mb['G3'].fill=GELB
     mb['H3']='günstig oder mittel'; mb['H3'].font=A(color='555555'); dv=DataValidation(type='list',formula1='"günstig,mittel"'); mb.add_data_validation(dv); dv.add('G3')
-    kopf(mb,5,['Raum','Was','Größe, passend zum Plan','Anzahl','Preis günstig','Preis mittel','Schon da?','Kosten','Zum Einzug nötig?','Gekauft?']); a0=6; a1=5+len(M)
-    for z,(g,p,gr,nn,x,y,q_,_) in enumerate(M,a0):
-        for i,v in enumerate([g,p,gr or None,nn,x,y,'Nein',f'=IF(G{z}="Ja",0,D{z}*IF($G$3="mittel",F{z},E{z}))','Ja' if q_ else 'Nein','Nein'],1):
+    kopf(mb,5,['Raum','Was','Größe, passend zum Plan','Anzahl','Preis günstig','Preis mittel','Schon da?','Kosten','Zum Einzug nötig?','Gekauft?','Preis günstig ist']); a0=6; a1=5+len(M)
+    for z,(g,p,gr,nn,x,y,q_,_,hk) in enumerate(M,a0):
+        for i,v in enumerate([g,p,gr or None,nn,x,y,'Nein',f'=IF(G{z}="Ja",0,D{z}*IF($G$3="mittel",F{z},E{z}))','Ja' if q_ else 'Nein','Nein',TXT[hk]],1):
             c=mb.cell(z,i,v); c.font=A(color='0000FF') if i in(4,5,6) else A(bold=i==8); c.border=L; c.alignment=Alignment(vertical='center',wrap_text=i in(2,3),horizontal='center' if i in(4,7,9,10) else None)
             if i in(4,5,6,7,9,10): c.fill=GELB
             if i in(5,6,8): c.number_format=EUR
     for z,t,v in((a1+2,'Summe',f'=SUM(H{a0}:H{a1})'),(a1+3,'davon zum Einzug nötig',f'=SUMIFS(H{a0}:H{a1},I{a0}:I{a1},"Ja")')):
-        for i in range(1,11): mb.cell(z,i).fill=GRAU
+        for i in range(1,12): mb.cell(z,i).fill=GRAU
         mb.cell(z,1,t).font=A(bold=True,size=11); c=mb.cell(z,8,v); c.font=A(bold=True,size=11); c.number_format=EUR
     dj=DataValidation(type='list',formula1='"Ja,Nein"'); mb.add_data_validation(dj)
     for k in 'GIJ': dj.add(f'{k}{a0}:{k}{a1}')
     mb.conditional_formatting.add(f'A{a0}:C{a1}',FormulaRule(formula=[f'$J{a0}="Ja"'],font=Font(strike=True,color='888888')))
-    for k,b in zip('ABCDEFGHIJ',[24,40,46,9,12,12,11,13,12,11]): mb.column_dimensions[k].width=b
-    mb.freeze_panes='C6'; mb.auto_filter.ref=f'A5:J{a1}'; mb.page_setup.orientation='landscape'; mb.page_setup.paperSize=9; mb.page_setup.fitToWidth=1; mb.page_setup.fitToHeight=0; mb.sheet_properties.pageSetUpPr.fitToPage=True; mb.print_title_rows='5:5'
+    for k,b in zip('ABCDEFGHIJK',[24,40,46,9,12,12,11,13,12,11,20]): mb.column_dimensions[k].width=b
+    mb.freeze_panes='C6'; mb.auto_filter.ref=f'A5:K{a1}'; mb.page_setup.orientation='landscape'; mb.page_setup.paperSize=9; mb.page_setup.fitToWidth=1; mb.page_setup.fitToHeight=0; mb.sheet_properties.pageSetUpPr.fitToPage=True; mb.print_title_rows='5:5'
     for k,b in zip('ABCDEF',[48,15,15,15,10,20]): u.column_dimensions[k].width=b
     u.page_setup.fitToWidth=1; u.page_setup.fitToHeight=1; u.sheet_properties.pageSetUpPr.fitToPage=True
-    ks['A1']='Kleiderschrank in der Ankleide'; ks['A1'].font=A(bold=True,size=16); ks['A2']='IKEA PAX ohne Türen, 175 cm breit, 58 cm tief, 236 cm hoch. Preise vom 25.12.2026, ohne Licht, Kisten und Lieferung.'; ks['A2'].font=A(color='555555')
+    ks['A1']='Kleiderschrank in der Ankleide'; ks['A1'].font=A(bold=True,size=16); ks['A2']='Für zwei Personen, dunkelgrau, 248 cm breit, 236 cm hoch, Vitrine 175 cm. Preise vom 25.12.2026 mit Licht, ohne Kisten und Lieferung. Spots und Treiber vor dem Kauf bei IKEA auf Zusammenpassen prüfen.'; ks['A2'].font=A(color='555555')
     import vergleich; kopf(ks,4,['Teil','Anzahl','Preis je Stück','Zusammen','Link'])
     for z,(t,k,p,l) in enumerate(vergleich.PAX,5):
         for sp,v in enumerate([t,k,p,f'=B{z}*C{z}',l],1):
@@ -70,8 +71,8 @@ def schreiben(R,budget,M):
             if sp in(3,4): c.number_format=EUR2
         c.hyperlink=l
     ks.cell(z+1,1,'Summe').font=A(bold=True); c=ks.cell(z+1,4,f'=SUM(D5:D{z})'); c.font=A(bold=True); c.number_format=EUR2
-    for k,b in zip('ABCDE',[40,10,16,14,80]): ks.column_dimensions[k].width=b
-    pv['A1']='Preisvergleich'; pv['A1'].font=A(bold=True,size=16); pv['A2']='Gefunden am 25.12.2026 über die Websuche, mit MwSt., meist ohne Versand. Posten, die hier fehlen, sind geschätzt. Vor dem Kauf Link öffnen und Preis prüfen.'; pv['A2'].font=A(color='555555')
+    for k,b in zip('ABCDE',[46,10,16,14,80]): ks.column_dimensions[k].width=b
+    pv['A1']='Preisvergleich'; pv['A1'].font=A(bold=True,size=16); pv['A2']='Gefunden am 25.12.2026 über die Websuche, mit MwSt., meist ohne Versand. Posten, die hier fehlen, sind geschätzt. Angezeigt wird der Shoppreis, gerechnet wird mit der Spalte daneben. Vor dem Kauf Link öffnen und Preis prüfen.'; pv['A2'].font=A(color='555555')
     kopf(pv,4,['Posten','Produkt','Shop','Preis im Shop','Hinweis','In der Liste gerechnet mit','Link']); z=5; schon=set()
     for ps,pr,re_,o in [(r[1],r[7],r[4],r[8]) for r in R if r[8]]+[(f'{r[0]}: {r[1]}',r[2],r[4],r[7]) for r in M if r[7]]:
         if ps.startswith('Fenster '):
@@ -86,7 +87,7 @@ def schreiben(R,budget,M):
     for k,b in zip('ABCDEFG',[40,40,32,14,24,16,80]): pv.column_dimensions[k].width=b
     pv.freeze_panes='A5'
     T=['Woher die Zahlen kommen','Mengen: aus dem Hausplan berechnet (Wände, Decke, Dach, Fenster, Räume), Verschnitt ist eingerechnet.','Geschätzte Mengen: Kabel, Dosen, Schalter, Lampen, Rohre, Stahl, Holz für den Dachstuhl und Erdabfuhr. Sie hängen von Elektroplan, Statik und Boden ab.',
-     'Preise: Richtwerte mit MwSt. Echte Shoppreise stehen im Blatt Preisvergleich. Handwerkerpreise und alle anderen Posten sind Schätzungen, dafür braucht es Angebote.',
+     'Preise: Die letzte Spalte sagt, ob der Materialpreis aus einem Shop kommt oder geschätzt ist. Shoppreise mit Link stehen im Blatt Preisvergleich. Handwerkerpreise sind alle geschätzt, dafür braucht es Angebote.',
      'Nicht enthalten: Rollläden, Photovoltaik, Wallbox, Möbel (siehe Blatt Einrichtung), Zaun, Bauleitung, Zinsen während der Bauzeit, Miete bis zum Einzug, Fels oder Grundwasser im Boden.',
      'Vergleich: Fertighaus.de nennt 2.500 bis 3.000 € je m² schlüsselfertig, die LBS für 2025 rund 2.500 € je m². Die Liste liegt etwas darunter, weil jedes Gewerk einzeln vergeben wird.',
      'Einrichtung: Die Spalte Preis günstig nutzt Shoppreise aus dem Blatt Preisvergleich, soweit vorhanden. Preis mittel ist geschätzt. Größen passen zum Plan, vor dem Kauf im fertigen Raum nachmessen.',

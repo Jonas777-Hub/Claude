@@ -1,0 +1,8 @@
+# Feste Regeln für dieses Projekt (vom Nutzer gewünscht)
+
+- Preise immer echt recherchieren, mit Shop, Link und Datum. So lange suchen, bis etwas Belastbares da ist. Nie Preise erfinden.
+- Findet sich kein echter Preis, den Posten klar als „geschätzt“ markieren. Aktionspreise zählen nicht, gerechnet wird mit dem Normalpreis.
+- Am Ende jeder Aufgabe immer alle erstellten Dateien schicken, nicht nur die geänderten, dazu den Link zur Seite.
+- Antworten kurz und in einfachem Deutsch. Der Nutzer will ohne Suchen sehen, was fertig ist.
+
+Hausplan: `hausplan/haus.py` erzeugt daten.js, hausplan.dxf, hausplan.pdf und materialliste.xlsx. Shoppreise stehen in `hausplan/vergleich.py`.
