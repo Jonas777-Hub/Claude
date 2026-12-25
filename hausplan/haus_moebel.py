@@ -115,7 +115,6 @@ def waschmaschine(w,t,h=.85):
 n0=neu()
 for (g,n),p in RAEUME.items():
     if g=='EG': raum(g,p,WANDM,EICHE if n=='essen' else FLIESE,{('y',4.665):AKZENT} if n=='essen' else {('x',5.835):AKZENT,('x',Y1):AKZENT} if n=='wc' else {})
-K(4.55,2.25,0,4.665,2.2501,2.5,WANDM,0)
 for o in OEFF['EG']: laibung(o,'EG')
 for f,w_,a,b,z0,z1,art in OPEN:
     if f=='EG': fenster(f,w_,a,b,z0,z1,art)
@@ -257,7 +256,7 @@ K(ST['x0']-.03,y1+.004,.95,ST['x1']+.05,y1+.048,.99,HOLZ,0); K(ST['x1']+.004,y0,
 ort((X0+.0,1.3,X0+2.08,3.1),'E',lambda w,t:bett(w,t,M('Stoff',(.60,.56,.49)))); teppich(1.5,.95,2.95,3.45,(.70,.67,.61))
 for a in(.86,3.12): ort((X0,a,X0+.38,a+.42),'E',lambda w,t:kommode(w,t,.46,1,WEISS,HOLZ,2)); y=a+.21; rund(X0+.17,y,.46,.62,.05,M('Keramik',(.62,.58,.50)),.03); rund(X0+.17,y,.62,.80,.11,led((1,.78,.52),2.6),.075); punkt((X0+.17,y,OK+.86),2,9); punkt((X0+.17,y,OK+.58),1,5)
 K(X0+.3,.95,.46,X0+.37,1.1,.485,M('Papier',(.62,.26,.12)),0)
-for a,b in((1.18,1.5),(3.0,3.32)): n=len(ALLE); vorhang(a,b,0,.02,2.32,LEINEN,5); bpy.context.view_layer.update(); [setattr(o,'matrix_world',Matrix.Translation((X0+.07,0,0))@Matrix(((0,1,0,0),(1,0,0,0),(0,0,1,0),(0,0,0,1)))@o.matrix_world) for o,_ in ALLE[n:]]
+for a,b in((1.18,1.5),(3.0,3.32)): n=len(ALLE); vorhang(a,b,0,.02,2.32,LEINEN,5); bpy.context.view_layer.update(); [setattr(o,'matrix_world',Matrix.Translation((X0+.07,0,0))@Matrix(((0,-1,0,0),(1,0,0,0),(0,0,1,0),(0,0,0,1)))@o.matrix_world) for o,_ in ALLE[n:]]
 rohr([(X0+.07,1.12,2.33),(X0+.07,3.38,2.33)],.011,RAHMEN)
 pflanze(3.4,.75,0,1.05,.15,20); ort((3.70,2.35,3.72,3.15),'W',lambda w,t:bild(w,1.0,KUNST),1.1); ort((.7,4.245,1.9,4.265),'S',lambda w,t:bild(w,.75,KUNST2),1.25)
 ort((.7,3.93,2.0,4.265),'S',lambda w,t:kommode(w,t,.78,3,WEISS,HOLZ,2,.1)); vase(.95,4.1,.78,.22,(.62,.26,.12))
@@ -281,12 +280,12 @@ baer(8.55,.52,.62,(.45,.28,.14))
 for i,c in enumerate(((.62,.15,.08),(.10,.30,.45),(.65,.45,.08),(.20,.38,.15))): K(8.15+i*.085,1.15+.05*(i%2),.012,8.22+i*.085,1.22+.05*(i%2),.082,M('Holzklotz',c),0)
 K(8.25,1.17,.082,8.32,1.24,.152,M('Holzklotz',(.62,.15,.08)),0); ort((6.55,2.75,6.57,3.45),'E',lambda w,t:bild(w,.7,[(.1,.1,.55,.6,(.65,.45,.08)),(.45,.3,.9,.75,(.10,.30,.45)),(.3,.6,.55,.85,(.62,.15,.08))]),1.2)
 pflanze(8.9,3.35,0,.75,.13,16)
-for a,b in((1.2,1.48),(3.02,3.3)): n=len(ALLE); vorhang(a,b,0,.8,2.32,M('Stoff',(.60,.66,.66)),5); bpy.context.view_layer.update(); [setattr(o,'matrix_world',Matrix.Translation((X1-.07,0,0))@Matrix(((0,1,0,0),(1,0,0,0),(0,0,1,0),(0,0,0,1)))@o.matrix_world) for o,_ in ALLE[n:]]
+for a,b in((1.2,1.48),(3.02,3.3)): n=len(ALLE); vorhang(a,b,0,.8,2.32,M('Stoff',(.60,.66,.66)),5); bpy.context.view_layer.update(); [setattr(o,'matrix_world',Matrix.Translation((X1-.07,0,0))@Matrix(((0,-1,0,0),(1,0,0,0),(0,0,1,0),(0,0,0,1)))@o.matrix_world) for o,_ in ALLE[n:]]
 rohr([(X1-.07,1.12,2.33),(X1-.07,3.38,2.33)],.011,RAHMEN)
 # Bad
 def wanne(w,t,h=.56):
     K(0,0,0,w,.02,h,BADFL,0); K(w-.02,0,0,w,t,h,BADFL,0); f=lambda v,e=.35:math.copysign(abs(v)**e,v); q=[2*pi*i/32 for i in range(32)]; E_=lambda s,sy,z:[(w/2+w/2*s*f(math.cos(a)),t/2+t/2*sy*f(math.sin(a)),z) for a in q]
-    loft([E_(1,1,h-.0),E_(1,1,h+.02),E_(.93,.86,h+.02),E_(.90,.80,h-.08),E_(.82,.70,.16),E_(.5,.4,.14)],KERAMIK,0); rohr([(w/2,t-.03,h+.02),(w/2,t-.03,h+.16),(w/2,t-.16,h+.15)],.014,CHROM)
+    loft([E_(.97,.93,.03),E_(.97,.93,h-.01),E_(1,1,h),E_(1,1,h+.02),E_(.93,.86,h+.02),E_(.90,.80,h-.08),E_(.82,.70,.16),E_(.5,.4,.14)],KERAMIK,0); rohr([(w/2,t-.03,h+.02),(w/2,t-.03,h+.16),(w/2,t-.16,h+.15)],.014,CHROM)
 ort((X0,6.35,2.1,Y1),'S',wanne); K(1.3,6.38,.585,1.6,6.5,.63,M('Stoff',(.30,.36,.31)),0)
 K(X0,4.441,0,1.3,5.39,.04,KERAMIK,0); K(X0+.01,5.38,.04,.98,5.388,2.0,GLAS,0); K(1.29,4.45,.04,1.298,5.38,2.0,GLAS,0); K(X0+.01,5.376,2.0,1.3,5.392,2.02,CHROM,0); K(1.286,4.45,2.0,1.302,5.39,2.02,CHROM,0)
 rohr([(.75,4.46,.95),(.75,4.49,1.0),(.75,4.49,2.12),(.75,4.78,2.14)],.010,CHROM); rund(.75,4.78,2.10,2.125,.12,CHROM); K(.62,4.45,1.05,.88,4.5,1.08,CHROM,0)

@@ -105,7 +105,7 @@ def rund(x,y,z0,z1,r,m,r2=None,n=20,profil=None):
     pr=profil or [(0,r),(1,r2 if r2 is not None else r)]; return loft([[(x+q*math.cos(2*pi*i/n),y+q*math.sin(2*pi*i/n),z0+(z1-z0)*t) for i in range(n)] for t,q in pr],m,0)
 def polster(x0,y0,z0,x1,y1,z1,m,r=.05,e=.35):
     """weiches Kissen: Superellipse in der Flaeche, oben und unten gerundet"""
-    cx,cy,a,b=(x0+x1)/2,(y0+y1)/2,(x1-x0)/2,(y1-y0)/2; ri=[]; h=z1-z0; r=min(r,h/2)
+    cx,cy,a,b=(x0+x1)/2,(y0+y1)/2,(x1-x0)/2,(y1-y0)/2; ri=[]; h=z1-z0; r=min(r,h/2,a*.9,b*.9)
     for t in[0,.35,.75,1]: q=t*pi/2; ri.append((r*(1-math.sin(q)),z0+r*(1-math.cos(q))))
     ri+=[(s,z0+z1-z) for s,z in reversed(ri)]; f=lambda v:math.copysign(abs(v)**e,v)
     return loft([[(cx+(a-s)*f(math.cos(2*pi*i/28)),cy+(b-s)*f(math.sin(2*pi*i/28)),z) for i in range(28)] for s,z in ri],m,0)
