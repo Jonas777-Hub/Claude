@@ -66,7 +66,7 @@ for a,b,c,d in[(FX0,FX0+.06,FY0,FY1),(FX1-.06,FX1,FY0,FY1),(FX0,FX1,FY0,FY0+.05)
     o=platte(a,b,c,d,WEISS,.05); o.location.z=.22
 for x0,y0,x1,y1 in[(X0,Y1-.014,4.68,Y1),(X1-.014,Y0,X1,2.15),(X0,Y0,X0+.014,TY0-.07),(X0,TY1+.07,X0+.014,Y1)]: K(x0,y0,0,x1,y1,.07,LEISTE,.002)
 sued.append(K(X0,Y0,0,X1,Y0+.014,.07,LEISTE,.002))
-for a in[(TY0-.06,TY0+.012,0,TH+.06),(TY1-.012,TY1+.06,0,TH+.06),(TY0,TY1,TH-.012,TH+.06)]: K(X0-.13,a[0],a[2],X0+.015,a[1],a[3],LEISTE,.002)
+for a in[(TY0-.06,TY0+.012,0,TH+.06),(TY1-.012,TY1+.06,0,TH+.06),(TY0-.03,TY1+.03,TH-.012,TH+.058)]: K(X0-.13,a[0],a[2],X0+.015,a[1],a[3],LEISTE,.002)
 # Tuerblatt, offen vor der Rueckwand
 if nr==1: K(X0+.02,TY1-.054,.01,X0+.75,TY1-.014,1.99,WEISS,.002); rohr([(X0+.68,TY1-.054,1.05),(X0+.68,TY1-.099,1.05),(X0+.57,TY1-.099,1.05)],.009,METALL); K(X0+.655,TY1-.06,.93,X0+.705,TY1-.054,1.1,METALL,.002)
 # --- Kleidung
