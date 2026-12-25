@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><title>Hausplan Dirlewang</title>
-<meta name="claude:search" content="Vorentwurf für ein Einfamilienhaus mit Garage: drehbares 3D-Modell, das sich Schritt für Schritt aufbaut, dazu Grundrisse, Ansichten, Schnitt und Lageplan im Stil einer CAD-Zeichnung zum Zoomen, Raumliste und grobe Kostenaufstellung. House plan, floor plan, 3D house model.">
+<meta name="claude:search" content="Vorentwurf für ein Einfamilienhaus mit Garage: drehbares 3D-Modell, das sich Schritt für Schritt aufbaut, dazu Grundrisse, Ansichten, Schnitt und Lageplan im Stil einer CAD-Zeichnung zum Zoomen, Raumliste, Materialliste mit Mengen und Einzelpreisen und Kostenübersicht. House plan, floor plan, 3D house model.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap">
 <style>
@@ -25,6 +25,9 @@ table{width:100%;border-collapse:collapse;margin-top:14px}td{padding:8px 0;borde
 .k{margin-top:14px}.k div{display:flex;justify-content:space-between;gap:16px}.k b{white-space:nowrap}.k i{display:block;height:10px;background:var(--cyan);margin:5px 0 3px}.k.r i{background:var(--gelb)}.k small,.hin{font-size:15px;color:var(--matt)}
 .punkte{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px 44px;margin-top:22px}
 .dunkel{background:var(--tief)}
+details{border-bottom:1px solid var(--linie)}summary{display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:space-between;align-items:center;min-height:52px;padding:8px 0;cursor:pointer;font-weight:600;font-size:18px;list-style:none}summary::-webkit-details-marker{display:none}summary::before{content:'+';color:var(--cyan);width:18px;font-size:22px}details[open] summary::before{content:'–'}summary span:first-child{flex:1}summary:focus-visible{outline:3px solid var(--gelb)}
+#mat table{margin:0 0 18px;font-size:16px}#mat th{text-align:right;font-weight:500;color:var(--matt);font-size:15px;padding:6px 0 6px 14px}#mat th:first-child{text-align:left;padding-left:0}#mat td+td{padding-left:14px}#mat small{display:block;color:var(--matt);font-size:14px}#mat .s{color:var(--gelb)}
+@media(max-width:700px){#mat thead{display:none}#mat tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;padding:10px 0;border-bottom:1px solid var(--linie)}#mat td,#mat td+td{border:0;padding:0;text-align:left;white-space:normal}#mat td:first-child,#mat td:last-child{grid-column:1/-1}#mat td[data-l]::before{content:attr(data-l) ' ';color:var(--matt)}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script></head><body>
 <header><h1>Haus mit <span id="wfl">102</span> m² und Garage</h1><p>Dirlewang, 9,50 × 7,50 m, Satteldach 35°, zwei Schlafzimmer, Ankleide</p></header>
@@ -35,12 +38,14 @@ table{width:100%;border-collapse:collapse;margin-top:14px}td{padding:8px 0;borde
 <div class="reihe" id="tabs"></div><div id="plan"></div>
 <div class="reihe"><button id="zp">Größer</button><button id="zm">Kleiner</button><button id="z0">Ganzer Plan</button></div></section>
 <section class="dunkel"><div class="zwei"><div><h2>Räume</h2><table id="raeume"></table><p class="hin" style="margin-top:12px">Oben zählen Flächen unter 2 m Höhe nur halb. Garage und Treppe sind nicht dabei.</p></div>
-<div><h2>400.000 € werden knapp, können aber reichen</h2><div id="kosten"></div><p class="hin" style="margin-top:16px">Grobe Schätzung, keine Angebote. Beim Haus selbst kann der Preis pro m² schnell höher liegen: 200 € mehr je m² kosten rund 20.000 €.</p></div></div></section>
-<section><h2>Das musst du vor dem nächsten Schritt klären</h2><div class="punkte">
+<div><h2>Von 400.000 € bleiben <span id="rest"></span> Reserve</h2><div id="kosten"></div><p class="hin" style="margin-top:16px">Summe der Materialliste unten, Richtwerte und keine Angebote. Übliche Hauspreise liegen bei 2.500 bis 3.000 € je m². Kommen deine Angebote am oberen Ende heraus, reicht die Reserve nicht.</p></div></div></section>
+<section><h2>Material und Kosten im Einzelnen</h2><p class="hin" style="margin-top:6px">Mengen aus dem Plan berechnet, Verschnitt ist drin, Preise mit MwSt. Tippe auf ein Gewerk, um die Liste zu öffnen. „Selbst“ heißt: Du zahlst nur das Material.</p>
+<div class="reihe"><button id="auf">Alle öffnen</button><button id="nurs" aria-pressed="false">Nur was ich selbst mache</button></div><div id="mat"></div></section>
+<section class="dunkel"><h2>Das musst du vor dem nächsten Schritt klären</h2><div class="punkte">
 <div><h3>Bebauungsplan</h3><p>Frag bei der Gemeinde oder der Verwaltungsgemeinschaft nach Dachneigung, Kniestock, Wandhöhe, Baugrenzen und Garage. Der Kniestock von 1,60 m ist nicht überall erlaubt.</p></div>
 <div><h3>Bauplatz</h3><p>Sind Straße, Kanal und Wasser im Preis schon enthalten? Form 25 × 32 m und Straße im Norden sind nur angenommen. Lass auch den Boden untersuchen.</p></div>
 <div><h3>Elektrik selbst machen</h3><p>Schlitze, Dosen und Leitungen gehen in Absprache mit einem eingetragenen Elektrobetrieb. Er muss alles prüfen, anschließen und anmelden.</p></div>
-<div><h3>Eigenleistung</h3><p>32.000 € sind viel Arbeit: neben der Elektrik auch Trockenbau, Malern, Böden und Fliesen. Die Bank erkennt oft nur einen Teil an.</p></div>
+<div><h3>Eigenleistung</h3><p>In der Liste sparst du damit rund <span id="spar"></span>. Dazu gehören Elektrik, Dämmung, Trockenbau, Malern, Böden, Fliesen, Innentüren, Pflaster, Terrasse und Küche. Die Bank erkennt oft nur einen Teil an.</p></div>
 <div><h3>Statik und Bauantrag</h3><p>Wandstärken, Decke und Dach sind übliche Werte, nicht berechnet. Schneelast, Fundament und Wärmeschutz rechnet der Statiker oder Energieberater. Auch der volle Warmwasserspeicher oben und der Träger über der Küchenöffnung gehören in die Statik.</p></div>
 <div><h3>Garage an der Grenze</h3><p>Die Garage steht im Plan direkt an der Westgrenze. Das ist in Bayern bis 9 m Länge und 3 m mittlerer Höhe meist möglich. Die Tür zum Haus muss der Planer beim Brandschutz prüfen.</p></div></div></section>
 <script src="daten.js"></script>
@@ -49,6 +54,12 @@ const D=HAUS,$=i=>document.getElementById(i),de=(v,n=1)=>v.toLocaleString('de-DE
 $('wfl').textContent=de(D.wfl,0);let g='';
 $('raeume').innerHTML=D.rooms.map(r=>(r[0]!==g?(g=r[0],`<tr class="g"><td colspan="2">${g==='EG'?'Erdgeschoss':'Dachgeschoss'}</td></tr>`):'')+`<tr><td>${r[1]}</td><td>${de(r[2])} m²</td></tr>`).join('')+`<tr class="sum"><td>Wohnfläche</td><td>${de(D.wfl)} m²</td></tr>`;
 const mx=Math.max(...D.kosten.map(k=>k[1]));$('kosten').innerHTML=D.kosten.map(k=>`<div class="k ${k[0]==='Reserve'?'r':''}"><div><span>${k[0]}</span><b>${eur(k[1])}</b></div><i style="width:${k[1]/mx*100}%"></i><small>${k[2]}</small></div>`).join('');
+$('rest').textContent=eur(D.kosten.at(-1)[1]);$('spar').textContent=eur(Math.round(D.material.reduce((a,m)=>a+(m[6]?m[2]*m[5]:0),0)/1000)*1000);
+const pr=v=>de(v,v%1?2:0)+' €';let nur=false;const malen=()=>{const offen=[...document.querySelectorAll('#mat details')].filter(d=>d.open).map(d=>d.dataset.g),G=[...new Set(D.material.map(m=>m[0]))];
+ $('mat').innerHTML=G.map(g=>{const z=D.material.filter(m=>m[0]===g&&(!nur||m[6]));if(!z.length)return'';const w=m=>m[2]*(m[4]+(m[6]?0:m[5]));
+ return `<details data-g="${g}"${nur||offen.includes(g)?' open':''}><summary><span>${g}</span><span>${eur(z.reduce((a,m)=>a+w(m),0))}</span></summary><table><thead><tr><th>Was</th><th>Menge</th><th>Preis je Einheit</th><th>Material</th><th>Handwerker</th><th>Zusammen</th></tr></thead><tbody>`+z.map(m=>`<tr><td>${m[1]}${m[7]?`<small>${m[7]}</small>`:''}</td><td data-l="Menge">${de(m[2],m[2]%1?1:0)} ${m[3]}</td><td data-l="je Einheit">${m[4]?pr(m[4]):'–'}</td><td data-l="Material">${m[4]?eur(m[2]*m[4]):'–'}</td><td data-l="Handwerker"${m[6]?' class="s"':''}>${m[6]?'selbst':m[5]?eur(m[2]*m[5]):'–'}</td><td data-l="Zusammen"><b>${eur(w(m))}</b></td></tr>`).join('')+'</tbody></table></details>'}).join('')};malen();
+$('auf').onclick=()=>{const d=[...document.querySelectorAll('#mat details')],o=d.some(x=>!x.open);d.forEach(x=>x.open=o);$('auf').textContent=o?'Alle schließen':'Alle öffnen'};
+$('nurs').onclick=()=>{nur=!nur;$('nurs').setAttribute('aria-pressed',nur);malen()};
 const F={WAND:'#e9eef0',FENSTER:'#35d6dd',TUER:'#f0dc4a',MOEBEL:'#71828d',TREPPE:'#ff9d3d',MASS:'#4fd05a',TEXT:'#ffffff',DACH:'#ff6f6f',DACHZ:'#8a4a50',HILFS:'#8fa1ac',BODEN:'#4fd05a',GRENZE:'#e77be0'};
 let vb,voll;const mt=v=>{const c=v*100;return de(v,Math.abs(c-Math.round(c))<1e-6?2:3)};
 const zeig=i=>{const s=D.blaetter[i],q=s.mst>=200?3:s.mst>=100?1.5:1,xs=[],ys=[];let o='';

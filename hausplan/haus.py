@@ -1,7 +1,8 @@
 """Hausentwurf 9,50 x 7,50 m. Eine Quelle fuer Plaene (PDF, DXF), Webseite und 3D-Modell.
 Koordinaten in Metern: x nach Osten, y nach Norden, z nach oben, 0 = Fertigfussboden EG.
 Aufruf: python haus.py   (braucht ezdxf, reportlab, shapely)"""
-import json, math, os
+import json, math, os, sys
+import material
 from shapely.geometry import box, Polygon
 from shapely.ops import unary_union
 
@@ -59,11 +60,7 @@ MOEB = [
  ('DG','sanitaer',1.45,M1+.02,2.4,M1+.48,.85),('DG','sanitaer',2.25,6.55,2.63,Y1-.02,.42),
  ('DG','tisch',7.5,6.5,X1-.02,Y1-.02,.74)]
 
-KOSTEN = [('Bauplatz 800 m²',80000,'deine Angabe'),('Grunderwerbsteuer, Notar, Grundbuch',4400,'3,5 % Steuer in Bayern, rund 2 % Notar und Grundbuch'),
- ('Planung, Statik, Anschlüsse, Versicherung',38000,'Architekt, Statiker, Vermesser, Gebühren, Strom, Wasser, Kanal'),
- ('Haus ohne deine Arbeit',None,'rund 2.500 € je m² Wohnfläche, einfache Ausstattung, abzüglich 32.000 € Eigenleistung'),
- ('Garage',18000,'einfach, mit Flachdach'),('Außenanlagen',8000,'nur Zufahrt und Terrasse, viel selbst gemacht')]
-
+BUDGET = 400000
 def flaeche(r):
     g,n,x0,y0,x1,y1=r[:6]; a=(x1-x0)*(y1-y0)
     if g=='DG' and not n.startswith('Technik'):                                        # WoFlV: 1 bis 2 m Hoehe zaehlt halb
@@ -257,8 +254,15 @@ def dxf():
     d.saveas('hausplan.dxf')
 def masstext(v): return de(v,2) if abs(v*100-round(v*100))<1e-6 else de(v,3)
 def kosten():
-    haus=round(WFL*2500-32000,-3); k=[(a,b if b else haus,c) for a,b,c in KOSTEN]
-    k.append(('Reserve',400000-sum(x[1] for x in k),'für Überraschungen, sollte nicht verplant werden')); return k
+    G=[('Bauplatz 800 m²',['Bauplatz'],'deine Angabe'),('Nebenkosten',['Nebenkosten'],'Steuer, Notar, Architekt, Statik, Hausanschlüsse, Versicherungen'),
+      ('Rohbau und Dach',['Erdarbeiten','Bodenplatte','Mauerwerk','Decke und Treppe','Dach'],'Erdarbeiten, Bodenplatte, Wände, Decke, Treppe, Dach'),
+      ('Fenster, Putz und Innenausbau',['Fenster und Türen','Außenputz','Dämmung und Trockenbau','Innenputz und Estrich','Böden und Fliesen','Malern'],'Dämmung, Böden, Fliesen und Malern machst du selbst'),
+      ('Heizung, Sanitär, Elektrik',['Heizung und Sanitär','Elektrik'],'Leitungen, Dosen und Schalter machst du selbst'),
+      ('Garage und Außenanlagen',['Garage','Außenanlagen'],'Pflaster und Terrasse machst du selbst'),('Einbauküche',['Küche'],'selbst aufgebaut')]
+    L=material.liste(sys.modules[__name__]); w=lambda x:x[2]*(x[4]+(0 if x[6] else x[5]))
+    assert {x[0] for x in L}=={g for q in G for g in q[1]}
+    k=[(n,round(sum(w(x) for x in L if x[0] in gs)),t) for n,gs,t in G]
+    return k+[('Reserve',BUDGET-sum(x[1] for x in k),'für Überraschungen, sollte nicht verplant werden')]
 def pdf():
     from reportlab.pdfgen.canvas import Canvas
     from reportlab.lib.units import mm
@@ -278,7 +282,7 @@ def pdf():
     y-=9*mm; c.setFont('Helvetica-Bold',11); c.drawString(x,y,'Wohnfläche'); c.drawRightString(W-20*mm,y,de(WFL,1)+' m²')
     y=101*mm; c.setFont('Helvetica-Bold',14); c.drawString(20*mm,y,'Kosten, grob geschätzt')
     for a,b,t in kosten():
-        y-=8*mm; c.setFont('Helvetica',10.5); c.drawString(20*mm,y,a); c.drawRightString(122*mm,y,f'{b:,.0f} €'.replace(',','.')); c.setFillGray(.35); c.setFont('Helvetica',9.5); c.drawString(128*mm,y,t); c.setFillGray(0)
+        y-=7.2*mm; c.setFont('Helvetica',10.5); c.drawString(20*mm,y,a); c.drawRightString(122*mm,y,f'{b:,.0f} €'.replace(',','.')); c.setFillGray(.35); c.setFont('Helvetica',9.5); c.drawString(128*mm,y,t); c.setFillGray(0)
     y-=9*mm; c.setFont('Helvetica-Bold',11); c.drawString(20*mm,y,'Zusammen'); c.drawRightString(122*mm,y,'400.000 €'); c.showPage()
     for i,s in enumerate(BLAETTER):
         k=1000/s.mst*mm; xs,ys=[],[]
@@ -309,8 +313,8 @@ def pdf():
     c.save()
 def web():
     k=dict(B=B,T=T,AW=AW,X0=X0,X1=X1,Y0=Y0,Y1=Y1,H=H_EG,OK=OKDG,KNIE=KNIE,TAN=TAN,DACH=DACH,UEB=UEB,GEL=GEL,GX=GX,GY0=GY0,GH=GH,GW=GW,ST=ST,PLOT=PLOT,FIRST=FIRST)
-    d=dict(k=k,open=OPEN,walls=WALLS,df=DFENSTER,dfy=DFY,moeb=MOEB,wfl=WFL,rooms=[[r[0],r[1],flaeche(r)] for r in ROOMS],kosten=kosten(),
+    d=dict(k=k,open=OPEN,walls=WALLS,df=DFENSTER,dfy=DFY,moeb=MOEB,wfl=WFL,rooms=[[r[0],r[1],flaeche(r)] for r in ROOMS],kosten=kosten(),material=material.liste(sys.modules[__name__]),
       blaetter=[dict(id=s.id,name=s.name,mst=s.mst,p=s.p) for s in BLAETTER])
     open('daten.js','w').write('window.HAUS='+json.dumps(d,ensure_ascii=False,separators=(',',':'))+';\n')
 if __name__=='__main__':
-    os.chdir(os.path.dirname(os.path.abspath(__file__))); web(); dxf(); pdf(); print('Wohnfläche',WFL,[(r[1],flaeche(r)) for r in ROOMS]); print(kosten(),'First',FIRST)
+    os.chdir(os.path.dirname(os.path.abspath(__file__))); import excel; web(); excel.schreiben(material.liste(sys.modules[__name__]),BUDGET); dxf(); pdf(); print('Wohnfläche',WFL,[(r[1],flaeche(r)) for r in ROOMS]); print(kosten(),'First',FIRST)
