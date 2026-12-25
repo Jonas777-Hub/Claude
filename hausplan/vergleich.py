@@ -69,21 +69,20 @@ NUR_VERGLEICH={  # Preis bleibt geschaetzt, Shoppreis passt nicht genau
 }
 FENSTER=('Kunststofffenster, Preis nach Fläche umgerechnet',[('fenster-jetzt.de, 130 × 130 cm, 3-fach',348.3,'https://www.fenster-jetzt.de/288-zweifluegelige-fenster-kunststofffenster','Vergleichsgröße'),('Hornbach, 140 × 135 cm',477,H+'s/Zweifl%C3%BCgelige%20Fenster','Verglasung prüfen')])
 PAX=[  # Teil, Anzahl, Preis, Link
- ('PAX Korpus 100 × 58 × 236 cm, dunkelgrau',1,100,I+'pax-korpus-kleiderschrank-dunkelgrau-20458205/'),
- ('PAX Korpus 75 × 58 × 236 cm, dunkelgrau',1,90,I+'pax-korpus-kleiderschrank-dunkelgrau-40458233/'),
+ ('PAX Korpus 100 × 58 × 236 cm, dunkelgrau',2,100,I+'pax-korpus-kleiderschrank-dunkelgrau-20458205/'),
+ ('PAX Korpus 50 × 58 × 236 cm, dunkelgrau',1,80,I+'pax-korpus-kleiderschrank-dunkelgrau-30458219/'),
  ('MILSBO Vitrine 73 × 42 × 175 cm, 2 Glastüren',1,229,I+'milsbo-vitrine-anthrazit-30396448/'),
- ('KOMPLEMENT Boden 100 × 58 cm',3,15,I+'komplement-boden-dunkelgrau-60509142/'),
- ('KOMPLEMENT Boden 75 × 58 cm',3,10,I+'komplement-boden-dunkelgrau-60509142/'),
- ('KOMPLEMENT Schublade mit Glasfront, 100 cm',2,45,I+'komplement-schublade-mit-glasfrontrahmen-dunkelgrau-50509656/'),
- ('KOMPLEMENT Schublade mit Glasfront, 75 cm',1,40,I+'komplement-schublade-mit-glasfrontrahmen-dunkelgrau-90509664/'),
- ('KOMPLEMENT Kleiderstange 100 cm',1,10,I+'komplement-kleiderstange-dunkelgrau-80256940/'),
- ('KOMPLEMENT Kleiderstange 75 cm',1,7,I+'komplement-kleiderstange-dunkelgrau-00256944/'),
- ('ÖVERSIDAN Lichtleiste 96 cm mit Sensor',2,17,I+'oeversidan-led-lichtleiste-kleidersch-sensor-dimmbar-dunkelgrau-00589556/'),
- ('ÖVERSIDAN Lichtleiste 71 cm mit Sensor',2,15,I+'oeversidan-led-lichtleiste-kleidersch-sensor-dimmbar-dunkelgrau-80589519/'),
+ ('KOMPLEMENT Boden 100 × 58 cm',4,15,I+'komplement-boden-dunkelgrau-60509142/'),
+ ('KOMPLEMENT Glasboden 50 × 58 cm',7,15,I+'komplement-glaseinlegeboden-dunkelgrau-60509156/'),
+ ('KOMPLEMENT Schublade mit Glasfront, 100 cm',3,45,I+'komplement-schublade-mit-glasfrontrahmen-dunkelgrau-50509656/'),
+ ('KOMPLEMENT Kleiderstange 100 cm',3,10,I+'komplement-kleiderstange-dunkelgrau-80256940/'),
+ ('ÖVERSIDAN Lichtleiste 96 cm mit Sensor',3,17,I+'oeversidan-led-lichtleiste-kleidersch-sensor-dimmbar-dunkelgrau-00589556/'),
+ ('ÖVERSIDAN Lichtleiste 46 cm mit Sensor',2,10,I+'oeversidan-led-lichtleiste-kleidersch-sensor-dimmbar-dunkelgrau-30589098/'),
  ('STRIMSÄV Spot für die Vitrine',2,9.99,I+'strimsaev-spot-led-weiss-40568302/'),
  ('TRÅDFRI Treiber 30 W, schaltet das Licht',2,25,I+'tradfri-treiber-fuer-kabellose-steuerung-smart-grau-60342656/'),
  ('FÖRNIMMA Anschlusskabel 3,5 m',2,5.99,I+'foernimma-anschlusskabel-50446881/'),
 ]
+REGAL=round(149+54.99+10*4.99,2)
 PAXSUMME=round(sum(n*p for _,n,p,_ in PAX),2)
 EINR={
  ('Wohnen','Sofa, 2 bis 3 Sitze'):(229,'KLIPPAN Vissle grau, 180 cm',[('IKEA',229,I+'klippan-2er-sofa-vissle-grau-s79010614/',''),('IKEA, Bomstad schwarz, 177 cm',299,I+'klippan-2er-sofa-bomstad-schwarz-40399314/','')]),
@@ -94,8 +93,8 @@ EINR={
  ('Essen','Stühle'):(39.99,'TEODORES weiß',[('IKEA',39.99,I+'teodores-stuhl-weiss-90350937/','je Stück')]),
  ('Schlafzimmer','Doppelbett mit Lattenrost'):(269,'MALM hoch, weiß, mit 2 Lattenrosten LURÖY',[('IKEA, Bett',219,I+'malm-bettgestell-hoch-weiss-s29931600/',''),('IKEA, Lattenrost 90 × 200',25,I+'luroey-federholzrahmen-90160211/','je Stück')]),
  ('Schlafzimmer','Matratzen'):(149,'ÅBYGDA Schaum, 90 × 200 cm',[('IKEA',149,I+'abygda-schaummatratze-mittelfest-weiss-50481493/',''),('IKEA, VESTERÖY Federkern',179,I+'vesteroey-taschenfederkernmatratze-mittelfest-hellblau-40450500/','zuletzt für 139 €')]),
- ('Ankleide','Kleiderschrank'):(PAXSUMME,'Schwarzer Schrank für zwei mit Vitrine und Licht, 248 cm, Teile siehe Blatt Kleiderschrank',[('IKEA, alle Teile',PAXSUMME,PAX[0][3],'')]),
- ('Ankleide','Niedriges Regal unter der Schräge'):(149,'KALLAX schwarzbraun, 147 × 147 × 39 cm',[('IKEA',149,I+'kallax-regal-schwarzbraun-10275862/','zuletzt für 119 €')]),
+ ('Ankleide','Kleiderschrank'):(PAXSUMME,'Schwarzer Schrank für zwei mit Vitrine und Licht, 250 cm, Teile siehe Blatt Kleiderschrank',[('IKEA, alle Teile',PAXSUMME,PAX[0][3],'')]),
+ ('Ankleide','Niedriges Regal unter der Schräge'):(REGAL,'2 KALLAX schwarzbraun, 189 × 147 × 39 cm, 20 Fächer, mit 10 Boxen DRÖNA',[('IKEA, 147 × 147 cm',149,I+'kallax-regal-schwarzbraun-10275862/','zuletzt für 119 €'),('IKEA, 42 × 147 cm',54.99,I+'kallax-regal-schwarzbraun-40275846/','zuletzt für 44,99 €'),('IKEA, Box DRÖNA',4.99,I+'droena-fach-schwarz-30219281/','je Stück, zuletzt für 2,99 €')]),
  ('Kinder-/Gästezimmer','Kleiderschrank'):(119,'KLEPPSTAD, 117 × 55 × 176 cm',[('IKEA',119,I+'kleppstad-kleiderschrank-mit-3-tueren-weiss-00441758/','zuletzt für 99,99 €'),('IKEA, BRIMNES',149,I+'brimnes-kleiderschrank-3-tuerig-schwarz-60407577/','zuletzt für 129 €')]),
  ('Kinder-/Gästezimmer','Schreibtisch'):(39.99,'LAGKAPTEN / ADILS, 120 × 60 cm',[('IKEA',39.99,I+'lagkapten-adils-schreibtisch-weiss-anthrazit-weiss-s49508403/','')]),
  ('Flur mit Arbeitsplatz','Schreibtisch'):(44.99,'LAGKAPTEN / ADILS, 140 × 60 cm',[('IKEA',44.99,'https://www.ikea.com/de/de/cat/schreibtischsysteme-47423/','')]),

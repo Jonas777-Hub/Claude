@@ -1,15 +1,16 @@
 """Fotorealistisches Bild der Ankleide (Blender/Cycles). Aufruf: python ankleide_bild.py <1|2> <breite> <samples> <ziel.png>
+Mit 3 als Nummer entsteht der begehbare Raum: 3 <texturgroesse> <samples> <ordner> schreibt raum.bin, raum.json, licht_an.jpg, licht_abend.jpg.
 Raum in Planmassen (m): x 3.835-6.435, y 0.365-2.75, Boden = 0, Kniestock 1.60, Schraege 35 Grad, Decke 2.50."""
 import bpy, bmesh, math, random, sys
 from mathutils import Vector
 nr,BR,SA,OUT=int(sys.argv[1]),int(sys.argv[2]),int(sys.argv[3]),sys.argv[4]
-random.seed(7); R=random.uniform; pi=math.pi
+EXP=nr==3; ALLE=[]; FARBE={}; random.seed(7); R=random.uniform; pi=math.pi
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
 X0,X1,Y0,Y1,H,KN,TAN=3.835,6.435,.365,2.75,2.5,1.6,math.tan(math.radians(35))
 def mat(n,col,ro=.5,**k):
-    m=bpy.data.materials.new(n); m.use_nodes=True; t=m.node_tree; b=t.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*col,1); b.inputs['Roughness'].default_value=ro
-    for a,v in k.get('p',{}).items(): b.inputs[a].default_value=v
-    if 'bump' in k:
+    FARBE_=col; m=bpy.data.materials.new(n); FARBE[m.name]=(n,col); m.use_nodes=True; t=m.node_tree; b=t.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(*col,1); b.inputs['Roughness'].default_value=ro
+    for a,v in ({} if EXP else k.get('p',{})).items(): b.inputs[a].default_value=v
+    if 'bump' in k and not EXP:
         s,st=k['bump']; no=t.nodes.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=s; no.inputs['Detail'].default_value=6
         co=t.nodes.new('ShaderNodeTexCoord'); t.links.new(co.outputs['Object'],no.inputs['Vector'])
         bu=t.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=st; bu.inputs['Distance'].default_value=.004; t.links.new(no.outputs['Fac'],bu.inputs['Height']); t.links.new(bu.outputs[0],b.inputs['Normal'])
@@ -18,10 +19,10 @@ WAND=mat('Wand',(.50,.47,.43),.9,bump=(120,.15)); WEISS=mat('Weiss',(.86,.86,.85
 METALL=mat('Metall',(.75,.75,.76),.25,p={'Metallic':1}); BUEGEL=mat('Buegel',(.03,.03,.03),.35); DUNKEL=mat('PAX dunkelgrau',(.030,.031,.034),.42); STAHL=mat('Stahl schwarz',(.018,.018,.02),.35); GUMMI=mat('Sohle',(.85,.84,.80),.6); SPIEGEL=mat('Spiegel',(.95,.95,.95),.01,p={'Metallic':1}); SCHWARZ=mat('Schwarz',(.02,.02,.02),.4)
 def stoff(c,ro=.9): return mat('Stoff',c,ro,bump=(260,.5),p={'Sheen Weight':.25})
 def led(c,s):
-    m=bpy.data.materials.new('led'); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value=(*c,1); b.inputs['Emission Strength'].default_value=s; return m
+    m=bpy.data.materials.new('led'); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value=(*c,1); b.inputs['Emission Strength'].default_value=s; FARBE[m.name]=('led',c); return m
 def glas(t=.93):
     m=bpy.data.materials.new('Glas'); m.use_nodes=True; n=m.node_tree; L=n.links; N=n.nodes; N.clear(); o=N.new('ShaderNodeOutputMaterial'); mi=N.new('ShaderNodeMixShader'); tr=N.new('ShaderNodeBsdfTransparent'); tr.inputs[0].default_value=(t,t*1.005,t,1); g=N.new('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value=.02; f=N.new('ShaderNodeFresnel'); f.inputs[0].default_value=1.45
-    L.new(f.outputs[0],mi.inputs[0]); L.new(tr.outputs[0],mi.inputs[1]); L.new(g.outputs[0],mi.inputs[2]); L.new(mi.outputs[0],o.inputs[0]); return m
+    L.new(f.outputs[0],mi.inputs[0]); L.new(tr.outputs[0],mi.inputs[1]); L.new(g.outputs[0],mi.inputs[2]); L.new(mi.outputs[0],o.inputs[0]); FARBE[m.name]=('Glas',(1,1,1)); return m
 GLAS=glas(); RAUCH=glas(.55)
 def holz():
     m=mat('Eiche',(.5,.35,.2),.42); t=m.node_tree; L=t.links; N=t.nodes; b=N['Principled BSDF']
@@ -33,9 +34,11 @@ def holz():
     hs=N.new('ShaderNodeHueSaturation'); ma=N.new('ShaderNodeMapRange'); ma.inputs['To Min'].default_value=.82; ma.inputs['To Max'].default_value=1.12; L.new(br.outputs['Color'],ma.inputs[0]); L.new(ma.outputs[0],hs.inputs['Value']); L.new(r.outputs[0],hs.inputs['Color'])
     mi=N.new('ShaderNodeMix'); mi.data_type='RGBA'; L.new(br.outputs['Fac'],mi.inputs[0]); L.new(hs.outputs[0],mi.inputs[6]); mi.inputs[7].default_value=(.10,.06,.03,1); L.new(mi.outputs[2],b.inputs['Base Color'])
     bu=N.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=.12; bu.inputs['Distance'].default_value=.002; L.new(no.outputs['Fac'],bu.inputs['Height']); L.new(bu.outputs[0],b.inputs['Normal']); return m
-def obj(n,v,f,m,smooth=False,bev=0,sub=0):
+def obj(n,v,f,m,smooth=False,bev=0,sub=0,k=0):
+    if EXP: bev=sub=0
     me=bpy.data.meshes.new(n); me.from_pydata(v,[],f); me.update(); bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(me); bm.free()
     o=bpy.data.objects.new(n,me); sc.collection.objects.link(o); me.materials.append(m)
+    if EXP: ALLE.append((o,k))
     if bev: q=o.modifiers.new('b','BEVEL'); q.width=bev; q.segments=3
     if sub: q=o.modifiers.new('s','SUBSURF'); q.levels=q.render_levels=sub
     if smooth or bev:
@@ -45,15 +48,21 @@ def K(x0,y0,z0,x1,y1,z1,m,bev=.0012,n='k'):
     v=[(x,y,z) for z in(z0,z1) for y in(y0,y1) for x in(x0,x1)]
     return obj(n,v,[(0,1,3,2),(4,5,7,6),(0,1,5,4),(2,3,7,6),(0,2,6,4),(1,3,7,5)],m,bev=bev)
 def rohr(p,r,m,cyc=False):
+    if EXP:
+        p=[Vector(q) for q in p]; ri=[]; n=None
+        for i,q in enumerate(p):
+            t=(p[min(i+1,len(p)-1)]-p[max(i-1,0)]); t=t.normalized() if t.length>1e-6 else Vector((0,0,1)); n=(n-t*n.dot(t)) if n else t.orthogonal(); n.normalize(); b=t.cross(n); k=12 if r>.01 else 6
+            ri.append([tuple(q+n*r*math.cos(2*pi*j/k)+b*r*math.sin(2*pi*j/k)) for j in range(k)])
+        return loft(ri,m,0,'r')
     c=bpy.data.curves.new('r','CURVE'); c.dimensions='3D'; c.bevel_depth=r; c.bevel_resolution=4; s=c.splines.new('POLY'); s.points.add(len(p)-1); s.use_cyclic_u=cyc
     for q,a in zip(s.points,p): q.co=(*a,1)
     c.materials.append(m); o=bpy.data.objects.new('r',c); sc.collection.objects.link(o); return o
 def loft(ringe,m,sub=1,n='loft'):
     k=len(ringe[0]); v=[p for r in ringe for p in r]; f=[(i*k+j,i*k+(j+1)%k,(i+1)*k+(j+1)%k,(i+1)*k+j) for i in range(len(ringe)-1) for j in range(k)]; f+=[tuple(range(k)),tuple(range((len(ringe)-1)*k,len(ringe)*k))]
-    return obj(n,v,f,m,True,sub=sub)
+    return obj(n,v,f,m,True,sub=sub,k=k)
 dach=lambda y:min(H,KN+(y-Y0)*TAN)
 # --- Raum
-K(X0-.2,Y0-3,-.1,X1+.2,Y1+.2,0,holz(),0)
+K(X0-.2,Y0-(.2 if EXP else 3),-.1,X1+.2,Y1+.2,0,holz(),0)
 K(X0-.2,Y1,0,X1+.2,Y1+.1,H+.1,WAND,0); K(X1,Y0-.3,0,X1+.1,Y1,H+.1,WAND,0)
 TY0,TY1,TH=1.24,2.00,2.01                                             # Tuer in der Westwand
 for a in[(Y0-.3,TY0,0,H+.1),(TY1,Y1,0,H+.1),(TY0,TY1,TH,H+.1)]: K(X0-.115,a[0],a[2],X0,a[1],a[3],WAND,0)
@@ -70,10 +79,10 @@ for a,b,c,d in[(FX0,FX0+.06,FY0,FY1),(FX1-.06,FX1,FY0,FY1),(FX0,FX1,FY0,FY0+.05)
     o=platte(a,b,c,d,WEISS,.05); o.location.z=.22
 for x0,y0,x1,y1 in[(X1-.014,Y0,X1,2.15),(X0,Y0,X0+.014,TY0-.07),(X0,TY1+.07,X0+.014,2.15)]: K(x0,y0,0,x1,y1,.07,LEISTE,.002)
 sued.append(K(X0,Y0,0,X1,Y0+.014,.07,LEISTE,.002))
-for a in[(TY0-.06,TY0+.012,0,TH+.06),(TY1-.012,TY1+.06,0,TH+.06),(TY0-.03,TY1+.03,TH-.012,TH+.058)]: K(X0-.13,a[0],a[2],X0+.015,a[1],a[3],LEISTE,.002)
+for a in[(TY0-.06,TY0+.012,0,TH+.06),(TY1-.012,TY1+.06,0,TH+.06),(TY0+.012,TY1-.012,TH-.012,TH+.06)]: K(X0-.13,a[0],a[2],X0+.015,a[1],a[3],LEISTE,.002)
 # --- Kleidung
 def hemd(x,yc,zt,l,m,dick=.035,hw=.215,arm=.5,dreh=0):
-    ph,ph2=R(0,6),R(0,6); ri=[]; N=28
+    ph,ph2=R(0,6),R(0,6); ri=[]; N=20 if EXP else 28
     for t in [0,.012,.03,.06,.1,.16,.25,.4,.55,.7,.85,.97,.994,1]:
         zz=zt-t*l; s=min(1,(t*l)/.13); w=.055+(hw-.055)*s**.8; w*=1+.05*t; d=(dick*.55+dick*.45*s)*1; r=[]
         for j in range(N):
@@ -87,7 +96,7 @@ def hemd(x,yc,zt,l,m,dick=.035,hw=.215,arm=.5,dreh=0):
             ri=[]
             for t in[0,.05,.15,.3,.5,.7,.9,.97,1]:
                 yy=sg*(hw-.035+.035*min(1,t*5)+.012*math.sin(t*4+ph)); zz=zt-.085-t*arm; e=(.024 if t else .012)*(1-.25*t)
-                ri.append([(x+(e*1.0*math.cos(2*pi*j/14)+.004*math.sin(t*22+ph))+.006*math.sin(t*6+ph2)-yy*math.sin(dreh),yc+yy*math.cos(dreh)+e*1.35*math.sin(2*pi*j/14),zz) for j in range(14)])
+                ri.append([(x+(e*1.0*math.cos(2*pi*j/(10 if EXP else 14))+.004*math.sin(t*22+ph))+.006*math.sin(t*6+ph2)-yy*math.sin(dreh),yc+yy*math.cos(dreh)+e*1.35*math.sin(2*pi*j/(10 if EXP else 14)),zz) for j in range(10 if EXP else 14)])
             loft(ri,m)
     rohr([(x,yc-.19,zt-.065),(x,yc-.1,zt-.02),(x,yc,zt+.012),(x,yc+.1,zt-.02),(x,yc+.19,zt-.065)],.006,BUEGEL)
     rohr([(x,yc,zt+.01),(x,yc,zt+.045)]+[(x,yc+.018*math.sin(a),zt+.063-.018*math.cos(a)) for a in[.3+i*.4 for i in range(11)]],.0016,METALL)
@@ -99,10 +108,10 @@ def stapel(x,y,z0,w,t,farben):
         h=R(.032,.046); dx,dy=R(-.007,.007),R(-.008,.008); m=stoff(c); ph=R(0,6)
         for k in range(2):                                      # jedes Teil doppelt gefaltet, Bruchkante vorn
             hh=h/2; ri=[]; W=w*R(.98,1.01)
-            for i in range(13):
-                u=-1+i/6; xx=x+dx+W/2*u; e=(1-abs(u)**7)**.4 if abs(u)<1 else .12; r=[]
-                for j in range(20):
-                    a=2*pi*j/20; cc,q=math.cos(a),math.sin(a); r.append((xx,y+dy+t/2*(.96+.04*e)*math.copysign(abs(cc)**.35,cc)+.003*math.sin(xx*30+ph),z0+hh/2+hh*.52*e*math.copysign(abs(q)**.6,q)+.0018*math.sin(xx*23+ph+k)))
+            for u in((-1,-.975,-.9,-.5,0,.5,.9,.975,1) if EXP else [-1+i/6 for i in range(13)]):
+                xx=x+dx+W/2*u; e=(1-abs(u)**7)**.4 if abs(u)<1 else .12; r=[]
+                for j in range(12 if EXP else 20):
+                    a=2*pi*j/(12 if EXP else 20); cc,q=math.cos(a),math.sin(a); r.append((xx,y+dy+t/2*(.96+.04*e)*math.copysign(abs(cc)**.35,cc)+.003*math.sin(xx*30+ph),z0+hh/2+hh*.52*e*math.copysign(abs(q)**.6,q)+.0018*math.sin(xx*23+ph+k)))
                 ri.append(r)
             loft(ri,m,1); z0+=hh
 def schuh(x,y,z0,c,g=1,dreh=0):
@@ -124,11 +133,12 @@ def kiste(x0,y0,z0,x1,y1,z1,c,griff=True):
     s=1 if griff else -1; yy=y0-.002 if griff else y1+.002; K(xm-.045,min(yy,yy+s*.004),z1-.085,xm+.045,max(yy,yy+s*.004),z1-.06,SCHWARZ,.004)
 def lichtleiste(x0,x1,z,e=32):
     K(x0,2.20,z-.012,x1,2.222,z-.001,STAHL,.001); K(x0+.01,2.204,z-.014,x1-.01,2.218,z-.0118,led((1,.80,.58),e),0)
-def pax(x0,w,facher,stange,laden=0):
+def pax(x0,w,facher,stangen,laden=0,glasb=()):
     y0,y1,d=2.155,2.735,.018; h=2.364; x1=x0+w; M=DUNKEL
     K(x0,y0,0,x0+d,y1,h,M); K(x1-d,y0,0,x1,y1,h,M); K(x0+d,y0,h-d,x1-d,y1,h,M); K(x0+d,y0+.02,.05,x1-d,y1,.05+d,M); K(x0+d,y0+.03,0,x1-d,y0+.045,.05,M); K(x0+d,y1-.006,.05,x1-d,y1,h,M,0)
     for z in facher: K(x0+d,y0+.02,z-d,x1-d,y1-.006,z,M)
-    rohr([(x0+d,y0+.28,stange),(x1-d,y0+.28,stange)],.0125,STAHL)
+    for z in glasb: K(x0+d,y0+.03,z-.008,x1-d,y1-.01,z,GLAS,0); K(x0+d,y0+.022,z-.012,x1-d,y0+.03,z+.002,M,.001)
+    for z in stangen: rohr([(x0+d,y0+.28,z),(x1-d,y0+.28,z)],.0125,STAHL)
     for i in range(laden):                                     # Schublade mit gerahmter Glasfront
         z=.078+i*.172; a,b,c,e=x0+d+.003,x1-d-.003,y0+.022,y0+.038; t=.022
         for r in[(a,z,b,z+t),(a,z+.150-t,b,z+.150),(a,z+t,a+t,z+.150-t),(b-t,z+t,b,z+.150-t)]: K(r[0],c,r[1],r[2],e,r[3],M,.001)
@@ -173,41 +183,46 @@ def vitrine(x0,z0=0):                                          # MILSBO 73 x 42 
     for i,c in enumerate(((.9,.9,.88),(.02,.02,.03),(.03,.08,.18),(.9,.9,.88))): uhr(x0+.12+i*.163,y-.05,1.067,c)
     stapel(x0+.2,y,1.397,.22,.24,[rost,sand,grau]); tasche(x0+.52,y,1.397,.22,.14,.08,(.33,.05,.04),.07)
 GOLD=mat('Messing',(.72,.50,.24),.22,p={'Metallic':1})
-A,V,B,C_=3.89,4.892,5.624,6.374
-pax(A,1.0,[2.0,.86,.45],1.93,2); pax(B,.75,[2.0,.52,.275],1.93,1); vitrine(V)
-for a,b,z in((A+.03,A+.97,1.98),(A+.03,A+.97,.84),(B+.03,B+.72,1.98),(B+.03,B+.72,.50)): lichtleiste(a,b,z)
-if nr==1:
-    hem=[(.74,weiss,.03,.52),(.76,weiss,.03,.52),(.75,creme,.032,.52),(.74,sand,.036,.5),(.75,beige,.036,.5),(.73,rost,.036,.5),(.74,grau,.04,.5),(.75,hblau,.03,.52),(.76,hblau,.03,.52),(.74,blau,.04,.52),(.75,oliv,.036,.5),(.77,dgrau,.045,.54),(.74,schw,.045,.54)]
-    reihe(A+.05,A+.95,2.44,1.93,hem)
-    reihe(B+.05,B+.7,2.44,1.93,[(1.12,beige,.06,.58),(1.08,dgrau,.06,.58),(1.13,creme,.04,0),(1.12,rost,.04,0),(1.05,oliv,.045,.5),(1.14,blau,.045,0),(1.1,schw,.055,.58)])
-yv=2.36
-for x,f in((A+.19,[grau,dgrau,blau,hblau]),(A+.5,[creme,sand,beige,creme,rost]),(A+.81,[weiss,weiss,grau,schw])): stapel(x,yv,.451,.265,.33,f)
-for a,b,z in((A+.05,A+.48,2.24),(A+.52,A+.95,2.24),(B+.05,B+.37,2.2),(B+.39,B+.70,2.2)): kiste(a,2.2,2.001,b,2.6,z,(.20,.18,.16))
-kiste(V+.06,2.18,1.752,V+.36,2.52,1.94,(.20,.18,.16)); tasche(V+.55,2.36,1.752,.27,.2,.12,(.45,.26,.12))
-for z,ff in((.276,[(blau,1),(weiss,1),(rost,1.05)]),(.521,[(weiss,1),(schw,1.05),(beige,1.1)])):
+A,B,C=3.86,4.862,5.864                                         # PAX 100, 100, 50 lueckenlos an der Nordwand
+pax(A,1.0,[2.0,1.075],[1.93,1.0]); pax(B,1.0,[2.0,.605],[1.93],3); pax(C,.5,[],[],0,[.30,.55,.80,1.08,1.38,1.68,2.0])
+for a,b,z in((A+.02,A+.98,1.98),(A+.02,A+.98,1.055),(B+.02,B+.98,1.98),(C+.02,C+.48,1.985),(C+.02,C+.48,1.065)): lichtleiste(a,b,z)
+# Vitrine und Spiegel an der Ostwand
+def drehen(vorher,vx):                                        # Front von Sueden nach Westen drehen, rechte Kante bei y=.62
+    from mathutils import Matrix
+    M_=Matrix.Translation((6.0,1.35,0))@Matrix.Rotation(-pi/2,4,'Z')@Matrix.Translation((-vx,-2.155,0))
+    for o in list(sc.collection.objects):
+        if o.name not in vorher: o.matrix_world=M_@o.matrix_world
+bpy.context.view_layer.update(); vor={o.name for o in sc.collection.objects}; vitrine(5.0); bpy.context.view_layer.update(); drehen(vor,5.0)
+hem=[(.74,weiss,.03,.52),(.76,weiss,.03,.52),(.75,creme,.032,.52),(.74,sand,.036,.5),(.75,beige,.036,.5),(.73,rost,.036,.5),(.74,grau,.04,.5),(.75,hblau,.03,.52),(.76,hblau,.03,.52),(.74,blau,.04,.52),(.75,oliv,.036,.5),(.74,schw,.045,.54)]
+reihe(A+.05,A+.95,2.44,1.93,hem)
+reihe(A+.05,A+.95,2.44,1.0,[(.72,blau,.036,.5),(.7,hblau,.03,.5),(.72,weiss,.03,.5),(.71,grau,.036,.5),(.7,dgrau,.04,.5),(.72,schw,.04,.5),(.7,oliv,.036,.5),(.71,beige,.036,.5),(.72,rost,.036,.5),(.7,sand,.036,.5),(.71,creme,.032,.5),(.7,weiss,.03,.5)])
+reihe(B+.05,B+.95,2.44,1.93,[(1.12,beige,.055,.58),(1.08,dgrau,.055,.58),(1.13,creme,.04,0),(1.12,rost,.04,0),(1.05,oliv,.045,.5),(1.14,blau,.045,0),(1.1,schw,.055,.58),(1.12,weiss,.04,0),(1.08,sand,.045,.55),(1.13,hblau,.04,0),(1.1,grau,.05,.56)])
+KI=(.20,.18,.16)
+for a,b,z in((A+.04,A+.49,2.24),(A+.51,A+.96,2.24),(B+.04,B+.49,2.24),(B+.51,B+.96,2.24),(C+.04,C+.46,2.2)): kiste(a,2.2,2.001,b,2.6,z,KI)
+for z,ff in((.07,[(schw,1.1),(beige,1.1)]),(.301,[(blau,1),(weiss,1)]),(.551,[(rost,1.05),(schw,1)]),(.801,[(weiss,1),(sand,1.05)])):
     for i,(c,g) in enumerate(ff):
-        for s_ in(-1,1): schuh(B+.135+i*.24+s_*.052,2.335+R(-.006,.006),z,c,g*.9,s_*.03)
+        for s_ in(-1,1): schuh(C+.14+i*.22+s_*.05,2.335,z,c,g*.9,s_*.03)
+for z,f1,f2 in((1.081,[grau,dgrau,blau,hblau],[creme,sand,beige]),(1.381,[weiss,weiss,grau],[rost,beige,creme,sand])): stapel(C+.135,2.36,z,.2,.33,f1); stapel(C+.365,2.36,z,.2,.33,f2)
+tasche(C+.25,2.36,1.681,.27,.17,.12,(.45,.26,.12),.07)
 # --- Regal 147 x 147 x 39 unter der Schraege, Spiegel, Teppich
-def kallax(x0):
-    v=[]; a=.38; y0,y1=Y0+.016,Y0+.016+.39; b=.038; s=.016; f=(1.47-2*b-3*s)/4
-    v+=[K(x0,y0,0,x0+1.47,y1,b,DUNKEL),K(x0,y0,1.47-b,x0+1.47,y1,1.47,DUNKEL),K(x0,y0,b,x0+b,y1,1.47-b,DUNKEL),K(x0+1.47-b,y0,b,x0+1.47,y1,1.47-b,DUNKEL)]
+def kallax(x0,sp=4):
+    B_=1.47 if sp==4 else .42; v=[]; a=.38; y0,y1=Y0+.016,Y0+.016+.39; b=.038; s=.016; f=(1.47-2*b-3*s)/4
+    v+=[K(x0,y0,0,x0+B_,y1,b,DUNKEL),K(x0,y0,1.47-b,x0+B_,y1,1.47,DUNKEL),K(x0,y0,b,x0+b,y1,1.47-b,DUNKEL),K(x0+B_-b,y0,b,x0+B_,y1,1.47-b,DUNKEL),K(x0+b,y0,b,x0+B_-b,y0+.004,1.47-b,WAND,0)][:4]
     for i in range(1,4):
-        q=b+i*f+(i-1)*s; v+=[K(x0+q,y0,b,x0+q+s,y1,1.47-b,DUNKEL),K(x0+b,y0,q,x0+1.47-b,y1,q+s,DUNKEL)]
-    return [(x0+b+i*(f+s),y0,b+j*(f+s),f) for j in range(4) for i in range(4)]
-if nr==2:
-    for k,(x,y,z,f) in enumerate(kallax(4.95)):
-        if k in(0,1,2,3,5,10): kiste(x+.012,y+.03,z+.002,x+f-.012,y+.375,z+f-.02,(.20,.18,.16) if k!=5 else sand,False)
-        elif k in(4,6,9,11,12,15): stapel(x+f/2,y+.21,z+.001,.27,.32,random.sample([creme,sand,beige,grau,blau,hblau,weiss,oliv,dgrau],random.choice([3,4,5])))
+        q=b+i*f+(i-1)*s; v+=[K(x0+b,y0,q,x0+B_-b,y1,q+s,DUNKEL)]
+        if sp==4: v+=[K(x0+q,y0,b,x0+q+s,y1,1.47-b,DUNKEL)]
+    return [(x0+b+i*(f+s),y0,b+j*(f+s),f) for j in range(4) for i in range(sp)]
+if nr>=2:
+    for k,(x,y,z,f) in enumerate(kallax(3.87)+kallax(5.35,1)):
+        if k in(0,1,2,3,5,7,10,16,17,19): kiste(x+.012,y+.03,z+.002,x+f-.012,y+.375,z+f-.02,(.20,.18,.16) if k!=5 else sand,False)
+        elif k in(4,6,9,11,12,15,18): stapel(x+f/2,y+.21,z+.001,.27,.32,random.sample([creme,sand,beige,grau,blau,hblau,weiss,oliv,dgrau],random.choice([3,4,5])))
         else:
             c0=random.choice([schw,beige,weiss])
             for s in(-1,1): schuh(x+f/2+s*.058,y+.2,z+.001,c0,1,pi+s*.03)
-    K(4.0,Y0+.05,.40,4.85,Y0+.42,.46,stoff(sand),.02)
-    for x in(4.05,4.8):
-        for y in(Y0+.09,Y0+.38): rohr([(x,y,0),(x,y,.4)],.012,STAHL)
-    K(X1-.022,.92,.12,X1-.018,1.53,1.58,SPIEGEL,0)
-    for a in[(.9,.92,.1,1.6),(1.53,1.55,.1,1.6),(.92,1.53,.1,.12),(.92,1.53,1.58,1.6)]: K(X1-.03,a[0],a[2],X1-.001,a[1],a[3],STAHL,.002)
+    K(X1-.022,1.445,.12,X1-.018,2.05,1.58,SPIEGEL,0)
+    for a in[(1.425,1.445,.1,1.6),(2.05,2.07,.1,1.6),(1.445,2.05,.1,.12),(1.445,2.05,1.58,1.6)]: K(X1-.03,a[0],a[2],X1-.001,a[1],a[3],STAHL,.002)
 
-if nr==2: K(4.6,1.0,.0,5.95,1.8,.012,stoff((.62,.58,.52)),.005)
+if nr>=2: K(4.35,.95,.0,5.75,1.8,.012,stoff((.62,.58,.52)),.005)
 if nr==1:
     for o in sued: o.hide_render=True
 # --- Licht
@@ -222,8 +237,10 @@ else:
     flaeche((3.0,2.2,1.6),(5,1.2,1),.8,10); s=bpy.data.lights.new('s','SUN'); s.energy=3.2; s.angle=.02; s.color=(1,.9,.76); o=bpy.data.objects.new('s',s); o.rotation_euler=(math.radians(-34),math.radians(-14),0); sc.collection.objects.link(o)
 c=bpy.data.cameras.new('c'); cam=bpy.data.objects.new('c',c); sc.collection.objects.link(cam); sc.camera=cam; c.clip_start=.01
 if nr==1: cam.location=(5.09,-.06,1.2); ziel=(5.12,2.2,1.17); c.lens=24.5; F=.88
-else: cam.location=(3.98,2.1,1.42); ziel=(5.38,.62,1.12); c.lens=17; F=.8
+else: cam.location=(3.92,2.08,1.5); ziel=(5.55,.75,1.0); c.lens=15.5; F=.8
 cam.rotation_euler=(Vector(ziel)-cam.location).to_track_quat('-Z','Y').to_euler()
+if EXP:
+    import ankleide_3d; ankleide_3d.schreiben(globals()); sys.exit()
 r=sc.render; r.engine='CYCLES'; cy=sc.cycles; cy.device='CPU'; cy.samples=SA; cy.use_adaptive_sampling=True; cy.adaptive_threshold=.02; cy.use_denoising=True; cy.denoiser='OPENIMAGEDENOISE'; cy.max_bounces=8; cy.sample_clamp_indirect=6
 r.resolution_x=BR; r.resolution_y=int(BR*F); sc.view_settings.view_transform='AgX'; sc.view_settings.look='AgX - Medium High Contrast'; sc.view_settings.exposure=.75
 r.filepath=OUT; r.image_settings.file_format='JPEG' if OUT.endswith('jpg') else 'PNG'; r.image_settings.quality=90; bpy.ops.render.render(write_still=True)
