@@ -15,7 +15,7 @@ q=open(hier+'/ankleide_bild.py').read(); a,b,c=q.index('# --- Raum'),q.index('# 
 # Jedes Teil bekommt einen Namen aus dinge.py, damit man es im Rundgang antippen kann.
 # Kleine Sachen erkennt die Funktion, die sie baut, fuer den Rest gilt der letzte Aufruf von N()
 JETZT=['']
-FN={'kissen':'kissen','pflanze':'pflanze','vase':'vase','bild':'bild','vorhang':'vorhang','buecher':'buch','stapel':'handtuch','kiste':'kiste','schuh':'schuhe','tasche':'tasche','flakon':'flakon','uhr':'uhr','hemd':'kleidung','hose':'kleidung','brille':'schrank','schraegschrank':'schrank','wandregal':'schrank','lamellen':'schrank','bord':'schrank','schale':'schrank','ring_':'schrank','duft':'flakon','pax':'schrank','vitrine':'vitrine','kallax':'kallax','kallax_liegend':'kallax','schraege_stange':'stange','lichtleiste':'schranklicht','haengeleuchte':'haengeleuchte','deckenlampe':'deckenlampe','lichtband':'led','vouten':'voute','stuhl':'stuhl','buerostuhl':'buerostuhl','teppich':'teppich','wc_':'wc','speicher':'waermepumpe','innen_wp':'waermepumpe','kuehlschrank':'kuehlschrank','auto':'auto','garderobe':'garderobe'}
+FN={'kissen':'kissen','pflanze':'pflanze','vase':'vase','bild':'bild','vorhang':'vorhang','buecher':'buch','stapel':'handtuch','kiste':'kiste','schuh':'schuhe','tasche':'tasche','flakon':'flakon','uhr':'uhr','hemd':'kleidung','hose':'kleidung','brille':'schrank','schraegschrank':'schrank','wandregal':'schrank','lamellen':'schrank','bord':'schrank','schale':'schrank','ring_':'schrank','duft':'flakon','brillentreppe':'schrank','bueste':'schrank','schuh_lehnt':'schuhe','pax':'schrank','vitrine':'vitrine','kallax':'kallax','kallax_liegend':'kallax','schraege_stange':'stange','lichtleiste':'schranklicht','haengeleuchte':'haengeleuchte','deckenlampe':'deckenlampe','lichtband':'led','vouten':'voute','stuhl':'stuhl','buerostuhl':'buerostuhl','teppich':'teppich','wc_':'wc','speicher':'waermepumpe','innen_wp':'waermepumpe','kuehlschrank':'kuehlschrank','auto':'auto','garderobe':'garderobe'}
 MF={'Wand':'farbe','Fliese':'bodenfliese','Marmor':'wandfliese','Eiche':'boden','Lack':'sockel'}
 def name_von(o):
     f=sys._getframe(2); namen=[]
@@ -36,7 +36,7 @@ class Liste(list):
 GLEICH={}; FARBE_={}
 def N(n): JETZT[0]=n
 W={'__name__':'ankleide','Liste':Liste,'N':N}
-kopf=q[:a].replace('ALLE=[]; FARBE={}','ALLE=Liste(); FARBE={}'); rest=q[b:c].replace('if nr>=2 and ZWEI:','N("ankleide")\nif nr>=2 and ZWEI:',1).replace("    K(X1-.022,1.52","    N('spiegel_gross'); K(X1-.022,1.52",1).replace("    K(X1-.022,1.445","    N('spiegel_gross'); K(X1-.022,1.445",1).replace('if nr>=2: K(4.35','N("teppich")\nif nr>=2: K(4.35',1)
+kopf=q[:a].replace('ALLE=[]; FARBE={}','ALLE=Liste(); FARBE={}'); rest=q[b:c].replace('if nr>=2 and ZWEI:','N("ankleide")\nif nr>=2 and ZWEI:',1).replace("    K(X1-.022,SY+.02","    N('spiegel_gross'); K(X1-.022,SY+.02",1).replace("    K(X1-.022,1.445","    N('spiegel_gross'); K(X1-.022,1.445",1).replace('if nr>=2: K(4.35','N("teppich")\nif nr>=2: K(4.35',1)
 exec(compile(kopf,'ankleide_bild.py','exec'),W); FARBE_=W['FARBE']; exec(compile('sued=[]\n'+rest,'ankleide_bild.py','exec'),W)
 bpy,sc,ALLE,FARBE,K,loft,rohr,mat,led,obj=[W[n] for n in('bpy','sc','ALLE','FARBE','K','loft','rohr','mat','led','obj')]
 stapel,schuh,kiste,tasche,GLAS,SPIEGEL,STAHL=[W[n] for n in('stapel','schuh','kiste','tasche','GLAS','SPIEGEL','STAHL')]
