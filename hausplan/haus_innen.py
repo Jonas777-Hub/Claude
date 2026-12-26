@@ -167,7 +167,15 @@ def punkt(p,e_tag,e_abend,c=(1,.76,.5),r=.06):
 def deckenlampe(x,y,z,r=.2,e=45):
     rund(x,y,z-.05,z,r,WEISS); rund(x,y,z-.056,z-.05,r*.93,LAMPE); leuchte((x,y,z-.07+DZ),e*.3,e,r*1.8)
 exec(open(hier+'/haus_moebel.py').read())
-ZONE['eg']=[a for a in ALLE if a[0].name in EGN]; ZONE['dg']=[a for a in ALLE if a[0].name not in EGN]
+# Erdgeschoss: eine Lichtkarte je Raum (Flaeche, Anteil der Kartengroesse). Jedes Teil kommt zum naechsten Raum
+EG_={'eg_kueche':((.365,4.44,3.065,7.135),.5),'eg_speis':((3.18,4.44,4.48,5.72),.375),'eg_wc':((3.18,5.835,4.48,7.135),.3125),'eg_essen':((.365,.365,4.55,4.265),.5),'eg_wohnen':((4.55,.365,9.135,4.265),.625),'eg_diele':((4.595,4.44,9.135,7.135),.5)}
+for n_ in EG_: ZONE[n_]=[]
+bpy.context.view_layer.update()
+for a_ in ALLE:
+    if a_[0].name not in EGN: continue
+    p_=[a_[0].matrix_world@v.co for v in a_[0].data.vertices]; x_,y_=[(min(q[i] for q in p_)+max(q[i] for q in p_))/2 for i in(0,1)]
+    ZONE[min(EG_,key=lambda n:math.hypot(max(EG_[n][0][0]-x_,0,x_-EG_[n][0][2]),max(EG_[n][0][1]-y_,0,y_-EG_[n][0][3])))].append(a_)
+ZONE['dg']=[a for a in ALLE if a[0].name not in EGN]
 # --- Umgebung nur fuer das Licht: Rasen, Himmel, Sonne
 me=bpy.data.meshes.new('rasen'); me.from_pydata([(-40,-40,-.16),(50,-40,-.16),(50,50,-.16),(-40,50,-.16)],[],[(0,1,2,3)]); ra=bpy.data.objects.new('rasen',me); me.materials.append(mat('Rasen',(.16,.22,.09),1)); sc.collection.objects.link(ra)
 w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; BG=w.node_tree.nodes['Background']; BG.inputs[0].default_value=(.62,.78,1,1)
@@ -190,4 +198,4 @@ def modus(art):
     BG.inputs[1].default_value={'an':.25,'abend':.03,'farbe':0}[art]
 sys.path.insert(0,hier); import haus_3d
 nur=[x[4:].split(',') for x in args if x.startswith('nur=')]
-haus_3d.schreiben(bpy,sc,FARBE,ZONE,int(args[0]),int(args[1]),args[2],modus,nur[0] if nur else list(ZONE),RAEUME,OK)
+haus_3d.schreiben(bpy,sc,FARBE,ZONE,int(args[0]),int(args[1]),args[2],modus,[n for n in ZONE if any(n==x or n.startswith(x+'_') for x in nur[0])] if nur else list(ZONE),RAEUME,OK,{n:v[1] for n,v in EG_.items()})

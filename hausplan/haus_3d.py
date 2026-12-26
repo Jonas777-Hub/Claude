@@ -75,7 +75,8 @@ def netz(bpy,F,liste,N,name,ziel,extra):
     e,inv=np.unique(np.column_stack([S.view('<u4'),U.view('<u4'),C.view('<u4'),Q.view('<u4')]),axis=0,return_inverse=True); T=inv.reshape(-1)[T].astype('<u4'); b=e[:,:2].tobytes()+e[:,2:3].tobytes()+e[:,3:4].tobytes()+e[:,4:5].tobytes()+T.tobytes()
     json.dump(dict(n=len(e),d=len(T),lo=[float(v) for v in lo_],gr=[float(v) for v in gr],max=MAX,**extra,daten=base64.b64encode(b).decode()),open(f'{ziel}/haus_{name}.json','w'))
     print(name,'Karten',len(R),'Pixel je m',round(lo),'Ecken',len(e),'Dreiecke',len(T)//3,len(b)//1024,'KB',flush=True); return ob
-def schreiben(bpy,sc,F,ZONE,N,SA,ziel,modus,nur,RAEUME,OK):
+def schreiben(bpy,sc,F,ZONE,N0,SA,ziel,modus,nur,RAEUME,OK,TEIL={}):
+    gross=lambda n:int(N0*TEIL.get(n,1))                          # Kantenlaenge der Lichtkarte
     os.makedirs(ziel,exist_ok=True); bpy.context.view_layer.update(); obs={}
     for name,liste in ZONE.items():
         art=lambda o:F[o.data.materials[0].name][0]
@@ -88,10 +89,10 @@ def schreiben(bpy,sc,F,ZONE,N,SA,ziel,modus,nur,RAEUME,OK):
                 p=list(m); p[ax]+=s*.3; r=next((n for (gg,n),pp in RAEUME.items() if gg==g and pp.contains(Point(p))),None)
                 hinten=list(m); hinten[ax]-=s*.3
                 if r and not RAEUME[g,r].contains(Point(hinten)): sp.append(q+[ax,s,r,o.get('ding','')])
-        obs[name]=netz(bpy,F,[a for a in liste if art(a[0]) not in('Glas','Spiegel')],N,name,ziel,dict(glas=gl,spiegel=sp))
+        obs[name]=netz(bpy,F,[a for a in liste if art(a[0]) not in('Glas','Spiegel')],gross(name),name,ziel,dict(glas=gl,spiegel=sp))
     r=sc.render; r.engine='CYCLES'; cy=sc.cycles; cy.device='CPU'; cy.samples=SA; cy.max_bounces=7; cy.diffuse_bounces=6; cy.sample_clamp_indirect=.8; cy.use_denoising=False; cy.use_adaptive_sampling=False
     for name in nur:
-        ob=obs[name]
+        ob=obs[name]; N=gross(name)
         for o in bpy.context.view_layer.objects: o.select_set(o==ob)
         bpy.context.view_layer.objects.active=ob
         for art in(('abend',) if os.environ.get('NURABEND') else ('an','abend'))+(('farbe',) if name=='dg' else ()):
