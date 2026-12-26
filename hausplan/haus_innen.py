@@ -36,7 +36,7 @@ class Liste(list):
 GLEICH={}; FARBE_={}
 def N(n): JETZT[0]=n
 W={'__name__':'ankleide','Liste':Liste,'N':N}
-kopf=q[:a].replace('ALLE=[]; FARBE={}','ALLE=Liste(); FARBE={}'); rest=q[b:c].replace('if nr>=2 and ZWEI:','N("ankleide")\nif nr>=2 and ZWEI:',1).replace("    K(X1-.022,SY+.02","    N('spiegel_gross'); K(X1-.022,SY+.02",1).replace("    K(X1-.022,1.445","    N('spiegel_gross'); K(X1-.022,1.445",1).replace('if nr>=2: K(4.35','N("teppich")\nif nr>=2: K(4.35',1)
+kopf=q[:a].replace('ALLE=[]; FARBE={}','ALLE=Liste(); FARBE={}'); rest=q[b:c].replace('if nr>=2 and ZWEI:','N("ankleide")\nif nr>=2 and ZWEI:',1).replace("    K(X1-.044,SY","    N('spiegel_gross'); K(X1-.044,SY",1).replace("    K(X1-.022,1.445","    N('spiegel_gross'); K(X1-.022,1.445",1).replace('if nr>=2: K(4.35','N("teppich")\nif nr>=2: K(4.35',1)
 exec(compile(kopf,'ankleide_bild.py','exec'),W); FARBE_=W['FARBE']; exec(compile('sued=[]\n'+rest,'ankleide_bild.py','exec'),W)
 bpy,sc,ALLE,FARBE,K,loft,rohr,mat,led,obj=[W[n] for n in('bpy','sc','ALLE','FARBE','K','loft','rohr','mat','led','obj')]
 stapel,schuh,kiste,tasche,GLAS,SPIEGEL,STAHL=[W[n] for n in('stapel','schuh','kiste','tasche','GLAS','SPIEGEL','STAHL')]

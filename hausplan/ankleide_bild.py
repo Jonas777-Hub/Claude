@@ -4,7 +4,7 @@ Raum in Planmassen (m): x 3.835-6.435, y 0.365-2.75, Boden = 0, Kniestock 1.60, 
 import bpy, bmesh, math, os, random, sys
 from mathutils import Vector
 nr,BR,SA,OUT=int(sys.argv[1]),int(sys.argv[2]),int(sys.argv[3]),sys.argv[4]
-EXP=nr==3; ZWEI=os.environ.get('SCHRANK')=='2'; ECK=os.environ.get('ECK','2');             # SCHRANK=2: zweiter Vorschlag, Mix aus Haengen, Schubladen und Faechern
+EXP=nr==3; ZWEI=os.environ.get('SCHRANK')=='2';             # SCHRANK=2: zweiter Vorschlag, Mix aus Haengen, Schubladen und Faechern
 ALLE=[]; FARBE={}; random.seed(7); R=random.uniform; pi=math.pi
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
 X0,X1,Y0,Y1,H,KN,TAN=3.835,6.435,.365,2.75,2.5,1.6,math.tan(math.radians(35))
@@ -228,11 +228,6 @@ def schale(x,y,z,a,b,h,m,rand=True):                          # flache Schale od
     P=lambda k,d,zz:[(x+(a*k-d)*math.copysign(abs(math.cos(w))**.8,math.cos(w)),y+(b*k-d)*math.copysign(abs(math.sin(w))**.8,math.sin(w)),z+zz) for w in[2*pi*i/32 for i in range(32)]]
     loft([P(.72,0,0),P(.86,0,h*.3),P(1,0,h),P(1,.004,h),P(.86,.005,h*.3+.005),P(.70,.005,.006)],m,0)
     if rand: q=P(1,.002,h); rohr(q+[q[0]],.0022,GOLD)
-def schuh_lehnt(x,y,z,c):                                      # Schuh lehnt mit der Spitze nach oben an der Ostwand
-    from mathutils import Matrix
-    vor={o.name for o in sc.collection.objects}; schuh(0,0,0,c,1,pi/2); M_=Matrix.Translation((x,y,z+.140))@Matrix.Rotation(math.radians(-74),4,'Y')
-    for o in list(sc.collection.objects):
-        if o.name not in vor: o.data.transform(M_)
 def brillentreppe(x0,x1,y0,z,n=4,t=.072,h=.036):               # Stufen, vorn (Norden) niedrig, hinten hoch
     m=mat('Schwarz',(.022,.022,.024),.3)
     for i in range(n): K(x0,y0+(n-1-i)*t,z,x1,y0+(n-i)*t-.0005,z+.012+i*h,m,.002); K(x0,y0+(n-i)*t-.003,z+.010+i*h,x1,y0+(n-i)*t+.0005,z+.0135+i*h,GOLD,0)
@@ -253,12 +248,6 @@ def duft(x,y,z,c,b,h,art=0):                                   # Parfuemflaschen
     if art==1: loft([[(x+b*k*math.cos(2*pi*j/20),y+b*k*math.sin(2*pi*j/20),z+u*h) for j in range(20)] for u,k in((0,.86),(.05,1),(.7,1),(.86,.8),(1,.35))],m,0)
     else: K(x-b,y-b*.6,z,x+b,y+b*.6,z+h,m,.004)
     rohr([(x,y,z+h),(x,y,z+h+.012)],.007,GOLD); rohr([(x,y,z+h+.012),(x,y,z+h+.040)],.012 if art!=2 else .015,kp)
-def wandregal(x1,y0,y1,h=1.98,t=.28):                          # Eckregal, schliesst buendig an seinen Schrank an
-    d=.018; x0=x1-t
-    for y in(y0,y1-d): K(x0,y,0,x1,y+d,h,DUNKEL)
-    K(x1-.006,y0+d,0,x1,y1-d,h,DUNKEL,0)
-    for z in(.06,.39,.72,1.05,1.38,1.71,h): K(x0,y0+d,z-d,x1,y1-d,z,DUNKEL)
-    for z in(.39,1.05,1.71,h): K(x0+.02,y0+.03,z-d-.010,x0+.034,y1-.03,z-d-.001,led((1,.80,.58),26),0)
 GOLD=mat('Messing',(.72,.50,.24),.22,p={'Metallic':1})
 A,B,C=3.86,4.862,5.864                                         # PAX 100, 100, 50 lueckenlos an der Nordwand
 pax(A,1.0,[2.0,1.075],[1.93,1.0])
@@ -318,7 +307,7 @@ if nr>=2 and ZWEI:                                             # rechte Seite: s
     HO=[blau,dgrau,beige,schw,grau,hblau,oliv,blau,schw,sand,dgrau,blau,creme,schw]
     for i,c in enumerate(HO): hose(P0+.06+i*(P1-P0-.12)/(len(HO)-1),.66+R(-.008,.008),.87,R(.56,.60),stoff(c))
     reihe(P2+.05,P3-.05,.66,1.66,[(.70,schw,.055,.54),(.70,dgrau,.05,.54),(.71,blau,.05,.54),(.70,grau,.05,.54),(.70,beige,.055,.54),(.71,oliv,.05,.54),(.70,schw,.05,.54),(.70,rost,.045,.5)])
-    for z,ff in((.066,[[blau,blau,hblau],[dgrau,schw,schw]]),(.321,[[beige,sand,creme],[grau,dgrau,grau]]),(.581,[[oliv,dgrau,oliv],[weiss,creme,weiss]])):
+    for z,ff in((.321,[[blau,blau,hblau],[dgrau,schw,grau]]),(.581,[[oliv,dgrau,oliv],[weiss,creme,weiss]])):
         for i,f in enumerate(ff): stapel(P2+.21+i*.37,.74,z,.31,.36,f)
     BRI=[((.02,.02,.02),(.01,.01,.012)),((.20,.09,.03),(.09,.045,.02)),((.03,.03,.05),(.02,.04,.09))]
     SM=mat('Schwarz',(.022,.022,.024),.25)                     # Schalen auf der Ablage: Uhren einzeln, Brillen auf dem Tablett, Kleinkram
@@ -330,6 +319,8 @@ if nr>=2 and ZWEI:                                             # rechte Seite: s
     BRI+=[((.55,.40,.18),(.03,.05,.04)),((.6,.58,.55),(.06,.05,.05)),((.30,.05,.04),(.03,.02,.02)),((.02,.02,.02),(.05,.03,.02)),((.10,.12,.05),(.02,.03,.02))]
     for i,(yy,zz) in enumerate(brillentreppe(P1+.56,P2-.06,.625,1.0005)):
         for j in(0,1): brille(P1+.655+j*.175,yy,zz+.001,*BRI[(i*2+j)%8],-1,True)
+    for i,c in enumerate((weiss,schw,rost)):                   # seine Schuhe unten im Fach
+        for s in(-1,1): schuh(P2+.155+i*.24+s*.052,.80,.067,c,.95,pi+s*.03)
     for x,f in((P1+.18,[weiss,weiss]),(P1+.50,[schw,dgrau]),(P1+.82,[grau,blau])): stapel(x,.74,.801,.27,.34,f)
     lamellen(P1+.001,P2-.001,1.0,1.578,'S')                  # Parfuemregal ueber der Ablage
     for z in(1.215,1.42): bord(P1+.05,Y0+.038,P2-.05,Y0+.20 if z<1.3 else Y0+.18,z,'S')
@@ -338,32 +329,19 @@ if nr>=2 and ZWEI:                                             # rechte Seite: s
     for i,k in enumerate((3,6,0,2,5)): c,b,h,a_=FL[k]; duft(P1+.15+i*.085,Y0+.11,1.42,c,b,h*.9,a_)
     schale(P1+.77,Y0+.11,1.42,.115,.060,.022,SM)
     for i in(0,1): uhr(P1+.72+i*.10,Y0+.11,1.428,((.9,.9,.88),(.03,.08,.18))[i],-1)
-    SB=(.14,.49,.84,1.19,1.54)
-    if ECK=='1': wandregal(X1-.002,Y0+.612,1.50)
-    else:                                                      # Vorschlag 2: schwebende Borde vor Lamellen, kein Kasten
-        lamellen(1.652,2.153,0,1.98,'O')
-        for z in SB: bord(X1-.150,1.67,X1-.028,2.14,z,'O')
-    if ECK=='1':
-        for z,c in((.061,schw),(.391,weiss),(.721,beige)):
-            for s in(-1,1): schuh(X1-.15,1.24+s*.09,z,c,1,-pi/2)
-        kiste(X1-.26,1.03,1.051,X1-.02,1.45,1.27,(.20,.18,.16),None); flakon(X1-.16,1.10,1.381,(.5,.6,.7),.09); flakon(X1-.13,1.18,1.381,(.05,.05,.06),.11); flakon(X1-.17,1.26,1.381,(.8,.45,.2),.08)
-        kiste(X1-.26,1.03,1.711,X1-.02,1.45,1.90,(.20,.18,.16),None)
-    else:
-        for k,z in enumerate(SB):
-            for j in(0,1):
-                for s in(-1,1): schuh_lehnt(X1-.078,1.79+j*.232+s*.052,z,((schw,weiss),(beige,dgrau),(weiss,rost),(blau,schw),(sand,weiss))[k][j])
-elif nr>=2:
-    for k,(x,y,z,f) in enumerate(kallax(3.87)+kallax(5.35,1)):
-        if k in(0,1,2,3,5,7,10,16,17,19): kiste(x+.012,y+.03,z+.002,x+f-.012,y+.375,z+f-.02,(.20,.18,.16) if k!=5 else sand,False)
-        elif k in(4,6,9,11,12,15,18): stapel(x+f/2,y+.21,z+.001,.27,.32,random.sample([creme,sand,beige,grau,blau,hblau,weiss,oliv,dgrau],random.choice([3,4,5])))
-        else:
-            c0=random.choice([schw,beige,weiss])
-            for s in(-1,1): schuh(x+f/2+s*.058,y+.2,z+.001,c0,1,pi+s*.03)
-if nr>=2 and ZWEI:                                             # Spiegel 65 x 150 vor schwarzer Platte, flach neben seinem Schrank
-    SY=1.50 if ECK=='1' else .985
-    K(X1-.022,SY+.02,.32,X1-.018,SY+.635,1.78,SPIEGEL,0)
-    for a in[(.002,.02,.30,1.80),(.635,.653,.30,1.80),(.02,.635,.30,.32),(.02,.635,1.78,1.80)]: K(X1-.034,SY+a[0],a[2],X1-.016,SY+a[1],a[3],STAHL,.002)
-    K(X1-.016,SY,0,X1-.001,SY+.655,1.98,DUNKEL,0); K(X1-.10,SY,1.962,X1-.001,SY+.653,1.98,DUNKEL); K(X1-.085,SY+.02,1.952,X1-.071,SY+.635,1.9615,led((1,.80,.58),30),0)
+    # Stirnwand: Spiegel in der Mitte, links und rechts je zwei kleine Borde. Hoehen: .875 zwischen Haengendem und Gefaltetem, 1.76 ueber den Stangen
+    for ya in(1.000,1.915):
+        for z in(.875,1.76): K(X1-.135,ya,z-.026,X1-.001,ya+.220,z,STAHL,.002)
+    schale(X1-.068,1.11,.875,.055,.080,.030,GOLD,False); K(X1-.085,1.09,.885,X1-.05,1.13,.900,mat('Leder',(.30,.13,.05),.4),.003)
+    duft(X1-.07,1.975,.875,(.05,.05,.06),.024,.10,2); duft(X1-.065,2.045,.875,(.80,.45,.20),.026,.075,1)
+    kiste(X1-.125,1.03,1.76,X1-.012,1.19,1.86,(.20,.18,.16),None)
+    for i,c in enumerate(((.30,.13,.05),(.62,.58,.50),(.05,.05,.06))): K(X1-.120,1.95,1.76+i*.028,X1-.012,2.11-i*.008,1.786+i*.028,mat('Leder',c,.5),.003)
+if nr>=2 and ZWEI:                                             # Spiegel 65 x 150, steht 3 cm vor der Wand, Licht dahinter
+    SY=1.243
+    K(X1-.044,SY+.018,.30,X1-.040,SY+.632,1.80,SPIEGEL,0)
+    for a in[(0,.018,.28,1.82),(.632,.65,.28,1.82),(.018,.632,.28,.30),(.018,.632,1.80,1.82)]: K(X1-.056,SY+a[0],a[2],X1-.036,SY+a[1],a[3],STAHL,.002)
+    K(X1-.036,SY+.05,.33,X1-.020,SY+.60,1.77,STAHL,0); L_=led((1,.78,.55),30)
+    for a in[(.036,.049,.34,1.76),(.601,.614,.34,1.76),(.06,.59,.316,.329),(.06,.59,1.771,1.784)]: K(X1-.030,SY+a[0],a[2],X1-.018,SY+a[1],a[3],L_,0)
 elif nr>=2:
     K(X1-.022,1.445,.12,X1-.018,2.05,1.58,SPIEGEL,0)
     for a in[(1.425,1.445,.1,1.6),(2.05,2.07,.1,1.6),(1.445,2.05,.1,.12),(1.445,2.05,1.58,1.6)]: K(X1-.03,a[0],a[2],X1-.001,a[1],a[3],STAHL,.002)
