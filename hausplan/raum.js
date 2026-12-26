@@ -27,7 +27,7 @@ let mitSpaeter=false,schrankB=false;const kaesten=[[],[]],waende=[[],[]];
  add(0,H.GX,H.GY0,H.GX+H.GW,H.T,1);add(0,H.GX,H.GY0,0,H.GY0+H.GW,1);
  moeb.forEach(m=>{const e=m[0]==='EG'?0:1;if(m[6]>.1&&!(m[1]==='technik'&&e===0))add(e,...m.slice(2,6))});add(0,-2.75,1.9,-1.15,5.9);add(0,ST.x0,ST.y0,ST.x1-.4,ST.y1);add(0,ST.x1-.4,ST.y1-.02,ST.x1,ST.y1+.02);
  add(1,ST.x0+.4,ST.y0,ST.x1,ST.y1);add(1,ST.x0,ST.y1-.02,ST.x0+.4,ST.y1+.02);for(const[x,y]of[[.75,.85],[6.55,4.05],[8.93,1.15],[8.85,6.8]])add(0,x-.1,y-.1,x+.1,y+.1);add(0,H.X1-.35,1.5,H.X1,3.2);add(1,H.X0,5.36,1.34,5.42);for(const[x,y]of[[3.4,.75],[.62,5.75],[5.1,6.88]])add(1,x-.1,y-.1,x+.1,y+.1);add(1,H.X0,1.1,H.X0+.38,3.54);add(1,.7,3.93,2,4.265)}
-const stoss=(l,x,y,r)=>l.some(q=>x>q[0]-r&&x<q[2]+r&&y>q[1]-r&&y<q[3]+r),frei=(e,x,y)=>e===2?x>=ST.x0&&x<=ST.x1&&y>ST.y0+RA&&y<ST.y1-RA:!stoss(waende[e],x,y,RA)&&!stoss(kaesten[e],x,y,RA-.04);
+const stoss=(l,x,y,r)=>l.some(q=>x>q[0]-r&&x<q[2]+r&&y>q[1]-r&&y<q[3]+r),frei=(e,x,y)=>e===2?x>=ST.x0&&x<=ST.x1&&y>ST.y0+RA&&y<ST.y1-RA:!stoss(waende[e],x,y,RA)&&!stoss(kaesten[e],x,y,RA-.04)&&!(e===1&&schrankB&&stoss([[3.84,.365,6.43,.98],[6.15,.97,6.435,1.5]],x,y,RA-.04));
 // Uebergang: unten im Osten auf die Treppe, oben im Westen herunter
 const ebene=(e,x,y)=>{const t=y>ST.y0+RA&&y<ST.y1-RA;if(e===2)return x>ST.x1?0:x<ST.x0?1:2;if(t&&e===0&&x<=ST.x1&&x>ST.x1-.4)return 2;if(t&&e===1&&x>=ST.x0&&x<ST.x0+.4)return 2;return e};
 const in_=(q,x,y)=>x>q[0]&&x<q[2]&&y>q[1]&&y<q[3],drin=()=>P.e||in_([0,0,H.B,H.T],P.x,P.y)||in_([H.GX,H.GY0,0,H.T],P.x,P.y);

@@ -112,18 +112,25 @@ PAX=[  # Teil, Anzahl, Preis, Link
  ('TRÅDFRI Treiber 30 W, schaltet das Licht',2,25,I+'tradfri-treiber-fuer-kabellose-steuerung-smart-grau-60342656/'),
  ('FÖRNIMMA Anschlusskabel 3,5 m',2,5.99,I+'foernimma-anschlusskabel-50446881/'),
 ]
-PAX2=[  # zweiter Vorschlag: links ihre Seite, rechts seine, Glasfach statt Vitrine
- *PAX[:2],
- (PAX[3][0],4,15,PAX[3][3]),
- (PAX[4][0],5,15,PAX[4][3]),
- ('KOMPLEMENT Ausziehboden mit Einsatz für Uhren und Sonnenbrillen, 50 cm',2,55,I+'komplement-ausziehboden-mit-einsatz-dunkelgrau-hellgrau-s69437056/'),
- (PAX[5][0],4,45,PAX[5][3]),
- (PAX[6][0],3,10,PAX[6][3]),
- ('Kleiderstange schwarz, 150 cm, rechte Seite (Kaufland)',1,24.61,'https://www.kaufland.de/product/487658078/'),
- ('LED-Band hinter dieser Stange, 1,5 m (PlusLED)',1,6.39,'https://plusled.at/cob-led-streifen-24v-5m-5mm-3000k-1000lm-m-10w-m-ip20-8769/'),
- (PAX[7][0],3,17,PAX[7][3]),
- (PAX[8][0],5,10,PAX[8][3]),
- *PAX[10:],
+PAX2=[  # zweiter Vorschlag: linke Wand fuer sie (PAX), rechte Seite fuer ihn (selbst gebaut), Eckregal und Spiegel
+ ('Links: '+PAX[0][0],*PAX[0][1:]),
+ ('Links: '+PAX[1][0],*PAX[1][1:]),
+ ('Links: '+PAX[3][0],5,15,PAX[3][3]),
+ ('Links: KOMPLEMENT Ausziehboden mit Einsatz für Uhren und Schmuck, 100 cm',1,95,I+'komplement-ausziehboden-mit-einsatz-dunkelgrau-hellgrau-s09437035/'),
+ ('Links: '+PAX[4][0],3,15,PAX[4][3]),
+ ('Links: '+PAX[5][0],4,45,PAX[5][3]),
+ ('Links: '+PAX[6][0],2,10,PAX[6][3]),
+ ('Links: KOMPLEMENT Kleiderstange 50 cm',1,5,I+'komplement-kleiderstange-dunkelgrau-40256942/'),
+ ('Links: '+PAX[7][0],5,17,PAX[7][3]),
+ ('Links: '+PAX[8][0],1,10,PAX[8][3]),
+ ('Links: '+PAX[10][0],*PAX[10][1:]),
+ ('Links: '+PAX[11][0],*PAX[11][1:]),
+ ('Rechts mit Eckregal: Platte schwarz 200 × 60 × 1,6 cm, zum Selberbauen (OBI)',13,20.79,'https://www.obi.de/regalboeden-moebelbauplatten/regalboden-esche-schwarz-holznachbildung-200-cm-x-60-cm-x-1-6-cm/p/6232664'),
+ ('Rechts: '+PAX[5][0],4,45,PAX[5][3]),
+ ('Rechts: Kleiderstange schwarz, 150 cm, zum Kürzen (Kaufland)',2,24.61,'https://www.kaufland.de/product/487658078/'),
+ ('Rechts: LED-Band 5 m (PlusLED)',1,21.3,'https://plusled.at/cob-led-streifen-24v-5m-5mm-3000k-1000lm-m-10w-m-ip20-8769/'),
+ ('Rechts: Netzteil, Schrauben und Kantenband, geschätzt',1,60,''),
+ ('NISSEDAL Spiegel schwarz, 65 × 150 cm',1,49.99,I+'nissedal-spiegel-schwarz-70320319/'),
 ]
 REGAL=round(149+54.99+10*4.99,2)
 PAXSUMME=round(sum(n*p for _,n,p,_ in PAX),2)
