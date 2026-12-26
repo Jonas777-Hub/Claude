@@ -15,7 +15,7 @@ q=open(hier+'/ankleide_bild.py').read(); a,b,c=q.index('# --- Raum'),q.index('# 
 # Jedes Teil bekommt einen Namen aus dinge.py, damit man es im Rundgang antippen kann.
 # Kleine Sachen erkennt die Funktion, die sie baut, fuer den Rest gilt der letzte Aufruf von N()
 JETZT=['']
-FN={'kissen':'kissen','pflanze':'pflanze','vase':'vase','bild':'bild','vorhang':'vorhang','buecher':'buch','stapel':'handtuch','kiste':'kiste','schuh':'schuhe','tasche':'tasche','flakon':'flakon','uhr':'uhr','hemd':'kleidung','pax':'schrank','vitrine':'vitrine','kallax':'kallax','lichtleiste':'schranklicht','haengeleuchte':'haengeleuchte','deckenlampe':'deckenlampe','lichtband':'led','vouten':'voute','stuhl':'stuhl','buerostuhl':'buerostuhl','teppich':'teppich','wc_':'wc','speicher':'waermepumpe','innen_wp':'waermepumpe','kuehlschrank':'kuehlschrank','auto':'auto','garderobe':'garderobe'}
+FN={'kissen':'kissen','pflanze':'pflanze','vase':'vase','bild':'bild','vorhang':'vorhang','buecher':'buch','stapel':'handtuch','kiste':'kiste','schuh':'schuhe','tasche':'tasche','flakon':'flakon','uhr':'uhr','hemd':'kleidung','pax':'schrank','vitrine':'vitrine','kallax':'kallax','kallax_liegend':'kallax','schraege_stange':'stange','lichtleiste':'schranklicht','haengeleuchte':'haengeleuchte','deckenlampe':'deckenlampe','lichtband':'led','vouten':'voute','stuhl':'stuhl','buerostuhl':'buerostuhl','teppich':'teppich','wc_':'wc','speicher':'waermepumpe','innen_wp':'waermepumpe','kuehlschrank':'kuehlschrank','auto':'auto','garderobe':'garderobe'}
 MF={'Wand':'farbe','Fliese':'bodenfliese','Marmor':'wandfliese','Eiche':'boden','Lack':'sockel'}
 def name_von(o):
     f=sys._getframe(2); namen=[]
@@ -23,7 +23,7 @@ def name_von(o):
     m=o.data.materials[0]; art,farb=FARBE_.get(m.name,('',(0,0,0))); hell=sum(farb)/3
     if 'regal' in namen and 'rund' in namen: return 'vorrat'
     for n in namen:
-        if n=='kissen' and ('jaettebo' in namen or 'bett' in namen) and (art,tuple(farb)) in GLEICH: return GLEICH[art,tuple(farb)]
+        if n=='kissen' and ('vimle' in namen or 'bett' in namen) and (art,tuple(farb)) in GLEICH: return GLEICH[art,tuple(farb)]
         if n=='bett': return 'bettwaesche' if art=='Stoff' else 'bett'
         if n=='hemd' and art in('Buegel','Metall'): return 'buegel'
         if n=='stapel' and ('pax' in namen or JETZT[0]=='ankleide'): return 'kleidung'
@@ -36,14 +36,14 @@ class Liste(list):
 GLEICH={}; FARBE_={}
 def N(n): JETZT[0]=n
 W={'__name__':'ankleide','Liste':Liste,'N':N}
-kopf=q[:a].replace('ALLE=[]; FARBE={}','ALLE=Liste(); FARBE={}'); rest=q[b:c].replace('if nr>=2:\n    for k,(x','N("ankleide")\nif nr>=2:\n    for k,(x',1).replace("    K(X1-.022,1.445","    N('spiegel_gross'); K(X1-.022,1.445",1).replace('if nr>=2: K(4.35','N("teppich")\nif nr>=2: K(4.35',1)
+kopf=q[:a].replace('ALLE=[]; FARBE={}','ALLE=Liste(); FARBE={}'); rest=q[b:c].replace('if nr>=2 and ZWEI:','N("ankleide")\nif nr>=2 and ZWEI:',1).replace("    K(X1-.022,1.445","    N('spiegel_gross'); K(X1-.022,1.445",1).replace('if nr>=2: K(4.35','N("teppich")\nif nr>=2: K(4.35',1)
 exec(compile(kopf,'ankleide_bild.py','exec'),W); FARBE_=W['FARBE']; exec(compile('sued=[]\n'+rest,'ankleide_bild.py','exec'),W)
 bpy,sc,ALLE,FARBE,K,loft,rohr,mat,led,obj=[W[n] for n in('bpy','sc','ALLE','FARBE','K','loft','rohr','mat','led','obj')]
 stapel,schuh,kiste,tasche,GLAS,SPIEGEL,STAHL=[W[n] for n in('stapel','schuh','kiste','tasche','GLAS','SPIEGEL','STAHL')]
 bpy.context.view_layer.update()
 for o in sc.collection.objects: o.matrix_world=Matrix.Translation((0,0,OK))@o.matrix_world
 SPOTS=[o for o in sc.collection.objects if o.type=='LIGHT']
-ZONE={'ank':list(ALLE)}; ALLE.clear()
+AN='ank2' if W['ZWEI'] else 'ank'; ZONE={AN:list(ALLE)}; ALLE.clear()
 R=random.uniform; random.seed(11)
 _m={}
 def M(n,c,ro=.6):
@@ -115,7 +115,7 @@ DECKE=M('Wand',(.80,.79,.77)); WANDM=M('Wand',HELL); GREIGE=M('Wand',(.50,.47,.4
 RAEUME={}
 for g in('EG','DG'):
     p=haus-unary_union([box(*q[1:5]) for q in WALLS if q[0]==g])
-    for r in p.geoms: RAEUME[g,next(n for gg,n,x,y in[('EG','kueche',1.5,6),('EG','speis',3.3,5),('EG','essen',2.5,3.4),('EG','wc',3.5,6.4),('EG','diele',6.5,6.5),('DG','schlaf',2,3.5),('DG','ank',5,1.5),('DG','technik',8.7,6),('DG','bastel',8,3),('DG','vor',4.3,3.5),('DG','bad',1.7,5.6),('DG','flur',4,6)] if gg==g and r.contains(shapely.Point(x,y)))]=r
+    for r in p.geoms: RAEUME[g,next(n for gg,n,x,y in[('EG','kueche',1.5,6),('EG','speis',3.6,5),('EG','essen',2.5,3.4),('EG','wc',3.8,6.4),('EG','diele',6.5,6.5),('DG','schlaf',2,3.5),('DG','ank',5,1.5),('DG','technik',8.7,6),('DG','bastel',8,3),('DG','vor',4.3,3.5),('DG','bad',1.7,5.6),('DG','flur',4,6)] if gg==g and r.contains(shapely.Point(x,y)))]=r
 def neu(): return len(ALLE)
 def geschoss(g,start):
     """Moebel im DG werden mit z=0 gebaut und danach angehoben"""
@@ -157,7 +157,7 @@ def buecher(x0,x1,y,z,h=.24,t=.17):
     while x<x1-.02:
         b=R(.018,.045); K(x,y,z,x+b-.001,y+t*R(.85,1),z+h*R(.75,1),M('Papier',random.choice([(.45,.16,.09),(.10,.16,.20),(.70,.66,.58),(.16,.22,.15),(.55,.40,.18),(.08,.08,.09),(.60,.58,.55)])),0); x+=b
 def vase(x,y,z,h,c): rund(x,y,z,z+h,1,M('Keramik',c),profil=[(0,h*.2),(.25,h*.3),(.55,h*.26),(.8,h*.12),(1,h*.15)])
-DZ=0; LICHT=[]                                                       # (Objekt, Tag, Abend)
+DZ=0; BUNT=[]; LICHT=[]                                                       # (Objekt, Tag, Abend)
 def leuchte(p,e_tag,e_abend,g=.3,c=(1,.82,.60),ziel=None):
     l=bpy.data.lights.new('l','AREA'); l.shape='DISK'; l.size=g; l.color=c; o=bpy.data.objects.new('l',l); o.location=p
     if ziel: o.rotation_euler=(Vector(ziel)-Vector(p)).to_track_quat('-Z','Y').to_euler()
@@ -180,9 +180,14 @@ for f,w_,a,b,z0,z1,art in OPEN:
     e_*=1.2; P,Z={'S':((m_[0],-.02,m_[1]),(m_[0],3,m_[1]-.6)),'N':((m_[0],T+.02,m_[1]),(m_[0],T-3,m_[1]-.6)),'W':((-.02,m_[0],m_[1]),(3,m_[0],m_[1]-.6)),'E':((B+.02,m_[0],m_[1]),(B-3,m_[0],m_[1]-.6))}[w_]; himmel(P,Z,(b-a)*(.3 if q<1 else 1),z1-z0,e_)
 for w_,a,b in DF:
     y=sum(DFY)/2; y=y if w_=='S' else T-y; himmel(((a+b)/2,y,unter(y)+.5),((a+b)/2,y+(.5 if w_=='S' else -.5),OK),b-a,.95,60)
-def modus(abend):
-    for o,t,a in LICHT: v=a if abend else t; o.data.energy=v; o.hide_render=v<=0
-    BG.inputs[1].default_value=.03 if abend else .25
+def modus(art):
+    """an = Tag, abend = Abend ohne das bunte Licht, farbe = nur das bunte Licht im Bad, in Weiss gerechnet"""
+    for o,t,a in LICHT: v={'an':t,'abend':a,'farbe':0}[art]; o.data.energy=v; o.hide_render=v<=0
+    for o,e in BUNT: o.data.energy=e if art=='farbe' else 0; o.hide_render=art!='farbe'
+    for m in bpy.data.materials:                               # im Lauf fuer das bunte Licht leuchtet sonst nichts
+        if m.name in FARBE and FARBE[m.name][0]=='led':
+            s=m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength']; m['staerke']=m.get('staerke',s.default_value); s.default_value=0 if art=='farbe' else m['staerke']
+    BG.inputs[1].default_value={'an':.25,'abend':.03,'farbe':0}[art]
 sys.path.insert(0,hier); import haus_3d
 nur=[x[4:].split(',') for x in args if x.startswith('nur=')]
 haus_3d.schreiben(bpy,sc,FARBE,ZONE,int(args[0]),int(args[1]),args[2],modus,nur[0] if nur else list(ZONE),RAEUME,OK)

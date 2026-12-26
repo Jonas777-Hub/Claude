@@ -18,7 +18,7 @@ D={
 'terrassentuer':('Hebe-Schiebetür zur Terrasse, 2,40 m','',m('Hebe-Schiebetür 2,40 × 2,25 m, EG Süd')+[('widuro, Aluplast HST 85',3320.11,'https://www.widuro.de/p/aluplast-hst-85','ab')]),
 'haustuer':('Haustür aus Alu, anthrazit','',m('Haustür 1,10 × 2,20 m')+[('Hornbach, Nevada',1199,H+'shop/Haustuer-Aluminium-Nevada-anthrazit-110x210-cm-rechts/5720875/artikel.html',''),('Hornbach, Vermont',1315,H+'p/haustuer-vermont-aluminium-110x210-cm-rechts-mit-3-fach-veriegelung-anthrazit/6781769/','')]),
 'innentuer':('Innentür weiß mit Zarge','',m('Innentüren mit Zarge')+[('toom, Türblatt Classen Linea',129.99,T+'c/bauen-renovieren/fenster-tueren-vordaecher/innentueren-zargen','ohne Zarge')]),
-'schiebetuer':('Schiebetür, läuft in die Wand','',[('Eclisse Kasten',344.95,m('Schiebetür in der Wand, Schlafzimmer zur Ankleide')[0][2],'Türblatt 149 € extra'),('Hornbach, Pertura Skugga',495,H+'p/pertura-skugga-schiebetuer-komplettsystem-in-der-wand-laufend-cw75-100-inkl-holztuer-860x1985-mm-cpl-weiss-ral-9016/12658963/','mit Türblatt'),('Hornbach, ClassicPocket',255,H+'p/classicpocket-schiebetuer-in-der-wand-trockenbauwaende-holzstaenderwerke-cw75-100-fuer-tuerblattgroesse-735x1985mm-zargenoptik/12282763/','ohne Türblatt')]),
+'schiebetuer':('Schiebetür, läuft in die Wand','',[('Eclisse Kasten',344.95,m('Schiebetüren in der Wand, Ankleide und Speisekammer')[0][2],'Türblatt 149 € extra'),('Hornbach, Pertura Skugga',495,H+'p/pertura-skugga-schiebetuer-komplettsystem-in-der-wand-laufend-cw75-100-inkl-holztuer-860x1985-mm-cpl-weiss-ral-9016/12658963/','mit Türblatt'),('Hornbach, ClassicPocket',255,H+'p/classicpocket-schiebetuer-in-der-wand-trockenbauwaende-holzstaenderwerke-cw75-100-fuer-tuerblattgroesse-735x1985mm-zargenoptik/12282763/','ohne Türblatt')]),
 'garagentuer':('Brandschutztür zur Garage','muss feuerhemmend sein',m('Brandschutztür zur Garage')),
 'dachfenster':('Dachfenster 78 × 118 cm mit Rahmen','Fenster 499 €, Rahmen 155 €',m('Dachfenster 78 × 118 cm mit Eindeckrahmen')),
 'treppe':('Holztreppe, 15 Steigungen','im Plan mit 4.500 € geschätzt, weil sie nach Maß ist. Das hier sind schmale Bausätze zum Vergleich',[('Hornbach, Pertura Elenie Buche',1029,H+'p/wangentreppe-pertura-elenie-buche-versiegelt-gerade-15-stufen-ohne-gelaender-und-mit-setzstufen/6248772/','ohne Geländer'),('Bauhaus, Dolle Paris',1279,'https://bauhaus.info/raumspartreppen/dolle-raumspartreppe-paris-mit-setzstufen/p/26889551','mit Geländer'),('Treppen Intercon, Casablanca',869.95,'https://treppen-intercon.de/holztreppe-buche-gerade-mit-setzstufen-mit-gelaender.html','mit Geländer')]),
@@ -26,7 +26,7 @@ D={
 'gelaender':('Geländer schwarz mit Handlauf','im Preis der Treppe mit drin',[('OBI, StarWood Kos 3,50 m',699.99,O+'p/2191121588749/starwood-metallgelaender-kos-mit-rechteckhandlauf-eiche-350-cm-schwarz-fsc-',''),('Hornbach, Handlauf Eiche 3 m',95,H+'p/pertura-handlauf-set-eiche-rund-l3000-mm-o-40-mm/12176788/','nur Handlauf'),('Bauhaus, Dolle Handlauf',59.95,B+'handlaeufe/dolle-handlauf-set-ps-052/p/28389835','nur Handlauf')]),
 'voute':('Lichtleiste an der Wand, 2 m','innen liegt das LED-Band',m('Lichtleisten an Wand und Decke')),
 'led':('LED-Band warmweiß, 5 m','24 Volt, ohne sichtbare Punkte',m('LED-Band warmweiß für indirektes Licht')+m('LED-Band mit Farben fürs Bad, 5 m')[:1]),
-'duschdecke':('Abgehängte Decke mit blauem Licht','Decke geschätzt 60 €, dazu farbiges LED-Band, 5 m',m('LED-Band mit Farben fürs Bad, 5 m')),
+'duschdecke':('Abgehängte Decke mit Farblicht','Decke geschätzt 60 €, dazu LED-Band mit allen Farben und Weiß, 5 m',m('LED-Band mit Farben fürs Bad, 5 m')),
 # --- Kueche und Speis
 'kueche':('Einbauküche, U-Form','im Plan 7.500 € geschätzt, mit Einbaugeräten. Zum Vergleich kleinere Küchen aus dem Baumarkt',[('OBI, Held Kempten mit Geräten',2899,O+'search/winkelk%C3%BCchen/','Winkelküche'),('OBI, Held ohne Geräte',1179,O+'search/winkelk%C3%BCchen/','Winkelküche'),('OBI, Flex-Well Cara schilfgrün',1239,O+'search/k%C3%BCchenzeilen%20l-form/','mit Geräten')]),
 'arbeitsplatte':('Arbeitsplatte Eiche','',[('Hornbach, 4,10 m',189,'https://hornbach.de/shop/Kuechenarbeitsplatte-Eiche-4100x635x38-mm/10007402/artikel.html',''),('toom, Castell',44.99,T+'p/arbeitsplatte-eiche-castell-32360-4100-x-600-x-38-mm/7110321','je m'),('Bauhaus, Eiche massiv',399,B+'massivholzplatten/exclusivholz-massivholzplatte/p/22931308','')]),
@@ -52,7 +52,7 @@ D={
 'vorhang':('Vorhang, 2 Schals','',e('Wohnen','Vorhänge mit Stange')[:1]+[('OBI, beige 2 Stück',14.99,O+'p/9600404/vorhang-mit-oesen-140-cm-x-245-cm-beige-2-stueck',''),('Hornbach, Linnenlook',19.95,H+'p/oesenschal-linnenlook-beige-140x245-cm/10732501/','je Schal')]),
 'bild':('Bild mit Rahmen','',[('IKEA, Rahmen RÖDALM',15.99,I+'roedalm-rahmen-schwarz-70548925/',''),('home24, Abstrakt I',33.99,HO+'produkt/gerahmtes-bild-abstrakt-i-holzrahmen-ohne-glas-schwarz-weiss',''),('Hornbach, Marmor 50 × 70 cm',14.95,H+'shop/Gerahmtes-Wandbild-Marmor-schwarz-I-50x70-cm/10496133/artikel.html','')]),
 'teppich':('Teppich 160 × 230 cm','',e('Wohnen','Teppich')+[('ROLLER, Hochflor',56.92,R+'shaggyteppiche/hochflor-teppich-beige-160x230-cm/2779002610/',''),('Hornbach, Wolle',116.99,H+'p/teppich-mavikent-beige-160-x-230-cm-wolle/12411954/','')]),
-'sofa':('Ecksofa mit langer Liege','links die breite Liege, rechts ein einzelner Sitz, Stauraum im Sitz',e('Wohnen','Ecksofa mit langer Liege links')),
+'sofa':('Ecksofa mit Liege','links die breite Liege, rechts zwei Plätze, zusammen 252 cm breit',e('Wohnen','Ecksofa mit Liege links und zwei Plätzen rechts')),
 'kissen':('Kissen 50 × 50 cm','',[('IKEA, SVARTHÖ',14.99,IC+'kissen-bezuege-10659/',''),('mömax, Bezug',10,X+'alle-kissenbezuege-C31C2C3',''),('OBI, Terracotta',24.99,O+'p/2639276/kissen-ancient-secrets-50-cm-x-50-cm-terracotta','')]),
 'decke':('Wohndecke beige, 130 × 170 cm','',[('IKEA, NÄTNÄVA',29.99,I+'naetnaeva-plaid-beige-90617593/',''),('IKEA, HUMLEMOTT Strick',24.99,I+'humlemott-plaid-elfenbeinweiss-00549546/',''),('ROLLER',9.99,R+'wohndecken/wohndecke-beige-130x170-cm/2353061003/','')]),
 'beistelltisch':('Beistelltisch, 45 cm rund','',e('Wohnen','Beistelltisch')+[('OBI, ML-Design',26.04,O+'p/2191094749666/ml-design-beistelltisch-rund-45-5-x-h-525-cm-schwarz-aus-metall-mit-stoffkorb',''),('OBI, Homestyle4u',44.95,O+'p/2191116084492/homestyle4u-gartentisch-beistelltisch-rund-in-schwarz-45-cm-2486','')]),
@@ -143,14 +143,22 @@ D={
 'sauna':('Sauna 196 × 196 cm mit Ofen','ist im Budget mit drin',m('Sauna 196 × 196 cm mit 9-kW-Ofen')+[('OBI, Karibu Oulu',2529.99,O+'p/7957772/karibu-sauna-oulu-inkl-9-kw-ofen-mit-ext-strg-glastuer-bronziert','Normalpreis'),('OBI, Karibu Elea',2359.99,O+'p/6349294/karibu-sauna-elea-set-naturbelassen-mit-ofen-9-kw-ext-steuerung','Normalpreis')]),
 'whirlpool':('Whirlpool 190 × 140 cm','für 2 Personen, ist im Budget mit drin',m('Whirlpool 190 × 140 cm')[:1]+[('Bauhaus, Nimbus Pure',3199,B+'aussenwhirlpools/home-deluxe-aussen-whirlpool-nimbus-pure/p/MP-000023434','gleiche Größe'),m('Whirlpool 190 × 140 cm')[2]]),
 'pool':('(Pool 7 × 3,5 m)','Idee in Klammern, nicht im Budget. Preis nur für Becken und Filter',None),
-'eisbecken':('(Kältebecken)','Idee in Klammern, nicht im Budget',None),
+'weg':('Weg zur Hütte, Pflaster je m²','1,20 m breit, gleiches Pflaster wie die Zufahrt',m('Pflaster für Zufahrt und Weg')+[('toom, grau',14,T+'c/garten-freizeit/gartenbau-landschaftsbau/gartenbaustoffe-aus-stein/pflastersteine',''),('OBI, Beton grau',16.5,O+'search/beton%20pflastersteine%20grau/','')]),
+'zaun':('Zaun, 80 cm hoch','rund um den Garten, 30 m im Set',m('Zaun aus Doppelstabmatten, 80 cm hoch, 30-m-Set')),
+'gartentor':('Gartentor','am Weg zur Haustür, 1 m breit',m('Gartentor 100 × 80 cm')),
+'strahler':('Gartenstrahler','leuchtet Hecke, Bäume und Fassade an',m('Strahler für Hecke, Bäume und Fassade, 2er-Set')),
+'ledaussen':('LED-Band für draußen, 5 m','wasserdicht, warmweiß',m('LED-Band für draußen, wasserdicht')),
+'minikuehlschrank':('Mini-Kühlschrank mit Glastür','46 Liter, für Getränke in der Hütte',m('Mini-Kühlschrank mit Glastür, 46 Liter')),
+'haken':('Haken für Bademäntel','4 Haken, 48 cm breit',m('Hakenleiste für die Bademäntel, 4 Haken')),
+'bademantel':('Bademantel','dunkelgrau, Baumwolle',m('Bademäntel')),
+'stange':('Kleiderstange unter der Schräge','schwarz, 150 cm',[('Kaufland, schwarz',24.61,'https://www.kaufland.de/product/487658078/','Halter prüfen'),('BAUHAUS, verchromt',9.95,'https://www.bauhaus.info/kleiderstangen/kleiderstange/p/10311603','ohne Halter')]),
 'liege':('Sonnenliege mit Auflage','gehört zur Pool-Idee, nicht im Budget',[('OBI, vidaXL Akazie',179.99,O+'p/2191094926043/vidaxl-sonnenliege-mit-auflage-anthrazit-akazie-massivholz',''),('Hornbach, Akazie',122.63,H+'p/sonnenliege-mit-auflage-massivholz-akazie-dunkelgrau/12353036/',''),('Hornbach, Granari',340.99,H+'p/gartenliege-akazienholz-hellbraun-auflage-cremeweiss-granari/12442274/','')]),
 # --- eigene Sachen, kein Einkauf fuers Haus
 'obst':('Obst','aus dem Supermarkt, steht nicht in der Liste',[]),'buch':('Bücher','deine eigenen, nicht in der Liste',[]),'kleidung':('Deine Kleidung','nicht in der Liste',[]),'schuhe':('Deine Schuhe','nicht in der Liste',[]),'tasche':('Taschen','deine eigenen, nicht in der Liste',[]),'flakon':('Parfüm','dein eigenes, nicht in der Liste',[]),'uhr':('Uhren','deine eigenen, nicht in der Liste',[]),'duschgel':('Duschgel und Shampoo','aus der Drogerie, nicht in der Liste',[]),'auto':('Dein Auto','nur Platzhalter, passt bis rund 4,60 m Länge',[]),'beet':('Beet mit Stauden','im Gartenbudget geschätzt, kein geprüfter Preis',[]),'anbau':('(Anbau)','Platz für später, rund 24 m². Mit 3.000 € je m² geschätzt 72.000 €, nicht im Budget',[]),'strasse':('Straße','gehört der Gemeinde',[]),'nachbar':('Haus vom Nachbarn','nur zur Ansicht',[]),
 }
 def liste():
     import spaeter
-    p={'pool':'Pool','eisbecken':'Kältebecken'}; out={}
+    p={'pool':'Pool'}; out={}
     for k,(n,h,l) in D.items():
         if l is None: l=[o for r in spaeter.LISTE if r[0]==p[k] for o in r[4]][:3]
         out[k]=[n,h,[list(x) for x in l[:3]]]

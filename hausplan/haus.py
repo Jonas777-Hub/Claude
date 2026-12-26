@@ -22,16 +22,16 @@ FIRST = ober(T/2)
 # Oeffnungen: Geschoss, Wand, von, bis, Bruestung, Sturz, Art
 OPEN = [
  ('EG','S',1.30,3.70,0,2.25,'schiebe'), ('EG','S',5.00,6.40,.90,2.25,'fenster'), ('EG','S',7.20,8.80,.45,2.25,'fenster'),
- ('EG','N',1.10,1.90,1.30,2.20,'fenster'), ('EG','N',3.20,3.80,1.30,2.20,'fenster'),
+ ('EG','N',1.10,1.90,1.30,2.20,'fenster'), ('EG','N',3.50,4.10,1.30,2.20,'fenster'),
  ('EG','N',6.00,7.10,0,2.20,'haustuer'), ('EG','N',7.70,8.50,.90,2.20,'fenster'),
  ('EG','W',4.55,5.43,0,2.10,'tuer'),
  ('DG','W',1.55,2.95,.90,2.20,'fenster'), ('DG','W',5.40,6.20,.90,2.20,'fenster'),
  ('DG','E',1.55,2.95,.90,2.20,'fenster'), ('DG','E',5.80,6.40,.90,2.00,'fenster')]
 # Innenwaende: Geschoss, x0,y0,x1,y1, Tueren (von, bis, Anschlag am Ende?, Seite des Aufschlags, 0 = Schiebetuer, laeuft Richtung Ende in die Wand)
 WALLS = [  # am Ende optional Durchbrueche ohne Tuer: von, bis, unten, oben
- ('EG',X0,M0,X1,M1,[(8.28,9.04,1,-1)],[(.50,2.70,0,2.25)]),   # tragend, Kuechenoeffnung mit Unterzug
- ('EG',2.765,M1,2.765+IW,Y1,[(4.48,5.24,1,-1)]), ('EG',4.18,M1,4.18+IW,Y1,[(5.90,6.66,0,1)]),
- ('EG',2.88,5.72,4.18,5.72+IW,[]),                            # Speisekammer / Gaeste-WC
+ ('EG',X0,M0,X1,M1,[(8.28,9.04,1,-1)],[(.50,3.00,0,2.25)]),   # tragend, Kuechenoeffnung mit Unterzug
+ ('EG',3.065,M1,3.065+IW,Y1,[(4.48,5.24,1,0)]), ('EG',4.48,M1,4.48+IW,Y1,[(5.90,6.66,0,1)]),
+ ('EG',3.18,5.72,4.48,5.72+IW,[]),                            # Speisekammer / Gaeste-WC
  ('EG',4.55,2.25,4.55+IW,M0,[],[(2.75,3.85,1.10,2.05)]),      # Raumteiler mit Durchblick
  ('DG',X0,M0,X1,M1,[],[(3.87,4.58,0,2.05)]),                  # offener Durchgang in den Vorraum
  ('DG',3.50,M1,3.50+IW,Y1,[(5.60,6.36,1,1)]),                 # Bad / Flur
@@ -43,8 +43,8 @@ WALLS = [  # am Ende optional Durchbrueche ohne Tuer: von, bis, unten, oben
 DFENSTER = [('S',1.6,2.4),('S',4.75,5.5),('S',7.2,8.0),('N',1.0,1.8),('N',5.8,6.6)]
 DFY = (.60, 1.55)
 ROOMS = [  # Geschoss, Name, x0,y0,x1,y1, Beschriftung x,y
- ('EG','Küche',X0,M1,2.765,Y1,1.56,5.95), ('EG','Speisekammer',2.88,M1,4.18,5.72,3.32,4.92), ('EG','Essen',X0,Y0,4.55,M0,2.5,3.45),
- ('EG','Wohnen',4.55,Y0,X1,M0,8.0,2.45), ('EG','Gäste-WC',2.88,5.835,4.18,Y1,3.8,6.4), ('EG','Diele',4.295,M1,X1,Y1,5.4,6.1),
+ ('EG','Küche',X0,M1,3.065,Y1,1.9,5.6), ('EG','Speisekammer',3.18,M1,4.48,5.72,3.62,4.92), ('EG','Essen',X0,Y0,4.55,M0,2.5,3.45),
+ ('EG','Wohnen',4.55,Y0,X1,M0,8.0,2.45), ('EG','Gäste-WC',3.18,5.835,4.48,Y1,4.1,6.4), ('EG','Diele',4.595,M1,X1,Y1,7.75,6.25),
  ('DG','Schlafzimmer',X0,Y0,3.72,M0,1.75,3.6), ('DG','Ankleide',3.835,Y0,6.435,2.75,5.1,1.92),
  ('DG','Bastelzimmer, später Kinderzimmer',6.55,Y0,X1,M0,7.9,2.9,[(5.015,2.865,6.55,M0)]),
  ('DG','Bad',X0,M1,3.50,Y1,2.3,5.85), ('DG','Hauswirtschaft, Technik',7.115,5.505,X1,Y1,8.25,6.15,[(8.35,M1,X1,5.505)]),
@@ -52,11 +52,11 @@ ROOMS = [  # Geschoss, Name, x0,y0,x1,y1, Beschriftung x,y
 SHORT = {'Bastelzimmer, später Kinderzimmer':'Bastelzimmer', 'Gäste-WC':'WC', 'Speisekammer':'Speis', 'Hauswirtschaft, Technik':'Technik','Flur mit Arbeitsplatz':'Flur'}
 # Moebel: Geschoss, Art, x0,y0,x1,y1, Hoehe
 MOEB = [
- ('EG','kueche',X0,5.5,X0+.6,Y1,.92),('EG','kueche',X0+.6,Y1-.6,2.765,Y1,.92),('EG','kuehl',2.045,5.46,2.765,6.37,1.79),
+ ('EG','kueche',X0,5.5,X0+.6,Y1,.92),('EG','kueche',X0+.6,Y1-.6,2.10,Y1,.92),('EG','kuehl',2.10,Y1-.73,3.01,Y1,1.79),
  ('EG','tisch',1.6,1.55,3.4,2.45,.75),*[('EG','stuhl',x,y,x+.42,y+.42,.45) for x in (1.7,2.29,2.88) for y in (1.07,2.51)],
- ('EG','sofa',4.70,3.28,6.30,4.23,.7),('EG','sofa',4.70,2.33,5.65,3.28,.7),('EG','hocker',6.055,2.395,6.505,2.845,.53),('EG','schrank',8.72,1.5,X1,3.2,.45),('EG','bank',7.2,.12,8.8,.8,.45),
- ('EG','schrank',3.78,M1+.02,4.175,5.715,2.1),('EG','schrank',2.89,5.32,3.775,5.715,2.1),
- ('EG','sanitaer',2.9,6.6,3.45,6.98,.42),('EG','sanitaer',3.0,5.85,3.4,6.1,.85),('EG','schrank',4.32,6.7,5.8,Y1-.02,2.0),
+ ('EG','sofa',4.70,3.28,6.34,4.23,.7),('EG','sofa',4.70,1.71,5.68,3.28,.7),('EG','hocker',6.055,2.395,6.505,2.845,.53),('EG','schrank',8.72,1.5,X1,3.2,.45),('EG','bank',7.2,.12,8.8,.8,.45),
+ ('EG','schrank',4.08,M1+.02,4.475,5.715,2.1),('EG','schrank',3.19,5.32,4.075,5.715,2.1),
+ ('EG','sanitaer',3.2,6.6,3.75,6.98,.42),('EG','sanitaer',3.3,5.85,3.7,6.1,.85),('EG','schrank',4.62,6.7,5.92,Y1-.02,2.0),
  ('EG','technik',4.62,M1+.02,5.5,5.36,1.6),
  ('DG','tv',3.66,2.36,3.72,3.33,.6),('DG','bett',X0+.03,1.3,X0+2.08,3.1,.5),('DG','schrank',3.86,2.155,4.86,2.735,2.36),('DG','schrank',4.862,2.155,5.862,2.735,2.36),('DG','schrank',5.864,2.155,6.364,2.735,2.36),('DG','schrank',6.0,.62,6.42,1.35,1.75),('DG','schrank',3.87,Y0+.01,5.34,Y0+.4,1.47),('DG','schrank',5.35,Y0+.01,5.77,Y0+.4,1.47),
  ('DG','technik',8.50,4.46,9.12,5.07,1.8),('DG','technik',8.48,5.09,X1-.01,5.74,1.9),('DG','technik',7.14,6.48,7.74,Y1-.02,.85),('DG','technik',7.76,6.48,8.36,Y1-.02,.85),
@@ -151,8 +151,8 @@ def grundriss(g):
             nm=SHORT.get(r[1],r[1])
             s.text(r[6],r[7],nm,.17); s.text(r[6],r[7]-.24,de(flaeche(r),1)+' m²',.15)
     if g=='EG':
-        s.text(8.0,.9,'Sitzfenster',.13); s.rect('HILFS',B-AW,spaeter.TUER[0],B,spaeter.TUER[1]); s.text(8.1,5.62,'(Tür zum Anbau)',.09); s.dim([Y0,2.25,M0],4.47,True); s.text(5.75,5.47,'Hausanschluss unter der Treppe',.1)
-        s.line('HILFS',.5,M0,2.7,M0); s.line('HILFS',.5,M1,2.7,M1)
+        s.text(8.0,.9,'Sitzfenster',.13); s.rect('HILFS',B-AW,spaeter.TUER[0],B,spaeter.TUER[1]); s.text(8.1,5.62,'(Tür zum Anbau)',.09); s.dim([Y0,2.25,M0],4.47,True); s.text(6.35,5.47,'Hausanschluss unter der Treppe',.1)
+        s.line('HILFS',.5,M0,3.0,M0); s.line('HILFS',.5,M1,3.0,M1)
         s.text(GX/2-.1,4.0,'Garage',.17); s.text(GX/2-.1,3.76,de((-GX-GW)*(T-GY0-2*GW),1)+' m²',.15)
         s.line('TUER',GX+.4,T-GW/2,GX+2.9,T-GW/2); s.rect('MOEBEL',GX+.75,1.75,GX+2.55,6.2)
         s.line('TUER',GX+.6,GY0,GX+.6,GY0-.9); s.arc('TUER',GX+.6,GY0,.9,-90,0)
@@ -178,6 +178,11 @@ def grundriss(g):
     nx,ny=B+2.6,T-.3; s.poly('TEXT',[(nx-.2,ny-.5),(nx,ny+.3),(nx+.2,ny-.5),(nx,ny-.3)]); s.text(nx,ny+.42,'N',.22)
     return s
 
+def wegrand(m,b):
+    l,r=[],[]
+    for i,(x,y) in enumerate(m):
+        p,q=m[max(i-1,0)],m[min(i+1,len(m)-1)]; d=math.hypot(q[0]-p[0],q[1]-p[1]); n=(-(q[1]-p[1])/d*b/2,(q[0]-p[0])/d*b/2); l.append((x+n[0],y+n[1])); r.append((x-n[0],y-n[1]))
+    return l,r
 def ansicht(s,w,ox,oz):
     """w = Blickseite; Ansicht mit linkem Rand ox, Gelaende bei oz"""
     m={'S':lambda x,y:x,'N':lambda x,y:B-x,'W':lambda x,y:T-y,'E':lambda x,y:y}[w]
@@ -240,8 +245,11 @@ def lageplan():
     s.text(GX+1.7,10.3,'Zufahrt',.55,r=90); s.text(3.1,-2.0,'Terrasse',.55); s.text(3.2,-7.8,'Garten',.8);
     p=spaeter; s.rect('HILFS',*p.DECK); s.rect('WAND',*p.HUETTE); s.rect('HILFS',*p.ANBAU)              # Ideen in Klammern
     x0,y0,x1,y1=p.POOL; r=(y1-y0)/2; s.poly('HILFS',[(x1-r+r*math.cos(math.radians(a-90)),y0+r+r*math.sin(math.radians(a-90))) for a in range(0,181,12)]+[(x0+r+r*math.cos(math.radians(a+90)),y0+r+r*math.sin(math.radians(a+90))) for a in range(0,181,12)])
-    s.poly('HILFS',[(p.EIS[0]+p.EIS[2]*math.cos(i*math.pi/10),p.EIS[1]+p.EIS[2]*math.sin(i*math.pi/10)) for i in range(20)])
-    s.text(13.7,-5.2,'(Pool)',.6); s.text(17.4,-8.75,'Hütte',.55); s.text(17.4,-9.45,'Sauna und',.4); s.text(17.4,-10.0,'Whirlpool',.4); s.text(12.0,-8.9,'(Kältebecken)',.42); s.text(12,2.9,'(Anbau)',.6); s.text(12,2.1,'(später)',.42); s.text(9,d+1.2,'Straße (Annahme)',.8); s.text(GX/2,3.8,'Garage',.55,r=90)
+    l,r=wegrand(p.WEG,p.WEGB); s.poly('WAND',l+r[::-1]); s.text(12.2,-8.15,'Weg',.4)
+    e=.12; s.line('MOEBEL',a+e,b+e,c-e,b+e); s.line('MOEBEL',c-e,b+e,c-e,d-e); s.line('MOEBEL',a+e,b+e,a+e,GY0); s.line('MOEBEL',a+e,T,a+e,d-e)       # Zaun
+    for u,v in ((p.ZUFAHRT[1],p.TOR[0]),(p.TOR[1],c-e)): s.line('MOEBEL',u,d-e,v,d-e)
+    s.line('TUER',p.TOR[0],d-e,p.TOR[0]+.5,d-e-.85); s.text(12.5,d-.75,'Zaun 80 cm hoch, mit Tor',.42)
+    s.text(13.7,-5.2,'(Pool)',.6); s.text(17.4,-8.75,'Hütte',.55); s.text(17.4,-9.45,'Sauna und',.4); s.text(17.4,-10.0,'Whirlpool',.4); s.text(12,2.9,'(Anbau)',.6); s.text(12,2.1,'(später)',.42); s.text(9,d+1.2,'Straße (Annahme)',.8); s.text(GX/2,3.8,'Garage',.55,r=90)
     s.text(14.3,9.2,'Grundstück 600 m²',.65); s.text(14.3,8.1,'Form 24 × 25 m angenommen',.45)
     s.dim([a,c],b-2.6); s.dim([b,d],a-1.6,True); s.dim([GX,0,B,c],b-1.2); s.dim([b,0,T,d],c+1.6,True)
     s.poly('TEXT',[(18.4,9.2),(19,11.4),(19.6,9.2),(19,9.8)]); s.text(19,11.8,'N',.7)
@@ -280,7 +288,7 @@ def kosten():
       ('Rohbau und Dach',['Erdarbeiten','Bodenplatte','Mauerwerk','Decke und Treppe','Dach'],'Erdarbeiten, Bodenplatte, Wände, Decke, Treppe, Dach'),
       ('Fenster, Putz und Innenausbau',['Fenster und Türen','Außenputz','Dämmung und Trockenbau','Innenputz und Estrich','Böden und Fliesen','Malern'],'Dämmung, Böden, Fliesen und Malern machst du selbst'),
       ('Heizung, Sanitär, Elektrik',['Heizung und Sanitär','Elektrik'],'Leitungen, Dosen und Schalter machst du selbst'),
-      ('Garage und Außenanlagen',['Garage','Außenanlagen'],'Terrasse mit Dach, Pflaster und Garten machst du selbst'),('Küche mit großem Kühlschrank',['Küche'],'selbst aufgebaut'),('Hütte mit Sauna und Whirlpool',['Gartenhütte'],'selbst aufgebaut, Strom macht der Elektriker')]
+      ('Garage und Garten',['Garage','Außenanlagen'],'Terrasse mit Dach, Pflaster, Weg zur Hütte und Garten machst du selbst'),('Zaun und Licht draußen',['Zaun','Außenlicht'],'Zaun rundherum mit Tor, Lichtbänder und Strahler, alles selbst'),('Küche mit großem Kühlschrank',['Küche'],'selbst aufgebaut'),('Hütte mit Sauna und Whirlpool',['Gartenhütte'],'mit Mini-Kühlschrank, selbst aufgebaut, Strom macht der Elektriker')]
     L=material.liste(sys.modules[__name__]); w=lambda x:x[2]*(x[4]+(0 if x[6] else x[5]))
     assert {x[0] for x in L}=={g for q in G for g in q[1]}
     k=[(n,round(sum(w(x) for x in L if x[0] in gs)),t) for n,gs,t in G]
@@ -337,7 +345,7 @@ def pdf():
     c.save()
 def web():
     k=dict(B=B,T=T,AW=AW,X0=X0,X1=X1,Y0=Y0,Y1=Y1,H=H_EG,OK=OKDG,KNIE=KNIE,TAN=TAN,DACH=DACH,UEB=UEB,GEL=GEL,GX=GX,GY0=GY0,GH=GH,GW=GW,ST=ST,PLOT=PLOT,FIRST=FIRST)
-    d=dict(k=k,open=OPEN,walls=WALLS,df=DFENSTER,dfy=DFY,ter=TER,ued=UED,sp=spaeter.LAGE,voute=licht.VOUTE,spaeter=spaeter.LISTE,moeb=MOEB,wfl=WFL,rooms=[[r[0],r[1],flaeche(r)] for r in ROOMS],kosten=kosten(),material=material.liste(sys.modules[__name__]),einr=einrichtung.LISTE,pax=einrichtung.vergleich.PAX,dinge=dinge.liste(),
+    d=dict(k=k,open=OPEN,walls=WALLS,df=DFENSTER,dfy=DFY,ter=TER,ued=UED,sp=spaeter.LAGE,voute=licht.VOUTE,pax2=einrichtung.vergleich.PAX2,spaeter=spaeter.LISTE,moeb=MOEB,wfl=WFL,rooms=[[r[0],r[1],flaeche(r)] for r in ROOMS],kosten=kosten(),material=material.liste(sys.modules[__name__]),einr=einrichtung.LISTE,pax=einrichtung.vergleich.PAX,dinge=dinge.liste(),
       blaetter=[dict(id=s.id,name=s.name,mst=s.mst,p=s.p) for s in BLAETTER])
     open('daten.js','w').write('window.HAUS='+json.dumps(d,ensure_ascii=False,separators=(',',':'))+';\n')
 if __name__=='__main__':

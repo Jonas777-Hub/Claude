@@ -6,7 +6,7 @@ from mathutils import Vector
 from shapely.geometry import Point
 # Klassen in raum.js: 0 matt, 1 Leuchte, 2 glaenzend, 3 Eichenboden, 4 Fliese, 5 Holz an Moebeln, 6 grosse Fliese in Betonoptik, 7 Stoff, 8 Wandputz
 KLASSE={'led':1,'PAX dunkelgrau':2,'Stahl schwarz':2,'Buegel':2,'Schwarz':2,'Metall':2,'Messing':2,'Flakon':2,'Leder':2,'Glanz':2,'Glas_':2,'Keramik':2,'Front':2,'Eiche':3,'Fliese':4,'Holz':5,'Marmor':6,'Stoff':7,'Wand':8}
-MAX=dict(an=6,abend=5)
+MAX=dict(an=6,abend=5,farbe=5)
 DICHTE={'Stoff':.8,'Leder':.75,'Eiche':1.2,'Wand':1.0,'Lack':.8,'Beton':.6,'led':.3,'Blatt':.5,'Schwarz':.6,'Metall':.5,'Papier':.4}
 def karten(o,k):
     """zerlegt ein Objekt in Rechtecke der Lichtkarte: (Breite, Hoehe, {Ecke: (u,v)}) in Metern"""
@@ -94,8 +94,8 @@ def schreiben(bpy,sc,F,ZONE,N,SA,ziel,modus,nur,RAEUME,OK):
         ob=obs[name]
         for o in bpy.context.view_layer.objects: o.select_set(o==ob)
         bpy.context.view_layer.objects.active=ob
-        for art in(('abend',) if os.environ.get('NURABEND') else ('an','abend')):
-            img=bpy.data.images.new('L',N,N,float_buffer=True,is_data=True); modus(art=='abend')
+        for art in(('abend',) if os.environ.get('NURABEND') else ('an','abend'))+(('farbe',) if name=='dg' else ()):
+            img=bpy.data.images.new('L',N,N,float_buffer=True,is_data=True); modus(art)
             for m in ob.data.materials:
                 t=m.node_tree; q=t.nodes.get('ziel') or t.nodes.new('ShaderNodeTexImage'); q.name='ziel'; q.image=img; t.nodes.active=q; q.select=True
             bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'},margin=3,margin_type='EXTEND',use_clear=True)
@@ -106,4 +106,4 @@ def glaetten(x,datei,mx):
     d=pyoidn.Device(); d.commit(); f=pyoidn.Filter(d,'RTLightmap'); h,w=x.shape[:2]
     f.set_image('color',x,pyoidn.OIDN_FORMAT_FLOAT3,w,h); f.set_image('output',y,pyoidn.OIDN_FORMAT_FLOAT3,w,h); f.commit(); f.execute()
     if d.get_error(): raise RuntimeError(d.get_error())
-    print(datei.split('/')[-1],'Mittel',round(float(y.mean()),3),'99 %',round(float(np.quantile(y,.99)),2)); Image.fromarray((np.clip(y/mx,0,1)**(1/2.2)*255+.5).astype('u1')).save(datei,quality=86,subsampling=0)
+    print(datei.split('/')[-1],'Mittel',round(float(y.mean()),3),'99 %',round(float(np.quantile(y,.99)),2)); y=y.mean(2,keepdims=True).repeat(3,2) if '_farbe' in datei else y; Image.fromarray((np.clip(y/mx,0,1)**(1/2.2)*255+.5).astype('u1')).save(datei,quality=86,subsampling=0)

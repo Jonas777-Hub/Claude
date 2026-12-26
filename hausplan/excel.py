@@ -65,12 +65,17 @@ def schreiben(R,budget,M):
     u.page_setup.fitToWidth=1; u.page_setup.fitToHeight=1; u.sheet_properties.pageSetUpPr.fitToPage=True
     ks['A1']='Kleiderschrank in der Ankleide'; ks['A1'].font=A(bold=True,size=16); ks['A2']='Für zwei Personen, dunkelgrau, 250 cm breit, 236 cm hoch, dazu Vitrine 73 cm breit. Preise vom 25.12.2026 mit Licht, ohne Kisten, Regal gegenüber und Lieferung. Spots und Treiber vor dem Kauf bei IKEA auf Zusammenpassen prüfen.'; ks['A2'].font=A(color='555555')
     import vergleich; kopf(ks,4,['Teil','Anzahl','Preis je Stück','Zusammen','Link'])
-    for z,(t,k,p,l) in enumerate(vergleich.PAX,5):
-        for sp,v in enumerate([t,k,p,f'=B{z}*C{z}',l],1):
+    z=3
+    for titel,teile in (('Vorschlag A: gemischt, 3 m Kleiderstange, Schubladen und offene Böden',vergleich.PAX),('Vorschlag B: fast alles hängt, 6 m Kleiderstange',vergleich.PAX2)):
+     if z>3: z+=3; kopf(ks,z,['Teil','Anzahl','Preis je Stück','Zusammen','Link'])
+     else: z=4
+     ks.cell(z-1,1,titel).font=A(bold=True); a=z+1
+     for z,(t,k,p,l) in enumerate(teile,a):
+         for sp,v in enumerate([t,k,p,f'=B{z}*C{z}',l],1):
             c=ks.cell(z,sp,v); c.border=L; c.font=A(color='0563C1' if sp==5 else '000000',underline='single' if sp==5 else None)
             if sp in(3,4): c.number_format=EUR2
-        c.hyperlink=l
-    ks.cell(z+1,1,'Summe').font=A(bold=True); c=ks.cell(z+1,4,f'=SUM(D5:D{z})'); c.font=A(bold=True); c.number_format=EUR2
+         c.hyperlink=l
+     z+=1; ks.cell(z,1,'Summe').font=A(bold=True); c=ks.cell(z,4,f'=SUM(D{a}:D{z-1})'); c.font=A(bold=True); c.number_format=EUR2
     for k,b in zip('ABCDE',[46,10,16,14,80]): ks.column_dimensions[k].width=b
     import spaeter
     spb['A1']='(Ideen für später)'; spb['A1'].font=A(bold=True,size=16); spb['A2']='Steht alles in Klammern: im Plan eingezeichnet, aber nicht im Hauspreis und nicht von der Reserve abgezogen.'; spb['A2'].font=A(color='555555')

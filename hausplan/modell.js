@@ -75,7 +75,7 @@ for(const[f,art,x0,y0,x1,y1,h]of moeb){const g=G['m'+f],z=f==='EG'?.007:k.OK+.00
  else if(art==='tisch'){K(x0,y0,h-.04,x1,y1,h,m.platte);for(const x of[x0+.03,x1-.08])for(const y of[y0+.03,y1-.08])K(x,y,0,x+.05,y+.05,h-.04,m.rahmen)}
  else if(art==='stuhl'){K(x0,y0,h-.05,x1,y1,h,m.stoff);const s=y0>2?y1-.04:y0;K(x0,s,h,x1,s+.04,.85,m.stoff);K(x0+.17,y0+.17,0,x1-.17,y1-.17,h-.05,m.rahmen)}
  else if(art==='sofa'){K(x0,y0,.05,x1,y1-.01,.27,m.sofa);K(x0+.2,y0+(x1-x0<1.2?.23:0),.27,x1,y1-.01,.46,m.sofa);K(x0,y0,.27,x0+.21,y1,h,m.sofa);if(x1-x0<1.2)K(x0,y0,.27,x1,y0+.22,.58,m.sofa)}
- else if(art==='kuehl'){K(x0,y0,0,x1,y1,h,m.rahmen);K(x0-.012,y0+.01,.03,x0,(y0+y1)/2-.005,h-.01,m.glas2);K(x0-.012,(y0+y1)/2+.005,.03,x0,y1-.01,h-.01,m.glas2)}
+ else if(art==='kuehl'){K(x0,y0,0,x1,y1,h,m.rahmen);K(x0+.01,y0-.012,.03,(x0+x1)/2-.005,y0,h-.01,m.glas2);K((x0+x1)/2+.005,y0-.012,.03,x1-.01,y0,h-.01,m.glas2)}
  else if(art==='bett'){K(x0,y0,0,x1,y1,.25,m.platte);K(x0+.04,y0+.04,.25,x1-.04,y1-.04,h,m.weiss);if(x1-x0>y1-y0){K(x0+.6,y0,.3,x1+.02,y1,h+.04,m.stoff);K(x0,y0,0,x0+.05,y1,1,m.platte)}else K(x0,y0,.3,x1,y1-.6,h+.04,m.stoff)}
  else if(art==='schrank'||art==='technik')K(x0,y0,0,x1,y1,h,m.weiss);
  else if(art==='tv')K(x0,y0,1.15,x1,y1,1.71,m.gummi);
@@ -95,10 +95,14 @@ const baum=(x,y,h)=>{const s=add(g,new THREE.CylinderGeometry(.09,.14,h*.5,8),m.
 baum(17.2,9.4,5);baum(-1.3,-8.7,4.6);baum(18.6,5.6,4.4);
 for(let y=b+.7;y<13;y+=.9){const o=add(g,new THREE.IcosahedronGeometry(.62,1),m.laub);o.position.set(c-.6,k.GEL+.45,-y);o.rotation.y=rnd()*6}
 for(let x=a+.6;x<c-.6;x+=.9){const o=add(g,new THREE.IcosahedronGeometry(.62,1),m.laub);o.position.set(x,k.GEL+.45,-b-.6);o.rotation.y=rnd()*6}}
+// Weg zur Huette und Zaun mit Tor
+{const g=G.aussen,s=HAUS.sp,[a,b,c,d]=k.PLOT,w=s.weg;for(let i=1;i<w.length;i++){const[x,y]=w[i-1],[X,Y]=w[i],o=add(g,new THREE.BoxGeometry(Math.hypot(X-x,Y-y)+.25,.06,s.wegb),m.pflaster);o.position.set((x+X)/2,k.GEL+.01+i*.0006,-(y+Y)/2);o.rotation.y=Math.atan2(Y-y,X-x)}
+const z=(x0,y0,x1,y1)=>{const l=Math.hypot(x1-x0,y1-y0),n=Math.round(l/2)||1,q=x0!==x1,t=.015;for(let i=0;i<=n;i++){const x=x0+(x1-x0)*i/n,y=y0+(y1-y0)*i/n;kasten(g,x-.03,y-.03,k.GEL,x+.03,y+.03,k.GEL+s.zaunh+.05,m.rahmen)}for(let i=0;i<5;i++){const h=k.GEL+.06+i*.18;q?kasten(g,x0,y0-t,h,x1,y0+t,h+.025,m.rahmen):kasten(g,x0-t,y0,h,x0+t,y1,h+.025,m.rahmen)}},e=.05;
+z(a+e,b+e,c-e,b+e);z(c-e,b+e,c-e,d-e);z(a+e,b+e,a+e,k.GY0-.1);z(a+e,k.T+.1,a+e,d-e);z(s.zufahrt[1]+.1,d-e,s.tor[0],d-e);z(s.tor[0],d-e,s.tor[1],d-e);z(s.tor[1],d-e,c-e,d-e)}
 // Ideen in Klammern, mit eigenem Knopf
 G.spaeter=new THREE.Group();G.spaeter.visible=false;sc.add(G.spaeter);{const g=G.spaeter,s=HAUS.sp,gb=k.GEL,[a,b,c,d]=s.deck,[p,q,r,t]=s.pool,R=(t-q)/2,oval=o=>{const f=new THREE.Shape();f.absarc(r-R,-(q+R),R+o,-Math.PI/2,Math.PI/2);f.absarc(p+R,-(q+R),R+o,Math.PI/2,Math.PI*1.5);return f};
 kasten(g,a,b,gb,c,d,-.02,m.holz);for(const[o,h,f]of[[.18,.0,0xe6e3da],[0,.09,0x3fb4cf]]){const e=add(g,new THREE.ShapeGeometry(oval(o),24),new THREE.MeshStandardMaterial({color:f,roughness:.3}));e.rotation.x=Math.PI/2;e.material.side=THREE.DoubleSide;e.position.y=h}
-{const g=G.aussen,[a,b,c,d]=s.huette;kasten(g,a,b,gb,c,d,2.15,m.holz);kasten(g,a-.2,b-.2,2.15,c+.2,d+.35,2.3,m.rahmen);kasten(g,a+.35,d,0,a+1.95,d+.02,2,m.rahmen);kasten(g,a+.42,d+.01,.08,a+1.88,d+.03,1.93,m.glas);kasten(g,a+2.45,d,.95,c-.35,d+.03,2,m.glas)}{const[x,y,u]=s.eis,o=add(g,new THREE.CylinderGeometry(u,u,1,26),m.holz);o.position.set(x,gb+.5,-y)}
+{const g=G.aussen,[a,b,c,d]=s.huette;kasten(g,a,b,gb,c,d,2.15,m.holz);kasten(g,a-.2,b-.2,2.15,c+.2,d+.35,2.3,m.rahmen);kasten(g,a+.35,d,0,a+1.95,d+.02,2,m.rahmen);kasten(g,a+.42,d+.01,.08,a+1.88,d+.03,1.93,m.glas);kasten(g,a+2.45,d,.95,c-.35,d+.03,2,m.glas)}
 const[A,B_,C,D]=s.anbau,o=new THREE.Mesh(new THREE.BoxGeometry(C-A,3.1,D-B_),new THREE.MeshBasicMaterial({color:0x35d6dd,transparent:true,opacity:.22,depthWrite:false}));o.position.set((A+C)/2+.01,gb+1.55,-(B_+D)/2);g.add(o);const l=new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry),new THREE.LineBasicMaterial({color:0x0c6f75}));l.position.copy(o.position);g.add(l)}
 // Planlinien am Boden
 {const F={WAND:0xe9eef0,FENSTER:0x35d6dd,TUER:0xf0dc4a,MOEBEL:0x71828d,TREPPE:0xff9d3d,MASS:0x4fd05a,HILFS:0x8fa1ac},by={};
