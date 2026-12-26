@@ -2,32 +2,32 @@
 // Plan (x, y, z) wird zu Szene (x, z, -y).
 import * as THREE from 'three';
 import {Reflector} from './lib/Reflector.js';
-import {aussen,ohneLampen,sperren,plan,BODEN,TERR,PODEST} from './garten.js';
+import {aussen,ohneLampen,sperren,plan,BODEN,TERR,PODEST,SP,spSperren} from './garten.js';
 const $=i=>document.getElementById(i),el=$('gang'),V=(x,y,z)=>new THREE.Vector3(x,z,-y),{k:H,walls,open,moeb}=HAUS,ST=H.ST,OK=H.OK;
 let bereit,offen=false,abend=false;
 const ren=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});ren.toneMapping=THREE.ACESFilmicToneMapping;ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;ren.shadowMap.autoUpdate=false;el.prepend(ren.domElement);
 const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(66,1,.04,260);cam.rotation.order='YXZ';
 // ---------- Gehen. Ebene 0 = unten, 1 = oben, 2 = auf der Treppe
 const P={x:8.45,y:6.55,e:0,yaw:2.0,pitch:-.06,fov:66},AUGE=1.62,RA=.2;let weg=[],blick=null,folgen=false;
-const kaesten=[[],[]],waende=[[],[]];
+let mitSpaeter=true;const kaesten=[[],[]],waende=[[],[]];
 {const add=(e,x0,y0,x1,y1,w)=>{(w?waende:kaesten)[e].push([x0,y0,x1,y1])},teile=(a,b,l)=>{let r=[[a,b]];for(const[u,v]of l)r=r.flatMap(([p,q])=>v<=p||u>=q?[[p,q]]:[[p,u],[v,q]]);return r.filter(r=>r[1]-r[0]>.01)};
  walls.forEach(q=>{const e=q[0]==='EG'?0:1,qu=q[3]-q[1]>q[4]-q[2],l=[...q[5],...(q[6]||[]).filter(d=>!d[2])];for(const[a,b]of teile(qu?q[1]:q[2],qu?q[3]:q[4],l))qu?add(e,a,q[2],b,q[4],1):add(e,q[1],a,q[3],b,1)});
  add(1,-1,-1,H.B+1,H.Y0+.12,1);add(1,-5,H.Y1-.12,H.B+1,9,1);add(1,H.X1,0,11,9,1);
  // unten sind Haustuer und Terrassentuer offen, dahinter beginnt der Garten
- for(const[a,b]of teile(H.GX+0,H.B,[[2.6,3.64]]))if(b>0)add(0,Math.max(a,0),0,b,H.Y0,1);for(const[a,b]of teile(H.GX,H.B,[[6.1,7.05]]))add(0,a,H.Y1,b,H.T,1);add(0,H.X1,0,H.B,H.T,1);for(const q of sperren)add(0,...q);add(0,-4.5,-19.5,-3.5,14.5,1);add(0,21.5,-19.5,22.5,14.5,1);add(0,-4.5,-19.5,22.5,-18.5,1);add(0,-4.5,13.5,22.5,14.5,1);
+ for(const[a,b]of teile(H.GX+0,H.B,[[2.6,3.64]]))if(b>0)add(0,Math.max(a,0),0,b,H.Y0,1);for(const[a,b]of teile(H.GX,H.B,[[6.1,7.05]]))add(0,a,H.Y1,b,H.T,1);add(0,H.X1,0,H.B,H.T,1);for(const q of sperren)add(0,...q);{const[a,b,c,d]=H.PLOT;add(0,a-1,b-1,a,d+1,1);add(0,c,b-1,c+1,d+1,1);add(0,a-1,b-1,c+1,b,1);add(0,a-1,d,c+1,d+1,1)}
  add(1,-1,0,H.X0,9,1);for(const[a,b]of teile(0,H.T,open.filter(o=>o[1]==='W'&&o[0]==='EG').map(o=>[o[2],o[3]])))add(0,0,a,H.AW,b,1);
  add(0,H.GX,H.GY0,H.GX+H.GW,H.T,1);add(0,H.GX,H.GY0,0,H.GY0+H.GW,1);
  moeb.forEach(m=>{const e=m[0]==='EG'?0:1;if(m[6]>.1&&!(m[1]==='technik'&&e===0))add(e,...m.slice(2,6))});add(0,-2.75,1.9,-1.15,5.9);add(0,ST.x0,ST.y0,ST.x1-.4,ST.y1);add(0,ST.x1-.4,ST.y1-.02,ST.x1,ST.y1+.02);
- add(1,ST.x0+.4,ST.y0,ST.x1,ST.y1);add(1,ST.x0,ST.y1-.02,ST.x0+.4,ST.y1+.02);for(const[x,y]of[[.75,.85],[8.93,1.15],[8.85,6.8]])add(0,x-.1,y-.1,x+.1,y+.1);add(0,H.X1-.35,1.5,H.X1,3.2);for(const[x,y]of[[3.4,.75],[3.2,4.68],[3.25,6.85],[5.1,6.88]])add(1,x-.1,y-.1,x+.1,y+.1);add(1,H.X0,1.1,H.X0+.38,3.54);add(1,.7,3.93,2,4.265)}
+ add(1,ST.x0+.4,ST.y0,ST.x1,ST.y1);add(1,ST.x0,ST.y1-.02,ST.x0+.4,ST.y1+.02);for(const[x,y]of[[.75,.85],[8.93,1.15],[8.85,6.8]])add(0,x-.1,y-.1,x+.1,y+.1);add(0,H.X1-.35,1.5,H.X1,3.2);for(const[x,y]of[[3.4,.75],[3.2,4.68],[3.25,6.85],[5.1,6.88]])add(1,x-.1,y-.1,x+.1,y+.1);add(1,H.X0,1.1,H.X0+.38,3.54);add(1,.7,3.93,2,4.265);kaesten[0].push(...spSperren)}
 const stoss=(l,x,y,r)=>l.some(q=>x>q[0]-r&&x<q[2]+r&&y>q[1]-r&&y<q[3]+r),frei=(e,x,y)=>e===2?x>=ST.x0&&x<=ST.x1&&y>ST.y0+RA&&y<ST.y1-RA:!stoss(waende[e],x,y,RA)&&!stoss(kaesten[e],x,y,RA-.04);
 // Uebergang: unten im Osten auf die Treppe, oben im Westen herunter
 const ebene=(e,x,y)=>{const t=y>ST.y0+RA&&y<ST.y1-RA;if(e===2)return x>ST.x1?0:x<ST.x0?1:2;if(t&&e===0&&x<=ST.x1&&x>ST.x1-.4)return 2;if(t&&e===1&&x>=ST.x0&&x<ST.x0+.4)return 2;return e};
 const in_=(q,x,y)=>x>q[0]&&x<q[2]&&y>q[1]&&y<q[3],drin=()=>P.e||in_([0,0,H.B,H.T],P.x,P.y)||in_([H.GX,H.GY0,0,H.T],P.x,P.y);
-const hoehe=()=>P.e===2?OK*(ST.x1-P.x)/(ST.x1-ST.x0):P.e?OK:drin()?(P.x<0?-.1:0):in_(TERR,P.x,P.y)||in_(PODEST,P.x,P.y)?-.03:BODEN;
+const hoehe=()=>P.e===2?OK*(ST.x1-P.x)/(ST.x1-ST.x0):P.e?OK:drin()?(P.x<0?-.1:0):in_(TERR,P.x,P.y)||in_(PODEST,P.x,P.y)?-.03:mitSpaeter&&(in_(SP.deck,P.x,P.y)||in_(SP.huette,P.x,P.y))?0:BODEN;
 const schritt=(x,y)=>{const e=ebene(P.e,x,y);if(e!==P.e){if(e===2||frei(e,x,y)){P.e=e;P.x=x;P.y=y;return true}return false}if(!frei(e,x,y))return false;P.x=x;P.y=y;return true};
 const gehe=(dx,dy)=>schritt(P.x+dx,P.y+dy)||schritt(P.x+dx,P.y)|schritt(P.x,P.y+dy);
 // Wegsuche auf einem Raster von 10 cm ueber alle Ebenen
-const RX=-3.5,RY=-18.5,NX=251,NY=321,ID=(e,i,j)=>(e*NY+j)*NX+i,XY=n=>{const e=Math.floor(n/NX/NY),r=n-e*NX*NY;return[e,RX+(r%NX)*.1,RY+Math.floor(r/NX)*.1]},merk=new Int8Array(NX*NY*3);
+const RX=H.PLOT[0],RY=H.PLOT[1],NX=Math.round((H.PLOT[2]-RX)*10)+1,NY=Math.round((H.PLOT[3]-RY)*10)+1,ID=(e,i,j)=>(e*NY+j)*NX+i,XY=n=>{const e=Math.floor(n/NX/NY),r=n-e*NX*NY;return[e,RX+(r%NX)*.1,RY+Math.floor(r/NX)*.1]},merk=new Int8Array(NX*NY*3);
 const nach=(e,x,y,t={})=>{const f=(l,i,j)=>{const n=ID(l,i,j);return(merk[n]||=frei(l,RX+i*.1,RY+j*.1)?1:2)===1},start=ID(P.e,Math.round((P.x-RX)*10),Math.round((P.y-RY)*10)),vor=new Int32Array(NX*NY*3).fill(-2);vor[start]=-1;let off=[start],best=-1,bd=1e9;
  while(off.length&&bd>.075){const nx=[];for(const n of off){const a=Math.floor(n/NX/NY),q=n-a*NX*NY,i0=q%NX,j0=(q-i0)/NX,ax=RX+i0*.1,ay=RY+j0*.1;if(a===e){const d=Math.hypot(ax-x,ay-y);if(d<bd-1e-6){bd=d;best=n}}
   for(const[i,j]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const I=i0+i,J=j0+j;if(I<0||J<0||I>=NX||J>=NY)continue;const b=ebene(a,RX+I*.1,RY+J*.1),m=ID(b,I,J);if(vor[m]!==-2||!f(b,I,J)||(i&&j&&(!f(a,I,j0)||!f(a,i0,J))))continue;vor[m]=n;nx.push(m)}}off=nx}
@@ -67,18 +67,20 @@ async function laden(){let n=0;const f=()=>$('warten').textContent=`Haus wird ge
 const mass=()=>{const w=el.clientWidth,h=el.clientHeight;ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();knoepfe()};
 // ---------- Raeume: Ebene, Standort, Drehung, Neigung, Flaeche fuer die Anzeige
 const RAUM=[['Diele',0,8.45,6.55,2.0,-.08,[4.295,4.44,9.135,7.135]],['Küche',0,1.55,4.75,-.02,-.2,[.365,4.44,2.765,7.135]],['Speis',0,3.05,4.9,-1.35,-.15,[2.88,4.44,4.18,5.72]],['Essen',0,4.2,.85,.72,-.2,[.365,.365,4.55,4.265]],['Wohnen',0,8.2,1.35,.95,-.14,[4.55,.365,9.135,4.265]],['WC',0,3.98,6.3,1.6,-.5,[2.88,5.835,4.18,7.135]],['Garage',0,-.55,2.1,.42,-.14,[-3.4,1,0,7.4]],
- ['Flur',1,4.1,5.75,-1.4,-.12,[3.615,4.44,7.0,7.135]],['Schlafen',1,3.3,2.95,1.75,-.2,[.365,.365,3.72,4.265]],['Ankleide',1,4.25,1.75,-1.3,-.08,[3.835,.365,6.435,2.75]],['Bad',1,2.75,6.0,1.9,-.28,[.365,4.44,3.5,7.135]],['Basteln',1,6.85,3.85,-2.35,-.22,[6.55,.365,9.135,4.265]],['Technik',1,8.72,6.05,1.05,-.42,[7.115,5.505,9.135,7.135]],
- ['Terrasse',0,6.4,-3.6,1.12,-.13,TERR],['Garten',0,8.6,-13.2,.18,.02,[-3.5,-18.5,21.5,0]],['Vorgarten',0,9.6,12.6,2.62,.03,[-3.5,7.5,21.5,13.5]]];
-const DRAUSSEN=['Terrasse','Garten','Vorgarten'];
+ ['Flur',1,4.1,5.75,-1.4,-.12,[3.615,4.44,7.0,7.135]],['Schlafen',1,3.3,2.95,1.75,-.2,[.365,.365,3.72,4.265]],['Ankleide',1,4.25,1.75,-1.3,-.08,[3.835,.365,6.435,2.75]],['Bad',1,2.55,5.32,.8,-.3,[.365,4.44,3.5,7.135]],['Basteln',1,6.85,3.85,-2.35,-.22,[6.55,.365,9.135,4.265]],['Technik',1,8.72,6.05,1.05,-.42,[7.115,5.505,9.135,7.135]],
+ ['Terrasse',0,6.4,-3.6,1.12,-.13,TERR],['Garten',0,8.9,-9.9,.42,.0,[-3.5,-11.5,20.5,0]],['Vorgarten',0,9.6,12.6,2.62,.03,[-3.5,7.5,20.5,13.5]],
+ ['Pool',0,9.8,-2.9,-2.25,-.2,SP.deck],['Hütte',0,16.4,-7.0,-2.72,-.1,SP.huette]];
+const DRAUSSEN=['Terrasse','Garten','Vorgarten','Pool','Hütte'],IDEE=['Pool','Hütte'];
 const NAH=[['Schrank',5.1,1.0,0,-.12],['Vitrine',5.1,1.12,-1.62,-.32],['Regal',4.85,1.7,-3.05,-.42],['Spiegel',4.75,1.72,-1.57,-.12]];
 const naechst=a=>{let d=a-P.yaw;return P.yaw+d-Math.round(d/2/Math.PI)*2*Math.PI},zeige=(e,x,y,a,p)=>nach(e,x,y,{blick:[a,p],folgen:true});
-const hier=()=>{const e=P.e===2?(hoehe()>OK/2?1:0):P.e;return drin()?RAUM.find(r=>r[1]===e&&!DRAUSSEN.includes(r[0])&&in_(r[6],P.x,P.y))||(e&&P.x>4.9&&P.y<4.44?RAUM[11]:RAUM[e?7:0]):RAUM.find(r=>DRAUSSEN.includes(r[0])&&in_(r[6],P.x,P.y))||RAUM[14]};
+const hier=()=>{const e=P.e===2?(hoehe()>OK/2?1:0):P.e;return drin()?RAUM.find(r=>r[1]===e&&!DRAUSSEN.includes(r[0])&&in_(r[6],P.x,P.y))||(e&&P.x>4.9&&P.y<4.44?RAUM[11]:RAUM[e?7:0]):(mitSpaeter&&RAUM.find(r=>IDEE.includes(r[0])&&in_(r[6],P.x,P.y)))||RAUM.find(r=>DRAUSSEN.includes(r[0])&&in_(r[6],P.x,P.y))||RAUM[14]};
+const ideen=()=>{mitSpaeter=!mitSpaeter;halt();if(mitSpaeter)kaesten[0].push(...spSperren);else kaesten[0].splice(-spSperren.length);merk.fill(0);draussen.spaeter(mitSpaeter);ren.shadowMap.needsUpdate=true;if(!P.e&&!frei(0,P.x,P.y))springe('Garten');stock=-1;knoepfe()};
 let stock=-1,raum='';const knoepfe=()=>{const r=hier();if(stock===r[1]&&raum===r[0])return;stock=r[1];raum=r[0];$('wo').textContent=raum;const o=$('orte');o.replaceChildren();
  const b=(t,f,an)=>{const q=document.createElement('button');q.textContent=t;q.onclick=f;if(an)q.setAttribute('aria-pressed','true');o.append(q)};
- b(stock?'Nach unten':'Nach oben',()=>{const z=RAUM[stock?0:7];zeige(...z.slice(1,6))});if(raum==='Ankleide')NAH.forEach(n=>b(n[0],()=>zeige(1,...n.slice(1))));RAUM.filter(q=>q[1]===stock).forEach(q=>b(q[0],()=>zeige(...q.slice(1,6)),q[0]===raum));o.scrollLeft=0};
+ b(stock?'Nach unten':'Nach oben',()=>{const z=RAUM[stock?0:7];zeige(...z.slice(1,6))});if(raum==='Ankleide')NAH.forEach(n=>b(n[0],()=>zeige(1,...n.slice(1))));if(DRAUSSEN.includes(raum))b(mitSpaeter?'Ohne Pool und Hütte':'Mit Pool und Hütte',ideen);RAUM.filter(q=>q[1]===stock&&(mitSpaeter||!IDEE.includes(q[0]))).forEach(q=>b(q[0],()=>zeige(...q.slice(1,6)),q[0]===raum));o.scrollLeft=0};
 // ---------- Karte
-const ka=$('karte'),kg=ka.getContext('2d');let KM;const karte=()=>{const au=!drin();KM=au?[-4,-19,22,14]:[-3.7,-.2,9.8,7.7];ka.style.width=au?'clamp(96px,24vw,140px)':'';const w=ka.width=ka.clientWidth*2,s=w/(KM[2]-KM[0]);ka.height=(KM[3]-KM[1])*s;const X=x=>(x-KM[0])*s,Y=y=>(KM[3]-y)*s,e=hier()[1],r=hier()[6],re=(q,c)=>{kg.fillStyle=c;kg.fillRect(X(q[0]),Y(q[3]),(q[2]-q[0])*s,(q[3]-q[1])*s)};
- if(au){re([-3.5,-18.5,21.5,13.5],'#4d6b34');for(const q of plan.HECKE)re(q,'#26401c');for(const q of[[-3.3,7.5,-.3,13.5],[5.8,7.5,7.3,13.5]])re(q,'#a5a29a');re(TERR,'#a87b52');for(const q of[...plan.BEETE,...plan.HOCH])re(q,'#8a5f7a');for(const[x,y,h]of plan.BAEUME){kg.fillStyle='#7fa54f';kg.beginPath();kg.arc(X(x),Y(y),h*.3*s,0,7);kg.fill()}}
+const ka=$('karte'),kg=ka.getContext('2d');let KM;const karte=()=>{const au=!drin();KM=au?[-4,-12,21,14]:[-3.7,-.2,9.8,7.7];ka.style.width=au?'clamp(96px,24vw,140px)':'';const w=ka.width=ka.clientWidth*2,s=w/(KM[2]-KM[0]);ka.height=(KM[3]-KM[1])*s;const X=x=>(x-KM[0])*s,Y=y=>(KM[3]-y)*s,e=hier()[1],r=hier()[6],re=(q,c)=>{kg.fillStyle=c;kg.fillRect(X(q[0]),Y(q[3]),(q[2]-q[0])*s,(q[3]-q[1])*s)};
+ if(au){re(H.PLOT,'#4d6b34');for(const q of plan.HECKE)re(q,'#26401c');for(const q of[[-3.3,7.5,-.3,13.5],[5.8,7.5,7.3,13.5]])re(q,'#a5a29a');re(TERR,'#a87b52');for(const q of[...plan.BEETE,...plan.HOCH])re(q,'#8a5f7a');if(mitSpaeter){re(SP.deck,'#b08a62');re(SP.pool,'#3fb4cf');re(SP.huette,'#5a4636')}for(const[x,y,h]of plan.BAEUME){kg.fillStyle='#7fa54f';kg.beginPath();kg.arc(X(x),Y(y),h*.3*s,0,7);kg.fill()}}
  if(!e)re([H.GX,H.GY0,0,H.T],'#e9eef0');re([0,0,H.B,H.T],'#e9eef0');if(!e)re([H.GX+H.GW,H.GY0+H.GW,0,H.T-H.GW],'#33434d');re([H.X0,H.Y0,H.X1,H.Y1],'#33434d');if(!au)re([Math.max(r[0],-3.32),Math.max(r[1],e||r[0]>0?.365:1.175),r[2],Math.min(r[3],7.135)],'#2a8f97');for(const q of waende[e])if(q[0]>=0&&q[2]<=H.B&&q[1]>=0&&q[1]<H.T)re([q[0],q[1],q[2],Math.min(q[3],H.T)],'#e9eef0');if(!e)re([0,4.55,.365,5.43],'#33434d');
  kg.strokeStyle='#9fb0b8';kg.lineWidth=1.5;for(let i=0;i<=14;i+=2){const x=X(ST.x0+(ST.x1-ST.x0)*i/14);kg.beginPath();kg.moveTo(x,Y(ST.y0));kg.lineTo(x,Y(ST.y1));kg.stroke()}
  kg.save();kg.translate(X(P.x),Y(P.y));kg.rotate(-P.yaw);kg.fillStyle='#fff';kg.beginPath();kg.moveTo(0,-15);kg.lineTo(10,11);kg.lineTo(0,5);kg.lineTo(-10,11);kg.fill();kg.restore()};

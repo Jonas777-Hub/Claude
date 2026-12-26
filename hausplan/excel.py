@@ -11,7 +11,7 @@ def kopf(w,z,t):
         c=w.cell(z,i,x); c.font=A(bold=True,color='FFFFFF'); c.fill=KOPF; c.alignment=Alignment(wrap_text=True,vertical='center',horizontal='left' if i<3 else 'center')
     w.row_dimensions[z].height=48
 def schreiben(R,budget,M):
-    wb=Workbook(); u=wb.active; u.title='Übersicht'; w=wb.create_sheet('Einkaufsliste'); mb=wb.create_sheet('Einrichtung'); pv=wb.create_sheet('Preisvergleich'); ks=wb.create_sheet('Kleiderschrank'); n=wb.create_sheet('Hinweise')
+    wb=Workbook(); u=wb.active; u.title='Übersicht'; w=wb.create_sheet('Einkaufsliste'); mb=wb.create_sheet('Einrichtung'); pv=wb.create_sheet('Preisvergleich'); ks=wb.create_sheet('Kleiderschrank'); spb=wb.create_sheet('Später'); n=wb.create_sheet('Hinweise')
     w['A1']='Einkaufsliste mit Kosten'; w['A1'].font=A(bold=True,size=16)
     w['A2']='Gelbe Felder kannst du ändern, alles andere rechnet sich selbst. Bei „Selbst?“ auf Ja stellen, dann zählt nur das Material.'; w['A2'].font=A(color='555555')
     kopf(w,4,['Gewerk','Was','Menge','Einheit','Material je Einheit','Material gesamt','Handwerker je Einheit','Selbst?','Handwerker gesamt','Zusammen','Echter Preis (Angebot, Rechnung)','Gekauft?','Hinweis','Materialpreis ist'])
@@ -72,6 +72,21 @@ def schreiben(R,budget,M):
         c.hyperlink=l
     ks.cell(z+1,1,'Summe').font=A(bold=True); c=ks.cell(z+1,4,f'=SUM(D5:D{z})'); c.font=A(bold=True); c.number_format=EUR2
     for k,b in zip('ABCDE',[46,10,16,14,80]): ks.column_dimensions[k].width=b
+    import spaeter
+    spb['A1']='(Ideen für später)'; spb['A1'].font=A(bold=True,size=16); spb['A2']='Steht alles in Klammern: im Plan eingezeichnet, aber nicht im Hauspreis und nicht von der Reserve abgezogen.'; spb['A2'].font=A(color='555555')
+    kopf(spb,4,['Idee','Was','Kosten zusammen','Produkt','Shop oder Quelle','Preis dort','Hinweis','Link']); z=5; G=[]
+    for g_,p,v,pr,o in spaeter.LISTE:
+        if g_ not in G: G.append(g_)
+        for i,(sh,q1,l,t) in enumerate(o or [(None,)*4]):
+            for k,x in enumerate([g_ if i==0 else None,p if i==0 else None,v if i==0 else None,pr if i==0 else None,sh,q1,t or None,l],1):
+                c=spb.cell(z,k,x); c.border=L; c.font=A(bold=k==1,color='0563C1' if k==8 else '000000',underline='single' if k==8 and l else None); c.alignment=Alignment(vertical='top',wrap_text=k in(2,4,7))
+                if k in(3,6): c.number_format=EUR
+                if k==8 and l: c.hyperlink=l
+            z+=1
+    e1=z-1; z+=1
+    for g_ in G:
+        spb.cell(z,1,f'({g_})').font=A(bold=True); c=spb.cell(z,3,f'=SUMIFS(C5:C{e1},A5:A{e1},"{g_}")'); c.number_format='"("#,##0 "€)"'; c.font=A(bold=True); z+=1
+    for k,b in zip('ABCDEFGH',[24,44,16,44,28,12,34,80]): spb.column_dimensions[k].width=b
     pv['A1']='Preisvergleich'; pv['A1'].font=A(bold=True,size=16); pv['A2']='Gefunden am 25. und 26.12.2026 über die Websuche, mit MwSt., meist ohne Versand. Posten, die hier fehlen, sind geschätzt. Angezeigt wird der Shoppreis, gerechnet wird mit der Spalte daneben. Vor dem Kauf Link öffnen und Preis prüfen.'; pv['A2'].font=A(color='555555')
     kopf(pv,4,['Posten','Produkt','Shop','Preis im Shop','Hinweis','In der Liste gerechnet mit','Link']); z=5; schon=set()
     for ps,pr,re_,o in [(r[1],r[7],r[4],r[8]) for r in R if r[8]]+[(f'{r[0]}: {r[1]}',r[2],r[4],r[7]) for r in M if r[7]]:

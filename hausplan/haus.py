@@ -2,7 +2,7 @@
 Koordinaten in Metern: x nach Osten, y nach Norden, z nach oben, 0 = Fertigfussboden EG.
 Aufruf: python haus.py   (braucht ezdxf, reportlab, shapely)"""
 import json, math, os, sys
-import material, einrichtung
+import material, einrichtung, spaeter
 from shapely.geometry import box, Polygon
 from shapely.ops import unary_union
 
@@ -14,7 +14,7 @@ GX, GY0, GH, GW = -3.5, 1.0, 2.75, .175                # Garage
 M0, M1 = 4.265, 4.44                                   # tragende Mittelwand
 ST = dict(x0=4.595, x1=8.235, y0=M1, y1=M1+.95, n=15)    # Treppe, Antritt Osten, Austritt Westen
 TER = (-.75,-4.3,8.3,0); UED = (.72,-4.0,7.78,0)          # Terrasse und Terrassendach 7,06 x 4 m
-PLOT = (-3.5, -18.5, 21.5, 13.5)                       # angenommen 25 x 32 m = 800 m2
+PLOT = (-3.5, -11.5, 20.5, 13.5)                       # angenommen 24 x 25 m = 600 m2
 unter = lambda y: OKDG+KNIE+(min(y, T-y)-AW)*TAN       # Unterkante Dach
 ober = lambda y: unter(y)+DACH
 FIRST = ober(T/2)
@@ -42,8 +42,8 @@ WALLS = [  # am Ende optional Durchbrueche ohne Tuer: von, bis, unten, oben
 DFENSTER = [('S',1.6,2.4),('S',4.75,5.5),('S',7.2,8.0),('N',1.0,1.8),('N',5.8,6.6)]
 DFY = (.60, 1.55)
 ROOMS = [  # Geschoss, Name, x0,y0,x1,y1, Beschriftung x,y
- ('EG','Küche',X0,M1,2.765,Y1,1.56,5.95), ('EG','Speisekammer',2.88,M1,4.18,5.72,3.36,5.1), ('EG','Essen',X0,Y0,4.55,M0,1.55,1.45),
- ('EG','Wohnen',4.55,Y0,X1,M0,7.7,2.75), ('EG','Gäste-WC',2.88,5.835,4.18,Y1,3.8,6.4), ('EG','Diele',4.295,M1,X1,Y1,5.4,6.1),
+ ('EG','Küche',X0,M1,2.765,Y1,1.56,5.95), ('EG','Speisekammer',2.88,M1,4.18,5.72,3.36,5.1), ('EG','Essen',X0,Y0,4.55,M0,2.5,3.45),
+ ('EG','Wohnen',4.55,Y0,X1,M0,8.0,2.45), ('EG','Gäste-WC',2.88,5.835,4.18,Y1,3.8,6.4), ('EG','Diele',4.295,M1,X1,Y1,5.4,6.1),
  ('DG','Schlafzimmer',X0,Y0,3.72,M0,1.75,3.6), ('DG','Ankleide',3.835,Y0,6.435,2.75,5.1,1.92),
  ('DG','Bastelzimmer, später Kinderzimmer',6.55,Y0,X1,M0,7.9,2.9,[(5.015,2.865,6.55,M0)]),
  ('DG','Bad',X0,M1,3.50,Y1,2.3,5.85), ('DG','Hauswirtschaft, Technik',7.115,5.505,X1,Y1,8.25,6.15,[(8.35,M1,X1,5.505)]),
@@ -52,16 +52,15 @@ SHORT = {'Bastelzimmer, später Kinderzimmer':'Bastelzimmer', 'Gäste-WC':'WC', 
 # Moebel: Geschoss, Art, x0,y0,x1,y1, Hoehe
 MOEB = [
  ('EG','kueche',X0,5.5,X0+.6,Y1,.92),('EG','kueche',X0+.6,Y1-.6,2.165,Y1,.92),('EG','kueche',2.165,5.45,2.765,Y1,.92),
- ('EG','kueche',1.25,2.55,2.51,3.34,.9),*[('EG','stuhl',x,2.17,x+.4,2.56,.63) for x in (1.42,1.95)],   # Kuecheninsel
- ('EG','tisch',2.55,2.5,4.35,3.4,.75),*[('EG','stuhl',x,y,x+.42,y+.42,.45) for x in (2.68,3.24,3.80) for y in (2.02,3.46)],
- ('EG','sofa',4.69,1.69,5.64,4.25,.75),('EG','sofa',5.64,3.30,7.66,4.25,.75),('EG','tisch',6.25,1.95,6.8,2.85,.4),('EG','schrank',8.72,1.5,X1,3.2,.45),('EG','bank',7.2,.12,8.8,.8,.45),
+ ('EG','tisch',1.6,1.55,3.4,2.45,.75),*[('EG','stuhl',x,y,x+.42,y+.42,.45) for x in (1.7,2.29,2.88) for y in (1.07,2.51)],
+ ('EG','sofa',4.69,1.19,6.03,4.25,.8),('EG','hocker',6.05,1.5,7.25,2.7,.42),('EG','hocker',6.05,2.72,7.25,3.92,.42),('EG','hocker',7.36,3.46,7.81,3.91,.53),('EG','schrank',8.72,1.5,X1,3.2,.45),('EG','bank',7.2,.12,8.8,.8,.45),
  ('EG','schrank',3.8,M1+.02,4.16,5.7,2.1),
  ('EG','sanitaer',2.9,6.6,3.45,6.98,.42),('EG','sanitaer',3.0,5.85,3.4,6.1,.85),('EG','schrank',4.32,6.7,5.8,Y1-.02,2.0),
  ('EG','technik',4.62,M1+.02,5.5,5.36,1.6),
  ('DG','tv',3.66,2.36,3.72,3.33,.6),('DG','bett',X0+.03,1.3,X0+2.08,3.1,.5),('DG','schrank',3.86,2.155,4.86,2.735,2.36),('DG','schrank',4.862,2.155,5.862,2.735,2.36),('DG','schrank',5.864,2.155,6.364,2.735,2.36),('DG','schrank',6.0,.62,6.42,1.35,1.75),('DG','schrank',3.87,Y0+.01,5.34,Y0+.4,1.47),('DG','schrank',5.35,Y0+.01,5.77,Y0+.4,1.47),
  ('DG','technik',8.50,4.46,9.12,5.07,1.8),('DG','technik',8.48,5.09,X1-.01,5.74,1.9),('DG','technik',7.14,6.48,7.74,Y1-.02,.85),('DG','technik',7.76,6.48,8.36,Y1-.02,.85),
  ('DG','tisch',X1-.72,1.45,X1-.02,3.04,.85),('DG','stuhl',7.75,2.0,8.17,2.42,.45),('DG','schrank',5.20,2.88,6.42,3.15,1.4),
- ('DG','wanne',X0+.02,6.35,2.085,Y1-.02,.55),('DG','dusche',X0,M1,1.565,M1+.95,.05),
+ ('DG','wanne',.53,6.12,2.23,6.92,.58),('DG','dusche',X0,M1,1.565,M1+.95,.05),
  ('DG','sanitaer',1.85,M1+.02,2.80,M1+.48,.85),('DG','sanitaer',2.45,6.55,2.83,Y1-.02,.42),
  ('DG','tisch',5.35,6.5,6.95,Y1-.02,.74),('DG','schrank',3.64,Y1-.29,4.86,Y1-.02,.74)]
 
@@ -133,13 +132,14 @@ def grundriss(g):
                 s.arc('TUER',x,c,r,0 if seite>0 else 180,(-90 if ende else 90) if seite>0 else (270 if ende else 90))
     for m in MOEB:
         if m[0]!=g: continue
-        a,b,c,d=m[2:6]; s.rect('MOEBEL',a,b,c,d)
+        a,b,c,d=m[2:6]
+        if m[1]!='wanne': s.rect('MOEBEL',a,b,c,d)
         if m[1]=='bett':
             if c-a>d-b: s.rect('MOEBEL',a+.08,b+.1,a+.5,(b+d)/2-.05); s.rect('MOEBEL',a+.08,(b+d)/2+.05,a+.5,d-.1)
             else: s.rect('MOEBEL',a+.1,d-.5,c-.1,d-.08)
         if m[1]=='dusche': s.line('MOEBEL',a,b,c,d); s.line('MOEBEL',a,d,c,b)
         if m[1]=='sofa': s.line('MOEBEL',a+.25,b,a+.25,d)
-        if m[1]=='wanne': s.rect('MOEBEL',a+.08,b+.08,c-.08,d-.08)
+        if m[1]=='wanne': [s.poly('MOEBEL',[((a+c)/2+((c-a)/2-e)*math.cos(i*math.pi/14),(b+d)/2+((d-b)/2-e)*math.sin(i*math.pi/14)) for i in range(28)]) for e in (0,.07)]
         if m[1]=='schrank' and m[6]>1.5: s.line('MOEBEL',a,b,c,d)
     n=ST['n']-1; dx=(ST['x1']-ST['x0'])/n
     s.rect('TREPPE',ST['x0'],ST['y0'],ST['x1'],ST['y1'])
@@ -150,7 +150,7 @@ def grundriss(g):
             nm=SHORT.get(r[1],r[1])
             s.text(r[6],r[7],nm,.17); s.text(r[6],r[7]-.24,de(flaeche(r),1)+' m²',.15)
     if g=='EG':
-        s.text(8.0,.9,'Sitzfenster',.13); s.text(1.88,2.9,'Insel',.13); s.dim([Y0,2.25,M0],4.47,True); s.text(5.75,5.47,'Hausanschluss unter der Treppe',.1)
+        s.text(8.0,.9,'Sitzfenster',.13); s.rect('HILFS',B-AW,spaeter.TUER[0],B,spaeter.TUER[1]); s.text(8.1,5.62,'(Tür zum Anbau)',.09); s.dim([Y0,2.25,M0],4.47,True); s.text(5.75,5.47,'Hausanschluss unter der Treppe',.1)
         s.line('HILFS',.5,M0,2.7,M0); s.line('HILFS',.5,M1,2.7,M1)
         s.text(GX/2-.1,4.0,'Garage',.17); s.text(GX/2-.1,3.76,de((-GX-GW)*(T-GY0-2*GW),1)+' m²',.15)
         s.line('TUER',GX+.4,T-GW/2,GX+2.9,T-GW/2); s.rect('MOEBEL',GX+.75,1.75,GX+2.55,6.2)
@@ -236,9 +236,13 @@ def lageplan():
     s.rect('GRENZE',a,b,c,d); s.rect('WAND',0,0,B,T,True); s.rect('WAND',GX,GY0,0,T)
     s.rect('DACH',-.3,-UEB,B+.3,T+UEB); s.line('DACH',-.3,T/2,B+.3,T/2)
     s.rect('HILFS',GX+.2,T,GX+3.2,d); s.rect('HILFS',5.8,T,7.3,d); s.rect('HILFS',*TER)
-    s.text(GX+1.7,10.3,'Zufahrt',.55,r=90); s.text(3.1,-2.0,'Terrasse',.55); s.text(9,-11,'Garten',.8); s.text(9,d+1.2,'Straße (Annahme)',.8); s.text(GX/2,3.8,'Garage',.55,r=90)
-    s.text(15.6,7.2,'Grundstück 800 m²',.65); s.text(15.6,6.1,'Form 25 × 32 m angenommen',.45)
-    s.dim([a,c],b-1.6); s.dim([b,d],a-1.6,True); s.dim([GX,0,B,c],-6.2); s.dim([b,0,T,d],c+1.6,True)
+    s.text(GX+1.7,10.3,'Zufahrt',.55,r=90); s.text(3.1,-2.0,'Terrasse',.55); s.text(3.2,-7.8,'Garten',.8);
+    p=spaeter; s.rect('HILFS',*p.DECK); s.rect('HILFS',*p.HUETTE); s.rect('HILFS',*p.ANBAU)              # Ideen in Klammern
+    x0,y0,x1,y1=p.POOL; r=(y1-y0)/2; s.poly('HILFS',[(x1-r+r*math.cos(math.radians(a-90)),y0+r+r*math.sin(math.radians(a-90))) for a in range(0,181,12)]+[(x0+r+r*math.cos(math.radians(a+90)),y0+r+r*math.sin(math.radians(a+90))) for a in range(0,181,12)])
+    s.poly('HILFS',[(p.EIS[0]+p.EIS[2]*math.cos(i*math.pi/10),p.EIS[1]+p.EIS[2]*math.sin(i*math.pi/10)) for i in range(20)])
+    s.text(13.7,-5.2,'(Pool)',.6); s.text(17.4,-9.0,'(Hütte)',.55); s.text(17.4,-9.8,'(Sauna)',.45); s.text(12.0,-8.9,'(Kältebecken)',.42); s.text(12,2.9,'(Anbau)',.6); s.text(12,2.1,'(später)',.42); s.text(9,d+1.2,'Straße (Annahme)',.8); s.text(GX/2,3.8,'Garage',.55,r=90)
+    s.text(14.3,9.2,'Grundstück 600 m²',.65); s.text(14.3,8.1,'Form 24 × 25 m angenommen',.45)
+    s.dim([a,c],b-2.6); s.dim([b,d],a-1.6,True); s.dim([GX,0,B,c],b-1.2); s.dim([b,0,T,d],c+1.6,True)
     s.poly('TEXT',[(18.4,9.2),(19,11.4),(19.6,9.2),(19,9.8)]); s.text(19,11.8,'N',.7)
     return s
 BLAETTER=[grundriss('EG'),grundriss('DG'),ansichten(),schnitt(),lageplan()]
@@ -271,7 +275,7 @@ def dxf():
     d.saveas('hausplan.dxf')
 def masstext(v): return de(v,2) if abs(v*100-round(v*100))<1e-6 else de(v,3)
 def kosten():
-    G=[('Bauplatz 800 m²',['Bauplatz'],'deine Angabe'),('Nebenkosten',['Nebenkosten'],'Steuer, Notar, Architekt, Statik, Hausanschlüsse, Versicherungen'),
+    G=[('Bauplatz 600 m²',['Bauplatz'],'deine Angabe'),('Nebenkosten',['Nebenkosten'],'Steuer, Notar, Architekt, Statik, Hausanschlüsse, Versicherungen'),
       ('Rohbau und Dach',['Erdarbeiten','Bodenplatte','Mauerwerk','Decke und Treppe','Dach'],'Erdarbeiten, Bodenplatte, Wände, Decke, Treppe, Dach'),
       ('Fenster, Putz und Innenausbau',['Fenster und Türen','Außenputz','Dämmung und Trockenbau','Innenputz und Estrich','Böden und Fliesen','Malern'],'Dämmung, Böden, Fliesen und Malern machst du selbst'),
       ('Heizung, Sanitär, Elektrik',['Heizung und Sanitär','Elektrik'],'Leitungen, Dosen und Schalter machst du selbst'),
@@ -297,6 +301,8 @@ def pdf():
         if r[0]!=g0: y-=9*mm; c.setFont('Helvetica-Bold',10.5); c.drawString(x,y,{'EG':'Erdgeschoss','DG':'Dachgeschoss'}[r[0]]); g0=r[0]
         y-=7*mm; c.setFont('Helvetica',10.5); c.drawString(x,y,r[1]); c.drawRightString(W-20*mm,y,de(flaeche(r),1)+' m²')
     y-=9*mm; c.setFont('Helvetica-Bold',11); c.drawString(x,y,'Wohnfläche'); c.drawRightString(W-20*mm,y,de(WFL,1)+' m²')
+    y-=14*mm; c.setFont('Helvetica-Bold',11); c.drawString(x,y,'(Ideen für später, nicht im Preis)'); c.setFont('Helvetica',10.5)
+    for n_,v in spaeter.summen().items(): y-=6.5*mm; c.drawString(x,y,f'({n_})'); c.drawRightString(W-20*mm,y,f'({v:,.0f} €)'.replace(',','.'))
     y=101*mm; c.setFont('Helvetica-Bold',14); c.drawString(20*mm,y,'Kosten, grob geschätzt')
     for a,b,t in kosten():
         y-=7.2*mm; c.setFont('Helvetica',10.5); c.drawString(20*mm,y,a); c.drawRightString(122*mm,y,f'{b:,.0f} €'.replace(',','.')); c.setFillGray(.35); c.setFont('Helvetica',9.5); c.drawString(128*mm,y,t); c.setFillGray(0)
@@ -330,7 +336,7 @@ def pdf():
     c.save()
 def web():
     k=dict(B=B,T=T,AW=AW,X0=X0,X1=X1,Y0=Y0,Y1=Y1,H=H_EG,OK=OKDG,KNIE=KNIE,TAN=TAN,DACH=DACH,UEB=UEB,GEL=GEL,GX=GX,GY0=GY0,GH=GH,GW=GW,ST=ST,PLOT=PLOT,FIRST=FIRST)
-    d=dict(k=k,open=OPEN,walls=WALLS,df=DFENSTER,dfy=DFY,ter=TER,ued=UED,moeb=MOEB,wfl=WFL,rooms=[[r[0],r[1],flaeche(r)] for r in ROOMS],kosten=kosten(),material=material.liste(sys.modules[__name__]),einr=einrichtung.LISTE,pax=einrichtung.vergleich.PAX,
+    d=dict(k=k,open=OPEN,walls=WALLS,df=DFENSTER,dfy=DFY,ter=TER,ued=UED,sp=spaeter.LAGE,spaeter=spaeter.LISTE,moeb=MOEB,wfl=WFL,rooms=[[r[0],r[1],flaeche(r)] for r in ROOMS],kosten=kosten(),material=material.liste(sys.modules[__name__]),einr=einrichtung.LISTE,pax=einrichtung.vergleich.PAX,
       blaetter=[dict(id=s.id,name=s.name,mst=s.mst,p=s.p) for s in BLAETTER])
     open('daten.js','w').write('window.HAUS='+json.dumps(d,ensure_ascii=False,separators=(',',':'))+';\n')
 if __name__=='__main__':

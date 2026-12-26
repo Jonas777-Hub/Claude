@@ -79,7 +79,8 @@ for(const[f,art,x0,y0,x1,y1,h]of moeb){const g=G['m'+f],z=f==='EG'?.007:k.OK+.00
  else if(art==='schrank'||art==='technik')K(x0,y0,0,x1,y1,h,m.weiss);
  else if(art==='tv')K(x0,y0,1.15,x1,y1,1.71,m.gummi);
  else if(art==='bank'){K(x0,y0,.0,x1,y1,h-.06,m.weiss);K(x0,y0,h-.06,x1,y1,h,m.platte);K(x0+.03,y0+.12,h,x1-.03,y1-.03,h+.07,m.stoff)}
- else if(art==='wanne'){K(x0,y0,0,x1,y1,h,m.weiss);K(x0+.1,y0+.1,h,x1-.1,y1-.1,h+.005,m.stoff)}
+ else if(art==='wanne'){for(const[a,b,u,mt]of[[0,h,1,m.weiss],[h,h+.005,.86,m.stoff]]){const o=add(g,new THREE.CylinderGeometry(u,u*(a?1:.8),b-a,36),mt);o.scale.set((x1-x0)/2,1,(y1-y0)/2);o.position.set((x0+x1)/2,z+(a+b)/2,-(y0+y1)/2)}}
+ else if(art==='hocker')K(x0,y0,.05,x1,y1,h,x1-x0>1?m.stoff:m.rahmen);
  else if(art==='dusche'){K(x0,y0,0,x1,y1,h,m.weiss);const o=K(x0,y1-.01,0,x1-.35,y1,2,m.glas);o.castShadow=false}
  else K(x0,y0,0,x1,y1,h,m.weiss)}
 {const o=kasten(G.mEG,k.X1-.06,1.5,.66,k.X1-.02,3.17,1.6,m.gummi)}
@@ -87,12 +88,17 @@ for(const[f,art,x0,y0,x1,y1,h]of moeb){const g=G['m'+f],z=f==='EG'?.007:k.OK+.00
 {const[a,b,c,d]=k.PLOT,g=G.aussen;kasten(g,a,b,k.GEL-.5,c,d,k.GEL,m.gras);kasten(g,k.GX+.2,k.T,k.GEL-.1,k.GX+3.2,d,k.GEL+.03,m.pflaster);kasten(g,5.8,k.T,k.GEL-.1,7.3,d,k.GEL+.03,m.pflaster);kasten(g,5.6,k.T,k.GEL,7.5,k.T+1.2,-.03,m.beton);{const[a,b,c]=HAUS.ter;kasten(g,a,b,k.GEL-.1,c,0,-.03,m.holz);const[u,v,w]=HAUS.ued;kasten(g,u,-.1,2.78,w,-.001,2.9,m.rahmen);kasten(g,u,v,2.3,w,v+.12,2.45,m.rahmen);for(const x of[u,4.2,w-.1])kasten(g,x,v,-.03,x+.1,v+.1,2.3,m.rahmen);
 for(const[h,y,q]of[...[0,1,2,3,4,5,6,7].map(i=>[.07,u+(w-u-.06)*i/7,m.rahmen]),[.02,0,m.glas]]){const o=add(g,new THREE.BoxGeometry(q===m.glas?w-u:.06,h,Math.hypot(4,.42)),q);o.position.set(q===m.glas?(u+w)/2:y+.03,q===m.glas?2.66:2.61,2);o.rotation.x=Math.atan(.42/4)}
 kasten(g,-.68,-3.6,-.03,-.07,-.68,.9,m.rahmen);kasten(g,5,-1.15,-.03,7.5,-.4,.4,m.weiss);kasten(g,6.75,-3,-.03,7.5,-1.15,.4,m.weiss);kasten(g,5,-.6,.4,7.5,-.4,.72,m.weiss);kasten(g,5.2,-2.5,.36,6.4,-1.8,.4,m.platte)}
-kasten(g,k.B+.35,5.9,k.GEL,k.B+.75,6.9,.75,m.weiss);const v=add(g,new THREE.CylinderGeometry(.32,.32,.03,28),m.rahmen);v.rotation.z=Math.PI/2;v.position.set(k.B+.76,.3,-6.4);
+kasten(g,k.B+.35,6.4,k.GEL,k.B+.75,7.4,.75,m.weiss);const v=add(g,new THREE.CylinderGeometry(.32,.32,.03,28),m.rahmen);v.rotation.z=Math.PI/2;v.position.set(k.B+.76,.3,-6.9);
 kasten(g,1.2,-3.2,.65,3.2,-2.4,.7,m.platte);for(const x of[1.3,3.0])kasten(g,x,-2.85,-.03,x+.08,-2.75,.65,m.rahmen);
 const baum=(x,y,h)=>{const s=add(g,new THREE.CylinderGeometry(.09,.14,h*.5,8),m.stamm);s.position.set(x,k.GEL+h*.25,-y);for(let i=0;i<6;i++){const o=add(g,new THREE.IcosahedronGeometry(h*(.17+rnd()*.07),1),m.laub);o.position.set(x+(rnd()-.5)*h*.36,k.GEL+h*(.5+rnd()*.32),-(y+(rnd()-.5)*h*.36))}};
-baum(17,8.5,5);baum(3,-14.5,5.2);baum(-1.2,-8.5,4.4);baum(20,1.5,4);
-for(let y=-17.8;y<13;y+=.9){const o=add(g,new THREE.IcosahedronGeometry(.62,1),m.laub);o.position.set(c-.6,k.GEL+.45,-y);o.rotation.y=rnd()*6}
+baum(17.2,9.4,5);baum(-1.3,-8.7,4.6);baum(18.6,5.6,4.4);
+for(let y=b+.7;y<13;y+=.9){const o=add(g,new THREE.IcosahedronGeometry(.62,1),m.laub);o.position.set(c-.6,k.GEL+.45,-y);o.rotation.y=rnd()*6}
 for(let x=a+.6;x<c-.6;x+=.9){const o=add(g,new THREE.IcosahedronGeometry(.62,1),m.laub);o.position.set(x,k.GEL+.45,-b-.6);o.rotation.y=rnd()*6}}
+// Ideen in Klammern, mit eigenem Knopf
+G.spaeter=new THREE.Group();G.spaeter.visible=false;sc.add(G.spaeter);{const g=G.spaeter,s=HAUS.sp,gb=k.GEL,[a,b,c,d]=s.deck,[p,q,r,t]=s.pool,R=(t-q)/2,oval=o=>{const f=new THREE.Shape();f.absarc(r-R,-(q+R),R+o,-Math.PI/2,Math.PI/2);f.absarc(p+R,-(q+R),R+o,Math.PI/2,Math.PI*1.5);return f};
+kasten(g,a,b,gb,c,d,-.02,m.holz);for(const[o,h,f]of[[.18,.0,0xe6e3da],[0,.09,0x3fb4cf]]){const e=add(g,new THREE.ShapeGeometry(oval(o),24),new THREE.MeshStandardMaterial({color:f,roughness:.3}));e.rotation.x=Math.PI/2;e.material.side=THREE.DoubleSide;e.position.y=h}
+{const[a,b,c,d]=s.huette;kasten(g,a,b,gb,c,d,2.15,m.holz);kasten(g,a-.2,b-.2,2.15,c+.2,d+.35,2.3,m.rahmen);kasten(g,a+.35,d,0,a+1.95,d+.02,2,m.rahmen);kasten(g,a+.42,d+.01,.08,a+1.88,d+.03,1.93,m.glas)}{const[x,y,u]=s.eis,o=add(g,new THREE.CylinderGeometry(u,u,1,26),m.holz);o.position.set(x,gb+.5,-y)}
+const[A,B_,C,D]=s.anbau,o=new THREE.Mesh(new THREE.BoxGeometry(C-A,3.1,D-B_),new THREE.MeshBasicMaterial({color:0x35d6dd,transparent:true,opacity:.22,depthWrite:false}));o.position.set((A+C)/2+.01,gb+1.55,-(B_+D)/2);g.add(o);const l=new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry),new THREE.LineBasicMaterial({color:0x0c6f75}));l.position.copy(o.position);g.add(l)}
 // Planlinien am Boden
 {const F={WAND:0xe9eef0,FENSTER:0x35d6dd,TUER:0xf0dc4a,MOEBEL:0x71828d,TREPPE:0xff9d3d,MASS:0x4fd05a,HILFS:0x8fa1ac},by={};
 for(const p of blaetter[0].p){if(p.l==='TEXT')continue;const a=by[p.l]??=[];if(p.t==='poly'){const q=p.z?[...p.p,p.p[0]]:p.p;for(let i=1;i<q.length;i++)a.push(q[i-1][0],.02,-q[i-1][1],q[i][0],.02,-q[i][1])}else if(p.t==='dim')p.v?a.push(p.pos,.02,-p.a,p.pos,.02,-p.b,p.pos-.12,.02,-p.a,p.pos+.12,.02,-p.a,p.pos-.12,.02,-p.b,p.pos+.12,.02,-p.b):a.push(p.a,.02,-p.pos,p.b,.02,-p.pos,p.a,.02,-p.pos+.12,p.a,.02,-p.pos-.12,p.b,.02,-p.pos+.12,p.b,.02,-p.pos-.12)}
@@ -108,11 +114,11 @@ const NAMEN=[[18,'Grundriss zeichnen'],[36,'Erdgeschoss'],[46,'Garage'],[64,'Dec
 const grau=new THREE.Color(0xe4e6e6);const TM=[m.dach,m.holz,m.diele,m.gras,m.pflaster];
 const bau=()=>{const p=st.t/18;G.plan.visible=st.t<84;G.plan.children.forEach((o,i)=>{const f=Math.min(1,Math.max(0,p*1.6-i*.08));o.geometry.setDrawRange(0,2*Math.floor(o.userData.n*f/2))});
  hoch(G.eg,18,36);hoch(G.garage,36,44);G.gdach.visible=st.t>44&&!st.og;G.gdach.position.y=4*(1-teil(44,50));hoch(G.dg,48,64,k.H);const d=teil(66,82);G.dach.visible=st.t>66&&!st.dach&&!st.og;G.dach.position.y=9*(1-d);
- if(st.og)G.dg.visible=false;G.aussen.visible=st.t>84;G.mEG.visible=st.t>84;G.mDG.visible=st.t>84&&!st.og;const f=teil(84,96);G.aussen.position.y=-2*(1-f)-.0;
+ if(st.og)G.dg.visible=false;G.aussen.visible=st.t>84;G.spaeter.visible=st.t>99&&!!st.sp;G.mEG.visible=st.t>84;G.mDG.visible=st.t>84&&!st.og;const f=teil(84,96);G.aussen.position.y=-2*(1-f)-.0;
  const ab=st.abend&&st.t>90;sun.intensity=ab?.35:3.1;sun.color.set(ab?0x8fb0ff:0xfff0d8);hemi.intensity=ab?.5:1.7;lampen.forEach(l=>l.intensity=ab?14:0);m.glas.emissiveIntensity=ab?.9:0;
  const c=new THREE.Color(ab?0x131c2b:0x1b252d);if(!ab)c.lerp(new THREE.Color(0xbfd4df),f);sc.background=c;ren.toneMappingExposure=ab?1:.82;
  $('stand').textContent=NAMEN.find(q=>st.t<q[0])[1];$('stand').style.color=f>.5&&!ab?'#0c3a40':'';$('zeit').value=st.t;dirty=true};
-let dirty=true,sicht=true,fahrt=null;const POS=[[[-7.5,6.2,-23],[4,2.1,-3.8]],[[18.5,6.4,16.5],[4.4,2.2,-3.6]]];
+let dirty=true,sicht=true,fahrt=null;const POS=[[[-7.5,6.2,-23],[4,2.1,-3.8]],[[18.5,6.4,16.5],[4.4,2.2,-3.6]],[[27,15,25],[8.5,.5,1.5]]];
 const kamera=(i,x=0)=>{const[p,z]=POS[i],s=Math.max(1,1.5/cam.aspect);cam.position.set(...z).add(new THREE.Vector3(...p).sub(new THREE.Vector3(...z)).multiplyScalar(s));ctl.target.set(...z);sun.position.set(i?16:-9,17,i?14:-19);dirty=true};
 const gr=()=>{const w=el.clientWidth,h=el.clientHeight;ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();dirty=true};
 gr();kamera(0);bau();const ro=new ResizeObserver(gr);ro.observe(el);const io=new IntersectionObserver(e=>sicht=e[0].isIntersecting);io.observe(el);ctl.addEventListener('change',()=>dirty=true);
@@ -122,6 +128,7 @@ $('play').onclick=()=>{play=!play;if(play&&st.t>=100)st.t=0;st.dach=st.og=false;
 $('zeit').oninput=e=>{play=false;knopf();st.t=+e.target.value;bau()};
 const oben=()=>{const z=ctl.target;cam.position.set(z.x-2,Math.max(1,1.5/cam.aspect)*17,z.z+(st.seite?11:-11))};
 for(const i of['dach','og','abend'])$(i).onclick=()=>{st[i]=!st[i];if(i==='dach')st.og=false;if(i==='og')st.dach=false;play=false;knopf();if(st.t<100)st.t=100;for(const j of['dach','og','abend'])$(j).ariaPressed=st[j];if(i!=='abend')st[i]?oben():kamera(st.seite);bau()};
+$('spaeter').onclick=()=>{st.sp=!st.sp;$('spaeter').ariaPressed=st.sp;if(st.t<100)st.t=100;play=false;knopf();if(!st.dach&&!st.og){if(st.sp){st.seite=1;$('seite').textContent='Straßenseite'}kamera(st.sp?2:st.seite)}bau()};
 $('seite').onclick=()=>{st.seite=1-st.seite;$('seite').textContent=st.seite?'Straßenseite':'Gartenseite';kamera(st.seite);if(st.dach||st.og)oben()};
 window.HAUS3D={st,bau,bereit:true};
 }catch(err){console.error(err);$('stand').textContent='Das 3D-Modell braucht WebGL und kann in diesem Browser nicht gezeigt werden. Die Pläne stehen darunter.'}

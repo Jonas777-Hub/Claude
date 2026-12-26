@@ -1,9 +1,8 @@
 """Einrichtung: Raum, Was, Groesse (passend zum Plan), Anzahl, Preis guenstig, Preis mittel, zum Einzug noetig"""
 import vergleich
 LISTE=[
- ('Wohnen','Großes Ecksofa','257 × 297 cm, 95 cm tief',1,1099,1799,1),('Wohnen','Couchtisch','80 × 60 cm',1,50,160,0),('Wohnen','TV-Möbel','170 × 40 cm',1,90,280,0),('Wohnen','Fernseher','75 Zoll',1,799,1450,0),('Wohnen','Wandhalter für den Fernseher','bis 75 Zoll',1,30,90,0),('Wohnen','Polster und Kissen für das Sitzfenster','160 × 50 cm',1,80,220,0),('Wohnen','Teppich','160 × 230 cm',1,70,220,0),('Wohnen','Vorhänge mit Stange','für 2 Fenster',2,45,120,0),
+ ('Wohnen','Big Sofa zum Liegen','306 × 134 cm',1,1299,1899,1),('Wohnen','Große Hocker vor dem Sofa','120 × 120 cm',2,349,450,0),('Wohnen','Beistelltisch','45 cm rund',1,13,60,0),('Wohnen','TV-Möbel','170 × 40 cm',1,90,280,0),('Wohnen','Fernseher','75 Zoll',1,799,1450,0),('Wohnen','Wandhalter für den Fernseher','bis 75 Zoll',1,30,90,0),('Wohnen','Polster und Kissen für das Sitzfenster','160 × 50 cm',1,80,220,0),('Wohnen','Teppich','160 × 230 cm',1,70,220,0),('Wohnen','Vorhänge mit Stange','für 2 Fenster',2,45,120,0),
  ('Essen','Esstisch','180 × 90 cm',1,180,600,1),('Essen','Stühle','6 Stück passen an den Tisch',6,40,110,1),('Essen','Vorhang oder Plissee Terrassentür','240 × 225 cm',1,70,230,0),
- ('Küche','Kücheninsel','126 × 79 cm, 90 cm hoch',1,599,1500,0),('Küche','Hocker an der Insel','Sitzhöhe 63 cm',2,16,80,0),
  ('Küche','Töpfe, Pfannen, Geschirr, Besteck','Grundausstattung',1,200,450,1),('Küche','Wasserkocher, Toaster, Kaffeemaschine','',1,90,300,1),('Küche','Mülleimer mit Trennung','für den Unterschrank',1,35,100,1),
  ('Speisekammer','Regal über die ganze Wand','125 cm breit, 36 cm tief, 210 cm hoch',1,60,160,1),('Speisekammer','Körbe und Vorratsdosen','',1,40,90,0),
  ('Gäste-WC','Spiegel','40 × 60 cm',1,20,70,1),('Gäste-WC','Papierhalter, Bürste, Handtuchhaken','',1,25,70,1),
