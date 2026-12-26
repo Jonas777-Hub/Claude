@@ -1,8 +1,9 @@
 """Einrichtung: Raum, Was, Groesse (passend zum Plan), Anzahl, Preis guenstig, Preis mittel, zum Einzug noetig"""
 import vergleich
 LISTE=[
- ('Wohnen','Sofa, 2 bis 3 Sitze','höchstens 195 cm breit, 90 cm tief',1,450,1100,1),('Wohnen','Couchtisch','80 × 60 cm',1,50,160,0),('Wohnen','TV-Möbel','170 × 40 cm',1,90,280,0),('Wohnen','Fernseher','55 Zoll',1,380,750,0),('Wohnen','Sideboard an der Wand','bis 190 cm breit, 32 cm tief',1,130,380,0),('Wohnen','Polster und Kissen für das Sitzfenster','160 × 50 cm',1,80,220,0),('Wohnen','Teppich','160 × 230 cm',1,70,220,0),('Wohnen','Vorhänge mit Stange','für 2 Fenster',2,45,120,0),
+ ('Wohnen','Großes Ecksofa','257 × 297 cm, 95 cm tief',1,1099,1799,1),('Wohnen','Couchtisch','80 × 60 cm',1,50,160,0),('Wohnen','TV-Möbel','170 × 40 cm',1,90,280,0),('Wohnen','Fernseher','75 Zoll',1,799,1450,0),('Wohnen','Wandhalter für den Fernseher','bis 75 Zoll',1,30,90,0),('Wohnen','Polster und Kissen für das Sitzfenster','160 × 50 cm',1,80,220,0),('Wohnen','Teppich','160 × 230 cm',1,70,220,0),('Wohnen','Vorhänge mit Stange','für 2 Fenster',2,45,120,0),
  ('Essen','Esstisch','180 × 90 cm',1,180,600,1),('Essen','Stühle','6 Stück passen an den Tisch',6,40,110,1),('Essen','Vorhang oder Plissee Terrassentür','240 × 225 cm',1,70,230,0),
+ ('Küche','Kücheninsel','126 × 79 cm, 90 cm hoch',1,599,1500,0),('Küche','Hocker an der Insel','Sitzhöhe 63 cm',2,16,80,0),
  ('Küche','Töpfe, Pfannen, Geschirr, Besteck','Grundausstattung',1,200,450,1),('Küche','Wasserkocher, Toaster, Kaffeemaschine','',1,90,300,1),('Küche','Mülleimer mit Trennung','für den Unterschrank',1,35,100,1),
  ('Speisekammer','Regal über die ganze Wand','125 cm breit, 36 cm tief, 210 cm hoch',1,60,160,1),('Speisekammer','Körbe und Vorratsdosen','',1,40,90,0),
  ('Gäste-WC','Spiegel','40 × 60 cm',1,20,70,1),('Gäste-WC','Papierhalter, Bürste, Handtuchhaken','',1,25,70,1),
@@ -14,6 +15,6 @@ LISTE=[
  ('Flur mit Arbeitsplatz','Schreibtisch','bis 160 × 60 cm',1,90,300,0),('Flur mit Arbeitsplatz','Bürostuhl','',1,80,240,0),('Flur mit Arbeitsplatz','Regal','niedrig, unter der Schräge',1,50,150,0),
  ('Hauswirtschaft, Technik','Waschmaschine','60 × 60 cm',1,380,650,1),('Hauswirtschaft, Technik','Wärmepumpentrockner','60 × 60 cm, neben der Waschmaschine',1,420,700,0),('Hauswirtschaft, Technik','Arbeitsplatte über den Geräten und Wäschekorb','',1,50,90,0),
  ('Dachfenster','Verdunkelung innen','78 × 118 cm, 3 Schlafräume',3,60,110,0),
- ('Terrasse und Garage','Gartentisch mit 4 Stühlen','',1,220,650,0),('Terrasse und Garage','Garagenregal','',1,60,150,0),
+ ('Terrasse und Garage','Gartentisch mit 6 Stühlen','200 × 75 cm',1,643,1100,0),('Terrasse und Garage','Außenküche mit Gasgrill','292 × 61 cm',1,1000,2500,0),('Terrasse und Garage','Lounge-Ecke mit Tisch','',1,630,1250,0),('Terrasse und Garage','Feuerschale','80 cm',1,65,190,0),('Terrasse und Garage','Gartenbank','150 cm',1,180,250,0),('Terrasse und Garage','Garagenregal','',1,60,150,0),
  ('Fürs ganze Haus','Staubsauger, Putzsachen, Wäscheständer','',1,180,400,1),('Fürs ganze Haus','Kleinteile, Schrauben, Lieferung','rund 5 % der Möbel',1,300,700,1)]
 LISTE=vergleich.einr(LISTE)

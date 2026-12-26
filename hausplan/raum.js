@@ -66,9 +66,9 @@ async function beleuchten(){const a=abend?'abend':'an';await Promise.all(Object.
 async function laden(){let n=0;const f=()=>$('warten').textContent=`Haus wird geladen, ${Math.round(++n/3*100)} %`;await Promise.all(['eg','dg','ank'].map(z=>bereich(z,f)));draussen=aussen(HAUS,V,malen);sc.add(draussen.g);ren.shadowMap.needsUpdate=true;await beleuchten()}
 const mass=()=>{const w=el.clientWidth,h=el.clientHeight;ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();knoepfe()};
 // ---------- Raeume: Ebene, Standort, Drehung, Neigung, Flaeche fuer die Anzeige
-const RAUM=[['Diele',0,8.45,6.55,2.0,-.08,[4.295,4.44,9.135,7.135]],['Küche',0,1.55,4.75,-.02,-.2,[.365,4.44,2.765,7.135]],['Speis',0,3.05,4.9,-1.35,-.15,[2.88,4.44,4.18,5.72]],['Essen',0,3.95,3.6,2.35,-.2,[.365,.365,4.55,4.265]],['Wohnen',0,8.2,1.35,.95,-.14,[4.55,.365,9.135,4.265]],['WC',0,3.98,6.3,1.6,-.5,[2.88,5.835,4.18,7.135]],['Garage',0,-.55,2.1,.42,-.14,[-3.4,1,0,7.4]],
+const RAUM=[['Diele',0,8.45,6.55,2.0,-.08,[4.295,4.44,9.135,7.135]],['Küche',0,1.55,4.75,-.02,-.2,[.365,4.44,2.765,7.135]],['Speis',0,3.05,4.9,-1.35,-.15,[2.88,4.44,4.18,5.72]],['Essen',0,4.2,.85,.72,-.2,[.365,.365,4.55,4.265]],['Wohnen',0,8.2,1.35,.95,-.14,[4.55,.365,9.135,4.265]],['WC',0,3.98,6.3,1.6,-.5,[2.88,5.835,4.18,7.135]],['Garage',0,-.55,2.1,.42,-.14,[-3.4,1,0,7.4]],
  ['Flur',1,4.1,5.75,-1.4,-.12,[3.615,4.44,7.0,7.135]],['Schlafen',1,3.3,2.95,1.75,-.2,[.365,.365,3.72,4.265]],['Ankleide',1,4.25,1.75,-1.3,-.08,[3.835,.365,6.435,2.75]],['Bad',1,2.75,6.0,1.9,-.28,[.365,4.44,3.5,7.135]],['Basteln',1,6.85,3.85,-2.35,-.22,[6.55,.365,9.135,4.265]],['Technik',1,8.72,6.05,1.05,-.42,[7.115,5.505,9.135,7.135]],
- ['Terrasse',0,5.1,-2.0,1.25,-.12,TERR],['Garten',0,8.6,-13.2,.18,.02,[-3.5,-18.5,21.5,0]],['Vorgarten',0,9.6,12.6,2.62,.03,[-3.5,7.5,21.5,13.5]]];
+ ['Terrasse',0,6.4,-3.6,1.12,-.13,TERR],['Garten',0,8.6,-13.2,.18,.02,[-3.5,-18.5,21.5,0]],['Vorgarten',0,9.6,12.6,2.62,.03,[-3.5,7.5,21.5,13.5]]];
 const DRAUSSEN=['Terrasse','Garten','Vorgarten'];
 const NAH=[['Schrank',5.1,1.0,0,-.12],['Vitrine',5.1,1.12,-1.62,-.32],['Regal',4.85,1.7,-3.05,-.42],['Spiegel',4.75,1.72,-1.57,-.12]];
 const naechst=a=>{let d=a-P.yaw;return P.yaw+d-Math.round(d/2/Math.PI)*2*Math.PI},zeige=(e,x,y,a,p)=>nach(e,x,y,{blick:[a,p],folgen:true});

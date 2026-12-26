@@ -13,6 +13,7 @@ TAN = math.tan(math.radians(NEIG)); DACH = .42; UEB = .5; GEL = -.15
 GX, GY0, GH, GW = -3.5, 1.0, 2.75, .175                # Garage
 M0, M1 = 4.265, 4.44                                   # tragende Mittelwand
 ST = dict(x0=4.595, x1=8.235, y0=M1, y1=M1+.95, n=15)    # Treppe, Antritt Osten, Austritt Westen
+TER = (-.75,-4.3,8.3,0); UED = (.72,-4.0,7.78,0)          # Terrasse und Terrassendach 7,06 x 4 m
 PLOT = (-3.5, -18.5, 21.5, 13.5)                       # angenommen 25 x 32 m = 800 m2
 unter = lambda y: OKDG+KNIE+(min(y, T-y)-AW)*TAN       # Unterkante Dach
 ober = lambda y: unter(y)+DACH
@@ -41,8 +42,8 @@ WALLS = [  # am Ende optional Durchbrueche ohne Tuer: von, bis, unten, oben
 DFENSTER = [('S',1.6,2.4),('S',4.75,5.5),('S',7.2,8.0),('N',1.0,1.8),('N',5.8,6.6)]
 DFY = (.60, 1.55)
 ROOMS = [  # Geschoss, Name, x0,y0,x1,y1, Beschriftung x,y
- ('EG','Küche',X0,M1,2.765,Y1,1.56,5.95), ('EG','Speisekammer',2.88,M1,4.18,5.72,3.36,5.1), ('EG','Essen',X0,Y0,4.55,M0,2.5,3.45),
- ('EG','Wohnen',4.55,Y0,X1,M0,7.0,1.75), ('EG','Gäste-WC',2.88,5.835,4.18,Y1,3.8,6.4), ('EG','Diele',4.295,M1,X1,Y1,5.4,6.1),
+ ('EG','Küche',X0,M1,2.765,Y1,1.56,5.95), ('EG','Speisekammer',2.88,M1,4.18,5.72,3.36,5.1), ('EG','Essen',X0,Y0,4.55,M0,1.55,1.45),
+ ('EG','Wohnen',4.55,Y0,X1,M0,7.7,2.75), ('EG','Gäste-WC',2.88,5.835,4.18,Y1,3.8,6.4), ('EG','Diele',4.295,M1,X1,Y1,5.4,6.1),
  ('DG','Schlafzimmer',X0,Y0,3.72,M0,1.75,3.6), ('DG','Ankleide',3.835,Y0,6.435,2.75,5.1,1.92),
  ('DG','Bastelzimmer, später Kinderzimmer',6.55,Y0,X1,M0,7.9,2.9,[(5.015,2.865,6.55,M0)]),
  ('DG','Bad',X0,M1,3.50,Y1,2.3,5.85), ('DG','Hauswirtschaft, Technik',7.115,5.505,X1,Y1,8.25,6.15,[(8.35,M1,X1,5.505)]),
@@ -51,9 +52,10 @@ SHORT = {'Bastelzimmer, später Kinderzimmer':'Bastelzimmer', 'Gäste-WC':'WC', 
 # Moebel: Geschoss, Art, x0,y0,x1,y1, Hoehe
 MOEB = [
  ('EG','kueche',X0,5.5,X0+.6,Y1,.92),('EG','kueche',X0+.6,Y1-.6,2.165,Y1,.92),('EG','kueche',2.165,5.45,2.765,Y1,.92),
- ('EG','tisch',1.6,1.55,3.4,2.45,.75),*[('EG','stuhl',x,y,x+.42,y+.42,.45) for x in (1.7,2.29,2.88) for y in (1.07,2.51)],
- ('EG','sofa',4.69,2.25,5.59,4.2,.75),('EG','tisch',6.15,2.8,6.75,3.6,.4),('EG','schrank',8.72,1.5,X1,3.2,.45),('EG','bank',7.2,.12,8.8,.8,.45),
- ('EG','schrank',6.0,3.93,7.9,M0-.02,.9),('EG','schrank',3.8,M1+.02,4.16,5.7,2.1),
+ ('EG','kueche',1.25,2.55,2.51,3.34,.9),*[('EG','stuhl',x,2.17,x+.4,2.56,.63) for x in (1.42,1.95)],   # Kuecheninsel
+ ('EG','tisch',2.55,2.5,4.35,3.4,.75),*[('EG','stuhl',x,y,x+.42,y+.42,.45) for x in (2.68,3.24,3.80) for y in (2.02,3.46)],
+ ('EG','sofa',4.69,1.69,5.64,4.25,.75),('EG','sofa',5.64,3.30,7.66,4.25,.75),('EG','tisch',6.25,1.95,6.8,2.85,.4),('EG','schrank',8.72,1.5,X1,3.2,.45),('EG','bank',7.2,.12,8.8,.8,.45),
+ ('EG','schrank',3.8,M1+.02,4.16,5.7,2.1),
  ('EG','sanitaer',2.9,6.6,3.45,6.98,.42),('EG','sanitaer',3.0,5.85,3.4,6.1,.85),('EG','schrank',4.32,6.7,5.8,Y1-.02,2.0),
  ('EG','technik',4.62,M1+.02,5.5,5.36,1.6),
  ('DG','tv',3.66,2.36,3.72,3.33,.6),('DG','bett',X0+.03,1.3,X0+2.08,3.1,.5),('DG','schrank',3.86,2.155,4.86,2.735,2.36),('DG','schrank',4.862,2.155,5.862,2.735,2.36),('DG','schrank',5.864,2.155,6.364,2.735,2.36),('DG','schrank',6.0,.62,6.42,1.35,1.75),('DG','schrank',3.87,Y0+.01,5.34,Y0+.4,1.47),('DG','schrank',5.35,Y0+.01,5.77,Y0+.4,1.47),
@@ -63,6 +65,7 @@ MOEB = [
  ('DG','sanitaer',1.85,M1+.02,2.80,M1+.48,.85),('DG','sanitaer',2.45,6.55,2.83,Y1-.02,.42),
  ('DG','tisch',5.35,6.5,6.95,Y1-.02,.74),('DG','schrank',3.64,Y1-.29,4.86,Y1-.02,.74)]
 
+AUSSEN = [(-.68,-3.6,-.07,-.68),(1.2,-3.2,3.2,-2.4),*[(x,y,x+.42,y+.42) for x in (1.3,1.99,2.68) for y in (-3.66,-2.36)],(5.0,-1.15,7.5,-.4),(6.75,-3.0,7.5,-1.15),(5.2,-2.5,6.4,-1.8)]  # Aussenkueche, Tisch, Lounge
 BUDGET = 400000
 def rechtecke(r): return [tuple(r[2:6]),*(r[8] if len(r)>8 else [])]
 def flaeche(r):
@@ -92,7 +95,7 @@ de=lambda v,n=2: f'{v:.{n}f}'.replace('.',',')
 def orect(w,a,b):
     return {'S':(a,0,b,AW),'N':(a,T-AW,b,T),'W':(0,a,AW,b),'E':(B-AW,a,B,b)}[w]
 def grundriss(g):
-    s=Blatt(g.lower(),{'EG':'Erdgeschoss','DG':'Dachgeschoss'}[g],50)
+    s=Blatt(g.lower(),{'EG':'Erdgeschoss','DG':'Dachgeschoss'}[g],75 if g=='EG' else 50)
     ring=box(0,0,B,T)-box(X0,Y0,X1,Y1); w=[ring]+[box(*q[1:5]) for q in WALLS if q[0]==g]; cut=[]
     if g=='EG':
         w.append(box(GX,GY0,0,T)-box(GX+GW,GY0+GW,0,T-GW)); cut+=[box(GX+.4,T-GW,GX+2.9,T),box(GX+.6,GY0,GX+1.5,GY0+GW)]
@@ -147,12 +150,12 @@ def grundriss(g):
             nm=SHORT.get(r[1],r[1])
             s.text(r[6],r[7],nm,.17); s.text(r[6],r[7]-.24,de(flaeche(r),1)+' m²',.15)
     if g=='EG':
-        s.text(8.0,.9,'Sitzfenster',.11); s.dim([Y0,2.25,M0],4.35,True); s.text(5.75,5.47,'Hausanschluss unter der Treppe',.1)
+        s.text(8.0,.9,'Sitzfenster',.13); s.text(1.88,2.9,'Insel',.13); s.dim([Y0,2.25,M0],4.47,True); s.text(5.75,5.47,'Hausanschluss unter der Treppe',.1)
         s.line('HILFS',.5,M0,2.7,M0); s.line('HILFS',.5,M1,2.7,M1)
         s.text(GX/2-.1,4.0,'Garage',.17); s.text(GX/2-.1,3.76,de((-GX-GW)*(T-GY0-2*GW),1)+' m²',.15)
         s.line('TUER',GX+.4,T-GW/2,GX+2.9,T-GW/2); s.rect('MOEBEL',GX+.75,1.75,GX+2.55,6.2)
         s.line('TUER',GX+.6,GY0,GX+.6,GY0-.9); s.arc('TUER',GX+.6,GY0,.9,-90,0)
-        s.rect('HILFS',0.6,-2.6,5.6,-.02); s.text(3.1,-1.4,'Terrasse',.17); s.rect('HILFS',5.8,T+.02,7.3,T+1.0); s.text(6.55,T+.45,'Eingang',.15)
+        s.rect('HILFS',*TER[:3],-.02); s.rect('HILFS',*UED[:3],-.02); s.text(4.1,-1.0,'Terrasse',.17); s.text(4.1,-1.26,'Dach 7,06 × 4,00 m',.13); [s.rect('MOEBEL',*q) for q in AUSSEN]; s.rect('HILFS',5.8,T+.02,7.3,T+1.0); s.text(6.55,T+.45,'Eingang',.15)
     else:
         for y in (Y0+(2-KNIE)/TAN, Y1-(2-KNIE)/TAN): s.line('HILFS',X0,y,X1,y)
         s.text(8.6,Y0+(2-KNIE)/TAN+.06,'2,00 m Höhe',.1,'HILFS')
@@ -160,7 +163,7 @@ def grundriss(g):
             y0,y1=DFY if w=='S' else (T-DFY[1],T-DFY[0]); s.rect('FENSTER',a,y0,b,y1); s.line('FENSTER',a,y0,b,y1)
     fx=lambda w: sorted({0,B,*[v for o in OPEN if o[0]==g and o[1]==w for v in o[2:4]]})
     fy=lambda w: sorted({0,T,*[v for o in OPEN if o[0]==g and o[1]==w for v in o[2:4]]})
-    lo=GX if g=='EG' else 0; so=-2.9 if g=='EG' else -.6
+    lo=GX if g=='EG' else 0; so=-4.75 if g=='EG' else -.6
     if g=='EG': s.dim(fx('S'),so)
     s.dim([lo,0,B] if lo else [0,B],so-.55)
     if g=='EG': s.dim(fx('N'),T+1.2)
@@ -187,6 +190,9 @@ def ansicht(s,w,ox,oz):
             c,d=sorted((m(GX+.4,0),m(GX+2.9,0))); R('TUER',c,GEL,d,2.1)
             for k in range(1,5): s.line('TUER',*P(c,GEL+k*.45),*P(d,GEL+k*.45))
         else: R('TUER',GX+.6,GEL,GX+1.5,2.0)
+        if w=='S':                                               # Terrassendach
+            R('DACH',UED[0],2.35,UED[2],2.85)
+            for x in (UED[0],4.2,UED[2]-.1): R('DACH',x,GEL,x+.1,2.35)
         for q,a,b in DFENSTER:
             if q==w: a,b=sorted((m(a,0),m(b,0))); R('FENSTER',a,ober(DFY[0]),b,ober(DFY[1]))
     else:
@@ -194,6 +200,7 @@ def ansicht(s,w,ox,oz):
         s.poly('DACH',[P(-UEB,ober(-UEB)-DACH),P(-UEB,ober(-UEB)),P(T/2,FIRST),P(T+UEB,ober(-UEB)),P(T+UEB,ober(-UEB)-DACH),P(T/2,unter(T/2))])
         a,b=sorted((m(0,GY0),m(0,T)))
         if w=='W': R('WAND',a,GEL,b,GH)
+        s.poly('DACH',[P(m(0,0),2.75),P(m(0,0),2.87),P(m(0,UED[1]),2.45),P(m(0,UED[1]),2.33)]); a,b=sorted((m(0,UED[1]),m(0,UED[1]+.1))); R('DACH',a,GEL,b,2.33)
     for g,q,a,b,z0,z1,art in OPEN:
         if q!=w or art=='tuer': continue
         z=OKDG if g=='DG' else 0
@@ -201,8 +208,10 @@ def ansicht(s,w,ox,oz):
         if art!='haustuer' or 1: R(l,a+.08,z+z0+.08,b-.08,z+z1-.08)
         if b-a>1.2: s.line(l,*P((a+b)/2,z+z0),*P((a+b)/2,z+z1))
     lo,hi=(-3.9 if w=='S' else -.9),(B+3.9 if w=='N' else (B if w in'SN' else T)+.9)
+    if w=='W': hi=T+4.6
+    if w=='E': lo=-4.6
     s.line('BODEN',*P(lo,GEL),*P(hi,GEL))
-    kx=(B if w=='S' else B+3.5 if w=='N' else T)+1.1
+    kx=(B if w=='S' else B+3.5 if w=='N' else T+3.7 if w=='W' else T)+1.1
     for z,t in((FIRST,'First +'+de(FIRST)),(0,'±0,00')): s.kote(*P(kx,z),t)
     nm={'S':'Ansicht Süd (Garten)','N':'Ansicht Nord (Straße)','W':'Ansicht West (Garage)','E':'Ansicht Ost'}[w]
     s.text(*P((B if w in 'SN' else T)/2,-1.0),nm,.32)
@@ -226,10 +235,10 @@ def lageplan():
     s=Blatt('lageplan','Lageplan',200); a,b,c,d=PLOT
     s.rect('GRENZE',a,b,c,d); s.rect('WAND',0,0,B,T,True); s.rect('WAND',GX,GY0,0,T)
     s.rect('DACH',-.3,-UEB,B+.3,T+UEB); s.line('DACH',-.3,T/2,B+.3,T/2)
-    s.rect('HILFS',GX+.2,T,GX+3.2,d); s.rect('HILFS',5.8,T,7.3,d); s.rect('HILFS',0.6,-2.6,5.6,0)
+    s.rect('HILFS',GX+.2,T,GX+3.2,d); s.rect('HILFS',5.8,T,7.3,d); s.rect('HILFS',*TER)
     s.text(GX+1.7,10.3,'Zufahrt',.55,r=90); s.text(3.1,-2.0,'Terrasse',.55); s.text(9,-11,'Garten',.8); s.text(9,d+1.2,'Straße (Annahme)',.8); s.text(GX/2,3.8,'Garage',.55,r=90)
     s.text(15.6,7.2,'Grundstück 800 m²',.65); s.text(15.6,6.1,'Form 25 × 32 m angenommen',.45)
-    s.dim([a,c],b-1.6); s.dim([b,d],a-1.6,True); s.dim([GX,0,B,c],-5.2); s.dim([b,0,T,d],c+1.6,True)
+    s.dim([a,c],b-1.6); s.dim([b,d],a-1.6,True); s.dim([GX,0,B,c],-6.2); s.dim([b,0,T,d],c+1.6,True)
     s.poly('TEXT',[(18.4,9.2),(19,11.4),(19.6,9.2),(19,9.8)]); s.text(19,11.8,'N',.7)
     return s
 BLAETTER=[grundriss('EG'),grundriss('DG'),ansichten(),schnitt(),lageplan()]
@@ -266,7 +275,7 @@ def kosten():
       ('Rohbau und Dach',['Erdarbeiten','Bodenplatte','Mauerwerk','Decke und Treppe','Dach'],'Erdarbeiten, Bodenplatte, Wände, Decke, Treppe, Dach'),
       ('Fenster, Putz und Innenausbau',['Fenster und Türen','Außenputz','Dämmung und Trockenbau','Innenputz und Estrich','Böden und Fliesen','Malern'],'Dämmung, Böden, Fliesen und Malern machst du selbst'),
       ('Heizung, Sanitär, Elektrik',['Heizung und Sanitär','Elektrik'],'Leitungen, Dosen und Schalter machst du selbst'),
-      ('Garage und Außenanlagen',['Garage','Außenanlagen'],'Pflaster und Terrasse machst du selbst'),('Einbauküche',['Küche'],'selbst aufgebaut')]
+      ('Garage und Außenanlagen',['Garage','Außenanlagen'],'Terrasse mit Dach, Pflaster und Garten machst du selbst'),('Einbauküche',['Küche'],'selbst aufgebaut')]
     L=material.liste(sys.modules[__name__]); w=lambda x:x[2]*(x[4]+(0 if x[6] else x[5]))
     assert {x[0] for x in L}=={g for q in G for g in q[1]}
     k=[(n,round(sum(w(x) for x in L if x[0] in gs)),t) for n,gs,t in G]
@@ -321,7 +330,7 @@ def pdf():
     c.save()
 def web():
     k=dict(B=B,T=T,AW=AW,X0=X0,X1=X1,Y0=Y0,Y1=Y1,H=H_EG,OK=OKDG,KNIE=KNIE,TAN=TAN,DACH=DACH,UEB=UEB,GEL=GEL,GX=GX,GY0=GY0,GH=GH,GW=GW,ST=ST,PLOT=PLOT,FIRST=FIRST)
-    d=dict(k=k,open=OPEN,walls=WALLS,df=DFENSTER,dfy=DFY,moeb=MOEB,wfl=WFL,rooms=[[r[0],r[1],flaeche(r)] for r in ROOMS],kosten=kosten(),material=material.liste(sys.modules[__name__]),einr=einrichtung.LISTE,pax=einrichtung.vergleich.PAX,
+    d=dict(k=k,open=OPEN,walls=WALLS,df=DFENSTER,dfy=DFY,ter=TER,ued=UED,moeb=MOEB,wfl=WFL,rooms=[[r[0],r[1],flaeche(r)] for r in ROOMS],kosten=kosten(),material=material.liste(sys.modules[__name__]),einr=einrichtung.LISTE,pax=einrichtung.vergleich.PAX,
       blaetter=[dict(id=s.id,name=s.name,mst=s.mst,p=s.p) for s in BLAETTER])
     open('daten.js','w').write('window.HAUS='+json.dumps(d,ensure_ascii=False,separators=(',',':'))+';\n')
 if __name__=='__main__':

@@ -82,11 +82,13 @@ for(const[f,art,x0,y0,x1,y1,h]of moeb){const g=G['m'+f],z=f==='EG'?.007:k.OK+.00
  else if(art==='wanne'){K(x0,y0,0,x1,y1,h,m.weiss);K(x0+.1,y0+.1,h,x1-.1,y1-.1,h+.005,m.stoff)}
  else if(art==='dusche'){K(x0,y0,0,x1,y1,h,m.weiss);const o=K(x0,y1-.01,0,x1-.35,y1,2,m.glas);o.castShadow=false}
  else K(x0,y0,0,x1,y1,h,m.weiss)}
-{const o=kasten(G.mEG,k.X1-.06,1.65,.9,k.X1-.02,3.05,1.7,m.gummi)}
+{const o=kasten(G.mEG,k.X1-.06,1.5,.66,k.X1-.02,3.17,1.6,m.gummi)}
 // Aussen
-{const[a,b,c,d]=k.PLOT,g=G.aussen;kasten(g,a,b,k.GEL-.5,c,d,k.GEL,m.gras);kasten(g,k.GX+.2,k.T,k.GEL-.1,k.GX+3.2,d,k.GEL+.03,m.pflaster);kasten(g,5.8,k.T,k.GEL-.1,7.3,d,k.GEL+.03,m.pflaster);kasten(g,5.6,k.T,k.GEL,7.5,k.T+1.2,-.03,m.beton);kasten(g,0.6,-2.6,k.GEL-.1,5.6,0,-.03,m.holz);
+{const[a,b,c,d]=k.PLOT,g=G.aussen;kasten(g,a,b,k.GEL-.5,c,d,k.GEL,m.gras);kasten(g,k.GX+.2,k.T,k.GEL-.1,k.GX+3.2,d,k.GEL+.03,m.pflaster);kasten(g,5.8,k.T,k.GEL-.1,7.3,d,k.GEL+.03,m.pflaster);kasten(g,5.6,k.T,k.GEL,7.5,k.T+1.2,-.03,m.beton);{const[a,b,c]=HAUS.ter;kasten(g,a,b,k.GEL-.1,c,0,-.03,m.holz);const[u,v,w]=HAUS.ued;kasten(g,u,-.1,2.78,w,-.001,2.9,m.rahmen);kasten(g,u,v,2.3,w,v+.12,2.45,m.rahmen);for(const x of[u,4.2,w-.1])kasten(g,x,v,-.03,x+.1,v+.1,2.3,m.rahmen);
+for(const[h,y,q]of[...[0,1,2,3,4,5,6,7].map(i=>[.07,u+(w-u-.06)*i/7,m.rahmen]),[.02,0,m.glas]]){const o=add(g,new THREE.BoxGeometry(q===m.glas?w-u:.06,h,Math.hypot(4,.42)),q);o.position.set(q===m.glas?(u+w)/2:y+.03,q===m.glas?2.66:2.61,2);o.rotation.x=Math.atan(.42/4)}
+kasten(g,-.68,-3.6,-.03,-.07,-.68,.9,m.rahmen);kasten(g,5,-1.15,-.03,7.5,-.4,.4,m.weiss);kasten(g,6.75,-3,-.03,7.5,-1.15,.4,m.weiss);kasten(g,5,-.6,.4,7.5,-.4,.72,m.weiss);kasten(g,5.2,-2.5,.36,6.4,-1.8,.4,m.platte)}
 kasten(g,k.B+.35,5.9,k.GEL,k.B+.75,6.9,.75,m.weiss);const v=add(g,new THREE.CylinderGeometry(.32,.32,.03,28),m.rahmen);v.rotation.z=Math.PI/2;v.position.set(k.B+.76,.3,-6.4);
-kasten(g,2.2,-2.1,.65,3.8,-1.2,.7,m.platte);for(const x of[2.3,3.6])kasten(g,x,-1.7,-.03,x+.08,-1.6,.65,m.rahmen);
+kasten(g,1.2,-3.2,.65,3.2,-2.4,.7,m.platte);for(const x of[1.3,3.0])kasten(g,x,-2.85,-.03,x+.08,-2.75,.65,m.rahmen);
 const baum=(x,y,h)=>{const s=add(g,new THREE.CylinderGeometry(.09,.14,h*.5,8),m.stamm);s.position.set(x,k.GEL+h*.25,-y);for(let i=0;i<6;i++){const o=add(g,new THREE.IcosahedronGeometry(h*(.17+rnd()*.07),1),m.laub);o.position.set(x+(rnd()-.5)*h*.36,k.GEL+h*(.5+rnd()*.32),-(y+(rnd()-.5)*h*.36))}};
 baum(17,8.5,5);baum(3,-14.5,5.2);baum(-1.2,-8.5,4.4);baum(20,1.5,4);
 for(let y=-17.8;y<13;y+=.9){const o=add(g,new THREE.IcosahedronGeometry(.62,1),m.laub);o.position.set(c-.6,k.GEL+.45,-y);o.rotation.y=rnd()*6}
