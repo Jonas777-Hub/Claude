@@ -32,7 +32,7 @@ WALLS = [  # am Ende optional Durchbrueche ohne Tuer: von, bis, unten, oben
  ('EG',X0,M0,X1,M1,[(8.28,9.04,1,-1)],[(.50,3.00,0,2.25)]),   # tragend, Kuechenoeffnung mit Unterzug
  ('EG',3.065,M1,3.065+IW,Y1,[(4.48,5.24,1,0)]), ('EG',4.48,M1,4.48+IW,Y1,[(5.90,6.66,0,1)]),
  ('EG',3.18,5.72,4.48,5.72+IW,[]),                            # Speisekammer / Gaeste-WC
- ('EG',4.55,2.25,4.55+IW,M0,[],[(2.75,3.85,1.10,2.05)]),      # Raumteiler mit Durchblick
+ ('EG',4.55,2.25,4.55+IW,M0,[],[(2.60,3.60,1.10,2.05)]),      # Raumteiler mit Durchblick
  ('DG',X0,M0,X1,M1,[],[(3.87,4.58,0,2.05)]),                  # offener Durchgang in den Vorraum
  ('DG',3.50,M1,3.50+IW,Y1,[(5.60,6.36,1,1)]),                 # Bad / Flur
  ('DG',2.05,M1,2.15,5.40,[]),('DG',2.20,6.36,2.32,Y1,[]),      # Bad: Dusche / Waschtisch und Wanne / WC
@@ -52,8 +52,8 @@ ROOMS = [  # Geschoss, Name, x0,y0,x1,y1, Beschriftung x,y
 SHORT = {'Bastelzimmer, später Kinderzimmer':'Bastelzimmer', 'Gäste-WC':'WC', 'Speisekammer':'Speis', 'Hauswirtschaft, Technik':'Technik','Flur mit Arbeitsplatz':'Flur'}
 # Moebel: Geschoss, Art, x0,y0,x1,y1, Hoehe
 MOEB = [
- ('EG','kueche',X0,5.5,X0+.6,Y1,.92),('EG','kueche',X0+.6,Y1-.6,2.10,Y1,.92),('EG','kuehl',2.10,Y1-.73,3.01,Y1,1.79),
- ('EG','tisch',1.6,1.55,3.4,2.45,.75),*[('EG','stuhl',x,y,x+.42,y+.42,.45) for x in (1.7,2.29,2.88) for y in (1.07,2.51)],
+ ('EG','kueche',X0,5.5,X0+.6,Y1,.92),('EG','kueche',X0+.6,Y1-.6,3.065,Y1,.92),('EG','kueche',2.465,5.32,3.065,Y1-.6,.92),('EG','kuehl',3.04,M0-.73,3.95,M0,1.79),('EG','schrank',3.955,M0-.6,4.545,M0,2.3),
+ ('EG','tisch',1.6,1.40,3.4,2.30,.75),*[('EG','stuhl',x,y,x+.42,y+.42,.45) for x in (1.7,2.29,2.88) for y in (.92,2.36)],
  ('EG','sofa',4.70,3.28,6.34,4.23,.7),('EG','sofa',4.70,1.71,5.68,3.28,.7),('EG','hocker',6.055,2.395,6.505,2.845,.53),('EG','schrank',8.72,1.5,X1,3.2,.45),('EG','bank',7.2,.12,8.8,.8,.45),
  ('EG','schrank',4.08,M1+.02,4.475,5.715,2.1),('EG','schrank',3.19,5.32,4.075,5.715,2.1),
  ('EG','sanitaer',3.2,6.6,3.75,6.98,.42),('EG','sanitaer',3.3,5.85,3.7,6.1,.85),('EG','schrank',4.62,6.7,5.92,Y1-.02,2.0),
@@ -243,14 +243,14 @@ def lageplan():
     s.rect('DACH',-.3,-UEB,B+.3,T+UEB); s.line('DACH',-.3,T/2,B+.3,T/2)
     s.rect('HILFS',GX+.2,T,GX+3.2,d); s.rect('HILFS',5.8,T,7.3,d); s.rect('HILFS',*TER)
     s.text(GX+1.7,10.3,'Zufahrt',.55,r=90); s.text(3.1,-2.0,'Terrasse',.55); s.text(3.2,-7.8,'Garten',.8);
-    p=spaeter; s.rect('HILFS',*p.DECK); s.rect('WAND',*p.HUETTE); s.rect('HILFS',*p.ANBAU)              # Ideen in Klammern
+    p=spaeter; s.rect('HILFS',*p.DECK); s.rect('WAND',*p.HUETTE); s.rect('WAND',*p.SCHUPPEN); s.line('TUER',p.SCHUPPEN[0],p.STUER[0],p.SCHUPPEN[0],p.STUER[1]); s.text((p.SCHUPPEN[0]+p.SCHUPPEN[2])/2,(p.SCHUPPEN[1]+p.SCHUPPEN[3])/2,'Geräte',.42,r=90); s.rect('HILFS',*p.ANBAU)              # Ideen in Klammern
     x0,y0,x1,y1=p.POOL; r=(y1-y0)/2; s.poly('HILFS',[(x1-r+r*math.cos(math.radians(a-90)),y0+r+r*math.sin(math.radians(a-90))) for a in range(0,181,12)]+[(x0+r+r*math.cos(math.radians(a+90)),y0+r+r*math.sin(math.radians(a+90))) for a in range(0,181,12)])
-    l,r=wegrand(p.WEG,p.WEGB); s.poly('WAND',l+r[::-1]); s.text(12.2,-8.15,'Weg',.4)
+    l,r=wegrand(p.WEG,p.WEGB); s.poly('WAND',l+r[::-1]); l,r=wegrand(p.WEG2,p.WEGB); s.poly('WAND',l+r[::-1]); s.text(12.2,-8.15,'Weg',.4)
     e=.12; s.line('MOEBEL',a+e,b+e,c-e,b+e); s.line('MOEBEL',c-e,b+e,c-e,d-e); s.line('MOEBEL',a+e,b+e,a+e,GY0); s.line('MOEBEL',a+e,T,a+e,d-e)       # Zaun
     for u,v in ((p.ZUFAHRT[1],p.TOR[0]),(p.TOR[1],c-e)): s.line('MOEBEL',u,d-e,v,d-e)
     s.line('TUER',p.TOR[0],d-e,p.TOR[0]+.5,d-e-.85); s.text(12.5,d-.75,'Zaun 80 cm hoch, mit Tor',.42)
     s.text(13.7,-5.2,'(Pool)',.6); s.text(17.4,-8.75,'Hütte',.55); s.text(17.4,-9.45,'Sauna und',.4); s.text(17.4,-10.0,'Whirlpool',.4); s.text(12,2.9,'(Anbau)',.6); s.text(12,2.1,'(später)',.42); s.text(9,d+1.2,'Straße (Annahme)',.8); s.text(GX/2,3.8,'Garage',.55,r=90)
-    s.text(14.3,9.2,'Grundstück 600 m²',.65); s.text(14.3,8.1,'Form 24 × 25 m angenommen',.45)
+    s.text(3.2,-9.4,'Grundstück 600 m²',.65); s.text(3.2,-10.5,'Form 24 × 25 m angenommen',.45)
     s.dim([a,c],b-2.6); s.dim([b,d],a-1.6,True); s.dim([GX,0,B,c],b-1.2); s.dim([b,0,T,d],c+1.6,True)
     s.poly('TEXT',[(18.4,9.2),(19,11.4),(19.6,9.2),(19,9.8)]); s.text(19,11.8,'N',.7)
     return s
@@ -288,7 +288,7 @@ def kosten():
       ('Rohbau und Dach',['Erdarbeiten','Bodenplatte','Mauerwerk','Decke und Treppe','Dach'],'Erdarbeiten, Bodenplatte, Wände, Decke, Treppe, Dach'),
       ('Fenster, Putz und Innenausbau',['Fenster und Türen','Außenputz','Dämmung und Trockenbau','Innenputz und Estrich','Böden und Fliesen','Malern'],'Dämmung, Böden, Fliesen und Malern machst du selbst'),
       ('Heizung, Sanitär, Elektrik',['Heizung und Sanitär','Elektrik'],'Leitungen, Dosen und Schalter machst du selbst'),
-      ('Garage und Garten',['Garage','Außenanlagen'],'Terrasse mit Dach, Pflaster, Weg zur Hütte und Garten machst du selbst'),('Zaun und Licht draußen',['Zaun','Außenlicht'],'Zaun rundherum mit Tor, Lichtbänder und Strahler, alles selbst'),('Küche mit großem Kühlschrank',['Küche'],'selbst aufgebaut'),('Hütte mit Sauna und Whirlpool',['Gartenhütte'],'mit Mini-Kühlschrank, selbst aufgebaut, Strom macht der Elektriker')]
+      ('Garage und Garten',['Garage','Außenanlagen'],'Terrasse mit Dach, Pflaster, Weg zur Hütte und Garten machst du selbst'),('Zaun und Licht draußen',['Zaun','Außenlicht'],'Zaun rundherum mit Tor, Lichtbänder und Strahler, alles selbst'),('Küche mit großem Kühlschrank',['Küche'],'selbst aufgebaut'),('Hütte mit Sauna und Whirlpool',['Gartenhütte'],'mit Mini-Kühlschrank, selbst aufgebaut, Strom macht der Elektriker'),('Gerätehütte und Mähroboter',['Gerätehütte'],'für Fahrräder, Schneefräse und Werkzeug, selbst aufgebaut')]
     L=material.liste(sys.modules[__name__]); w=lambda x:x[2]*(x[4]+(0 if x[6] else x[5]))
     assert {x[0] for x in L}=={g for q in G for g in q[1]}
     k=[(n,round(sum(w(x) for x in L if x[0] in gs)),t) for n,gs,t in G]
@@ -314,8 +314,8 @@ def pdf():
     for n_,v in spaeter.summen().items(): y-=6.5*mm; c.drawString(x,y,f'({n_})'); c.drawRightString(W-20*mm,y,f'({v:,.0f} €)'.replace(',','.'))
     y=101*mm; c.setFont('Helvetica-Bold',14); c.drawString(20*mm,y,'Kosten, grob geschätzt')
     for a,b,t in kosten():
-        y-=6.5*mm; c.setFont('Helvetica',10.5); c.drawString(20*mm,y,a); c.drawRightString(122*mm,y,f'{b:,.0f} €'.replace(',','.')); c.setFillGray(.35); c.setFont('Helvetica',9.5); c.drawString(128*mm,y,t); c.setFillGray(0)
-    y-=9*mm; c.setFont('Helvetica-Bold',11); c.drawString(20*mm,y,'Zusammen'); c.drawRightString(122*mm,y,'400.000 €'); c.showPage()
+        y-=5.6*mm; c.setFont('Helvetica',10.5); c.drawString(20*mm,y,a); c.drawRightString(122*mm,y,f'{b:,.0f} €'.replace(',','.')); c.setFillGray(.35); c.setFont('Helvetica',9.5); c.drawString(128*mm,y,t); c.setFillGray(0)
+    y-=7.5*mm; c.setFont('Helvetica-Bold',11); c.drawString(20*mm,y,'Zusammen'); c.drawRightString(122*mm,y,'400.000 €'); c.showPage()
     for i,s in enumerate(BLAETTER):
         k=1000/s.mst*mm; xs,ys=[],[]
         for p in s.p:

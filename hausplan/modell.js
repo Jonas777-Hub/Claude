@@ -92,16 +92,17 @@ kasten(g,-.68,-3.6,-.03,-.07,-.68,.9,m.rahmen);kasten(g,5,-1.15,-.03,7.5,-.4,.4,
 kasten(g,k.B+.35,6.4,k.GEL,k.B+.75,7.4,.75,m.weiss);const v=add(g,new THREE.CylinderGeometry(.32,.32,.03,28),m.rahmen);v.rotation.z=Math.PI/2;v.position.set(k.B+.76,.3,-6.9);
 kasten(g,1.2,-3.2,.65,3.2,-2.4,.7,m.platte);for(const x of[1.3,3.0])kasten(g,x,-2.85,-.03,x+.08,-2.75,.65,m.rahmen);
 const baum=(x,y,h)=>{const s=add(g,new THREE.CylinderGeometry(.09,.14,h*.5,8),m.stamm);s.position.set(x,k.GEL+h*.25,-y);for(let i=0;i<6;i++){const o=add(g,new THREE.IcosahedronGeometry(h*(.17+rnd()*.07),1),m.laub);o.position.set(x+(rnd()-.5)*h*.36,k.GEL+h*(.5+rnd()*.32),-(y+(rnd()-.5)*h*.36))}};
-baum(17.2,9.4,5);baum(-1.3,-8.7,4.6);baum(18.6,5.6,4.4);
+baum(17.2,9.4,5);baum(-1.3,-8.7,4.6);baum(18.9,-.6,4.4);
 for(let y=b+.7;y<13;y+=.9){const o=add(g,new THREE.IcosahedronGeometry(.62,1),m.laub);o.position.set(c-.6,k.GEL+.45,-y);o.rotation.y=rnd()*6}
 for(let x=a+.6;x<c-.6;x+=.9){const o=add(g,new THREE.IcosahedronGeometry(.62,1),m.laub);o.position.set(x,k.GEL+.45,-b-.6);o.rotation.y=rnd()*6}}
 // Weg zur Huette und Zaun mit Tor
-{const g=G.aussen,s=HAUS.sp,[a,b,c,d]=k.PLOT,w=s.weg;for(let i=1;i<w.length;i++){const[x,y]=w[i-1],[X,Y]=w[i],o=add(g,new THREE.BoxGeometry(Math.hypot(X-x,Y-y)+.25,.06,s.wegb),m.pflaster);o.position.set((x+X)/2,k.GEL+.01+i*.0006,-(y+Y)/2);o.rotation.y=Math.atan2(Y-y,X-x)}
+{const g=G.aussen,s=HAUS.sp,[a,b,c,d]=k.PLOT;for(const w of[s.weg,s.weg2])for(let i=1;i<w.length;i++){const[x,y]=w[i-1],[X,Y]=w[i],o=add(g,new THREE.BoxGeometry(Math.hypot(X-x,Y-y)+.25,.06,s.wegb),m.pflaster);o.position.set((x+X)/2,k.GEL+.01+i*.0006,-(y+Y)/2);o.rotation.y=Math.atan2(Y-y,X-x)}
 const z=(x0,y0,x1,y1)=>{const l=Math.hypot(x1-x0,y1-y0),n=Math.round(l/2)||1,q=x0!==x1,t=.015;for(let i=0;i<=n;i++){const x=x0+(x1-x0)*i/n,y=y0+(y1-y0)*i/n;kasten(g,x-.03,y-.03,k.GEL,x+.03,y+.03,k.GEL+s.zaunh+.05,m.rahmen)}for(let i=0;i<5;i++){const h=k.GEL+.06+i*.18;q?kasten(g,x0,y0-t,h,x1,y0+t,h+.025,m.rahmen):kasten(g,x0-t,y0,h,x0+t,y1,h+.025,m.rahmen)}},e=.05;
 z(a+e,b+e,c-e,b+e);z(c-e,b+e,c-e,d-e);z(a+e,b+e,a+e,k.GY0-.1);z(a+e,k.T+.1,a+e,d-e);z(s.zufahrt[1]+.1,d-e,s.tor[0],d-e);z(s.tor[0],d-e,s.tor[1],d-e);z(s.tor[1],d-e,c-e,d-e)}
 // Ideen in Klammern, mit eigenem Knopf
 G.spaeter=new THREE.Group();G.spaeter.visible=false;sc.add(G.spaeter);{const g=G.spaeter,s=HAUS.sp,gb=k.GEL,[a,b,c,d]=s.deck,[p,q,r,t]=s.pool,R=(t-q)/2,oval=o=>{const f=new THREE.Shape();f.absarc(r-R,-(q+R),R+o,-Math.PI/2,Math.PI/2);f.absarc(p+R,-(q+R),R+o,Math.PI/2,Math.PI*1.5);return f};
 kasten(g,a,b,gb,c,d,-.02,m.holz);for(const[o,h,f]of[[.18,.0,0xe6e3da],[0,.09,0x3fb4cf]]){const e=add(g,new THREE.ShapeGeometry(oval(o),24),new THREE.MeshStandardMaterial({color:f,roughness:.3}));e.rotation.x=Math.PI/2;e.material.side=THREE.DoubleSide;e.position.y=h}
+{const g=G.aussen,[a,b,c,d]=s.schuppen;kasten(g,a,b,gb,c,d,2.05,m.holz);kasten(g,a-.3,b-.15,2.05,c+.15,d+.15,2.18,m.rahmen);kasten(g,a-.02,s.stuer[0],gb+.05,a,s.stuer[1],1.88,m.rahmen)}
 {const g=G.aussen,[a,b,c,d]=s.huette;kasten(g,a,b,gb,c,d,2.15,m.holz);kasten(g,a-.2,b-.2,2.15,c+.2,d+.35,2.3,m.rahmen);kasten(g,a+.35,d,0,a+1.95,d+.02,2,m.rahmen);kasten(g,a+.42,d+.01,.08,a+1.88,d+.03,1.93,m.glas);kasten(g,a+2.45,d,.95,c-.35,d+.03,2,m.glas)}
 const[A,B_,C,D]=s.anbau,o=new THREE.Mesh(new THREE.BoxGeometry(C-A,3.1,D-B_),new THREE.MeshBasicMaterial({color:0x35d6dd,transparent:true,opacity:.22,depthWrite:false}));o.position.set((A+C)/2+.01,gb+1.55,-(B_+D)/2);g.add(o);const l=new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry),new THREE.LineBasicMaterial({color:0x0c6f75}));l.position.copy(o.position);g.add(l)}
 // Planlinien am Boden

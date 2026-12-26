@@ -5,8 +5,11 @@ WFL_ANBAU=24
 # Weg von der Terrasse zur Huette: Mittellinie, 1,20 m breit, laeuft suedlich am Platz fuer den Pool vorbei. Zaun: ganze Grenze ohne Garage, Zufahrt offen, Tor am Hausweg
 WEG=[(6.9,-4.25),(7.55,-5.15),(8.75,-6.35),(10.3,-7.45),(12.2,-8.0),(13.6,-7.85),(14.7,-7.32),(15.6,-6.92),(16.55,-6.9)]; WEGB=1.2
 TOR=(6.05,7.05); ZUFAHRT=(-3.3,-.3); ZAUNH=.8
+# Geraetehuette links neben dem Haus (von der Strasse gesehen), hinter der Hausfront. Pflasterweg vom Gartentor, Klappe fuer den Maehroboter zum Rasen
+SCHUPPEN=(16.0,4.4,18.5,7.4); STUER=(5.1,6.69); KLAPPE=(4.75,5.35)
+WEG2=[(7.2,10.0),(9.2,9.7),(11.2,8.9),(13.2,7.5),(14.7,6.5),(15.4,6.0)]
 WHIRL=(HUETTE[0]+.1,HUETTE[1]+.1,HUETTE[0]+1.5,HUETTE[1]+2.0)               # Huette mit Sauna und Whirlpool ist im Budget
-LAGE=dict(whirl=WHIRL,weg=WEG,wegb=WEGB,tor=TOR,zufahrt=ZUFAHRT,zaunh=ZAUNH,pool=POOL,deck=DECK,huette=HUETTE,anbau=ANBAU,tuer=TUER)
+LAGE=dict(weg2=WEG2,schuppen=SCHUPPEN,stuer=STUER,klappe=KLAPPE,whirl=WHIRL,weg=WEG,wegb=WEGB,tor=TOR,zufahrt=ZUFAHRT,zaunh=ZAUNH,pool=POOL,deck=DECK,huette=HUETTE,anbau=ANBAU,tuer=TUER)
 LISTE=[
  ('Pool','Becken 7 × 3,5 m, 1,50 m tief, mit Filter',2399,'Stahlwand, zum Einlassen in den Boden',[('Planet Pool',2399,'https://www.planet-pool.de/stahlwandpool-oval-exklusiv-700x350x150-cm-stahl-0-8-mm-weiss-folie-0-6-mm-blau-einhaengebiese/501010248VS',''),('OBI, Summer Fun Florida',3399,'https://www.obi.de/p/6712970/summer-fun-stahlwand-pool-set-florida-einbaubecken-ovalf-700x350x150cm','zuletzt für 2.529 €')]),
  ('Pool','Grube, Betonboden und Stützwände',4500,'geschätzt, mit viel Eigenleistung',[]),
