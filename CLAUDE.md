@@ -22,4 +22,4 @@ Rundflug: Wegpunkte in `flug.js`, nach Änderungen am Grundriss oder an Möbeln 
 
 - Licht nur neu rechnen, wenn sich im Haus etwas ändert, und nur die betroffenen Bereiche. Garten, Hütte, Zaun, Außenlicht, Texte und Preise brauchen kein neues Licht.
 - Erst eine schnelle Vorschau zeigen (`haus_innen.py` mit 1100 8), Rückmeldung abwarten, dann einmal in voller Qualität (2048 56) rechnen.
-- Bei der nächsten größeren Änderung im Haus: Lichtkarten pro Raum statt pro Stockwerk einbauen.
+- Erdgeschoss: eine Lichtkarte je Raum (`eg_kueche`, `eg_speis`, `eg_wc`, `eg_essen`, `eg_wohnen`, `eg_diele`, Liste `EG_` in `haus_innen.py`, `BEREICHE` in `raum.js`). Nur den geänderten Raum rechnen, z. B. `nur=eg_kueche`. Das Obergeschoss bei der nächsten Änderung dort genauso aufteilen.
