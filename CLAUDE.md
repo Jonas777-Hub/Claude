@@ -8,4 +8,7 @@
 Hausplan: `hausplan/haus.py` erzeugt daten.js, hausplan.dxf, hausplan.pdf und materialliste.xlsx. Shoppreise stehen in `hausplan/vergleich.py`.
 Rundgang: `haus_innen.py` + `haus_moebel.py` (Blender) schreiben haus_*.json und licht_*.jpg, `raum.js` zeigt sie. Nach Änderungen am Grundriss neu rechnen.
 Garten und Haus von außen: `garten.js` (Garten und Terrasse stehen in den Listen, bei Änderungen Mengen in `material.py` anpassen).
-Ideen in Klammern (Anbau, Pool, Hütte, Sauna, Kältebecken): `hausplan/spaeter.py`, zählen nie in die Summe. Bauplatz ca. 600 m², Form 24 × 25 m angenommen.
+Hütte mit Sauna und Whirlpool zählen zum Budget (`material.py`).
+Ideen in Klammern (Anbau, Pool, Kältebecken): `hausplan/spaeter.py`, zählen nie in die Summe. Bauplatz ca. 600 m², Form 24 × 25 m angenommen.
+LED-Bänder: `licht.py`. Antippen im Rundgang zeigt Preis und Shops: `dinge.py`, Namen kommen aus `N('…')` in den Blender-Dateien und `N_('…')` in `garten.js`. Neue Dinge immer mit bis zu 3 echten Angeboten eintragen.
+Rundflug: Wegpunkte in `flug.js`, nach Änderungen am Grundriss oder an Möbeln prüfen, dass der Weg frei ist.

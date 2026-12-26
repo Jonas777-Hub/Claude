@@ -123,33 +123,62 @@ def waschmaschine(w,t,h=.85):
     K(0,.02,0,w,t,h,WEISS,0); K(.003,0,.03,w-.003,.02,h-.003,WEISS,0); K(.03,-.002,h-.1,w-.2,0,h-.03,M('Lack',(.6,.6,.6)),0); c=w/2
     for r,y,m in((.17,-.03,CHROM),(.135,-.034,M('Glanz',(.02,.025,.03)))): loft([[(c+r*math.cos(2*pi*i/28),e,h*.46+r*math.sin(2*pi*i/28)) for i in range(28)] for e in(0,y)],m,0)
     loft([[(w-.12+.026*math.cos(2*pi*i/16),e,h-.065+.026*math.sin(2*pi*i/16)) for i in range(16)] for e in(0,-.02)],CHROM,0)
+def lichtband(a,b,ri,e,tag=.12,sicht=True,breit=.012,c=None):
+    """LED-Band von a nach b, leuchtet in Richtung ri; e = Leistung je Meter am Abend"""
+    a,b=Vector(a),Vector(b); l=(b-a).length; X=(b-a)/l; Zz=-(Vector(ri)-X*Vector(ri).dot(X)).normalized(); Yy=Zz.cross(X); m=(a+b)/2
+    q=bpy.data.lights.new('l','AREA'); q.shape='RECTANGLE'; q.size=l; q.size_y=breit; q.color=c or (1,.77,.52); o=bpy.data.objects.new('l',q); o.matrix_world=Matrix.Translation(m+Vector((0,0,DZ))-Zz*.004)@Matrix((X,Yy,Zz)).transposed().to_4x4(); sc.collection.objects.link(o); LICHT.append((o,e*l*tag if DZ or a.z>1.4 else 0,e*l))
+    if sicht: s_=breit/2; obj('led',[tuple(a+X*u*l+Yy*v*s_) for u,v in((0,-1),(1,-1),(1,1),(0,1))],[(0,1,2,3)],LEDB if c is BLAUL else LEDW if c is WEISSL else LEDM)
+LEDM=led((1,.80,.56),.4); BLAUL=(.06,.26,1); WEISSL=(.93,.96,1); LEDB=led((.10,.42,1),.4); LEDW=led((.95,.98,1),.4)
+def vouten(g):
+    """Lichtleisten an der Wand, nach oben offen. Ein Teil des Lichts kommt aus dem Band, der Rest als Widerschein von der Decke"""
+    for g_,ax,c,s0,s1,z,n,*fa in D['voute']:
+        if g_!=g: continue
+        fa=BLAUL if fa else None; hoch=z>2; e=(6.5 if hoch else 5)*(1.5 if fa else 1); tag=0 if fa else .1
+        P=lambda u0,u1,z0,z1,m:K(*((s0,min(c+n*u0,c+n*u1),z0,s1,max(c+n*u0,c+n*u1),z1) if ax=='x' else (min(c+n*u0,c+n*u1),s0,z0,max(c+n*u0,c+n*u1),s1,z1)),m,0)
+        m_=ANTHR if fa else WEISS; P(.001,.085,z-.015,z,m_); P(.075,.085,z,z+.045,m_); q=c+n*.04; A=(s0+.03,q,z+.012) if ax=='x' else (q,s0+.03,z+.012); E=(s1-.03,q,z+.012) if ax=='x' else (q,s1-.03,z+.012)
+        lichtband(A,E,(0,n*.25,1) if ax=='x' else (n*.25,0,1),e*.22,tag,c=fa)
+        u=.27; q=c+n*u; zz=H-.01 if hoch else KN+u*TAN-.012; ri=(0,0,-1) if hoch else (0,n*.574,-.819)
+        A=(s0+.05,q,zz) if ax=='x' else (q,s0+.05,zz); E=(s1-.05,q,zz) if ax=='x' else (q,s1-.05,zz); lichtband(A,E,ri,e*.62,tag,sicht=False,breit=.34,c=fa)
+def kuehlschrank(w,t,h=1.79):
+    """Side-by-Side: links gefrieren mit Eisspender, rechts kuehlen"""
+    ST_=M('Metall',(.135,.14,.145)); K(0,.06,.02,w,t,h,M('Schwarz',(.05,.052,.055)),0); K(.02,.04,0,w-.02,.08,.05,SCHW,0); m=.40
+    for a,b in((.002,m-.002),(m+.002,w-.002)): K(a,0,.05,b,.055,h,ST_,.006)
+    for x in(m-.045,m+.03): K(x,-.05,.62,x+.016,-.032,1.52,CHROM,.003); [K(x,-.034,z,x+.016,0,z+.03,CHROM,0) for z in(.64,1.47)]
+    G=M('Glanz',(.012,.013,.016)); K(.075,-.004,.98,.30,0,1.42,G,0); K(.10,-.005,1.0,.275,-.003,1.27,M('Schwarz',(.03,.031,.034)),0); K(.10,-.022,.995,.275,-.003,1.01,CHROM,0)        # Eis- und Wasserspender
+    for x in(.145,.215): K(x-.018,-.018,1.14,x+.018,-.005,1.24,M('Lack',(.30,.31,.32)),0)
+    K(.11,-.0055,1.262,.265,-.0045,1.268,led((.75,.9,1),2),0); K(.13,-.0055,1.35,.245,-.0045,1.356,led((.6,.85,1),1.2),0)
+glas_grau=W['glas'](.42); FARBE[glas_grau.name]=('Glas',(.1,.1,.1))
 # ================= Erdgeschoss
 n0=neu()
 for (g,n),p in RAEUME.items():
     if g=='EG': raum(g,p,WANDM,EICHE if n=='essen' else FLIESE,{('y',4.665):AKZENT} if n=='essen' else {('x',5.835):AKZENT,('x',Y1):AKZENT} if n=='wc' else {})
 for o in OEFF['EG']: laibung(o,'EG')
 for f,w_,a,b,z0,z1,art in OPEN:
+    N({'haustuer':'haustuer','schiebe':'terrassentuer'}.get(art,'fenster'))
     if f=='EG': fenster(f,w_,a,b,z0,z1,art)
 for q_ in WALLS:
+    N('innentuer')
     if q_[0]=='EG': [tuer(q_,d,'EG') for d in q_[5]]
 # Tuer Kueche zur Garage, offen in die Garage
-tuer(['EG',0,0,AW,T],[4.55,5.43,1,-1],'EG')
+N('garagentuer'); tuer(['EG',0,0,AW,T],[4.55,5.43,1,-1],'EG')
 # Kueche: U-Form
+N('kueche')
 ort((X0,5.5,X0+.6,Y1),'E',lambda w,t:unterschraenke(w,t,[(.6,3),(.6,'ofen'),(.435,'blind')]))
-ort((X0+.6,Y1-.6,2.165,Y1),'S',lambda w,t:unterschraenke(w,t,[(.6,1),(.6,1)]))
-ort((2.165,5.45,2.765,Y1),'W',lambda w,t:unterschraenke(w,t,[(.6,'blind'),(.485,3),(.6,1)]))
-for a in((X0,5.49,X0+.62,Y1),(X0+.62,Y1-.62,2.145,Y1),(2.145,5.44,2.765,Y1)): K(a[0],a[1],.88,a[2],a[3],.92,HOLZ,0)
-ort((X0,5.5,X0+.35,Y1),'E',lambda w,t:oberschraenke(w,t,3)); ort((2.415,5.45,2.765,Y1),'W',lambda w,t:oberschraenke(w,t,3))
-K(X0+.001,5.5,.92,X0+.012,Y1,1.45,BADFL,0); K(2.753,5.45,.92,2.764,Y1,1.45,BADFL,0); K(X0+.012,Y1-.012,.92,2.753,Y1-.001,1.29,BADFL,0)
-K(X0+.05,6.11,.921,X0+.56,6.69,.926,M('Glanz',(.012,.012,.014)),0)                 # Kochfeld
-rund(X0+.2,6.26,.927,1.06,.1,M('Metall',(.45,.46,.47))); rund(X0+.2,6.26,1.06,1.067,.103,M('Metall',(.45,.46,.47))); rund(X0+.2,6.26,1.067,1.09,.014,SCHW); rund(X0+.4,6.52,.927,.985,.13,SCHW,.14); K(X0+.52,6.505,.968,X0+.72,6.53,.982,SCHW,0)
-K(1.22,Y1-.51,.915,1.78,Y1-.12,.922,CHROM,0); K(1.25,Y1-.48,.917,1.75,Y1-.17,.9235,M('Metall',(.12,.12,.13)),0); rohr([(1.5,Y1-.075,.92),(1.5,Y1-.075,1.2),(1.5,Y1-.1,1.245),(1.5,Y1-.2,1.25),(1.5,Y1-.25,1.23),(1.5,Y1-.26,1.18)],.012,CHROM)
-rund(2.5,5.65,.92,1.1,1,M('Metall',(.5,.5,.5)),profil=[(0,.075),(.1,.078),(.8,.055),(1,.05)]); rohr([(2.42,5.65,.98),(2.38,5.65,1.0),(2.38,5.65,1.08),(2.44,5.65,1.1)],.008,SCHW)
-K(2.3,6.05,.92,2.62,6.3,.94,M('Holz',(.42,.25,.12)),0); rund(2.46,6.2,.94,1.0,.05,M('Obst',(.55,.24,.08)),.04)
-rund(2.5,6.62,.92,.99,1,M('Keramik',(.7,.68,.62)),profil=[(0,.05),(.5,.12),(1,.15)])
-for i,(x,y,c) in enumerate(((2.46,6.59,(.55,.07,.04)),(2.55,6.62,(.25,.4,.06)),(2.5,6.68,(.65,.35,.04)),(2.5,6.62,(.55,.07,.04)))): rund(x,y,.965+(.04 if i==3 else 0),1.04+(.04 if i==3 else 0),1,M('Obst',c),profil=[(0,.012),(.2,.032),(.5,.04),(.8,.032),(1,.01)],n=12)
+ort((X0+.6,Y1-.6,2.765,Y1),'S',lambda w,t:unterschraenke(w,t,[(.6,1),(.48,2),(.72,'blind')]))
+ort((2.045,5.46,2.765,6.37),'W',kuehlschrank); ort((2.165,5.46,2.765,6.37),'W',lambda w,t:oberschraenke(w,t,2,1.86,.44))
+N('arbeitsplatte')
+for a in((X0,5.49,X0+.62,Y1),(X0+.62,Y1-.62,2.765,Y1)): K(a[0],a[1],.88,a[2],a[3],.92,HOLZ,0)
+N('kueche'); ort((X0,5.5,X0+.35,Y1),'E',lambda w,t:oberschraenke(w,t,3))
+N('kuechenfliese'); K(X0+.001,5.5,.92,X0+.012,Y1,1.45,BADFL,0); K(2.753,6.38,.92,2.764,Y1,1.45,BADFL,0); K(X0+.012,Y1-.012,.92,2.753,Y1-.001,1.29,BADFL,0)
+N('backofen'); K(X0+.05,6.11,.921,X0+.56,6.69,.926,M('Glanz',(.012,.012,.014)),0)                 # Kochfeld
+N('topf'); rund(X0+.2,6.26,.927,1.06,.1,M('Metall',(.45,.46,.47))); rund(X0+.2,6.26,1.06,1.067,.103,M('Metall',(.45,.46,.47))); rund(X0+.2,6.26,1.067,1.09,.014,SCHW); N('pfanne'); rund(X0+.4,6.52,.927,.985,.13,SCHW,.14); K(X0+.52,6.505,.968,X0+.72,6.53,.982,SCHW,0)
+N('spuele'); K(1.22,Y1-.51,.915,1.78,Y1-.12,.922,CHROM,0); K(1.25,Y1-.48,.917,1.75,Y1-.17,.9235,M('Metall',(.12,.12,.13)),0); N('kuechenarmatur'); rohr([(1.5,Y1-.075,.92),(1.5,Y1-.075,1.2),(1.5,Y1-.1,1.245),(1.5,Y1-.2,1.25),(1.5,Y1-.25,1.23),(1.5,Y1-.26,1.18)],.012,CHROM)
+N('wasserkocher'); rund(2.2,6.98,.92,1.1,1,M('Metall',(.5,.5,.5)),profil=[(0,.075),(.1,.078),(.8,.055),(1,.05)]); rohr([(2.12,6.98,.98),(2.08,6.98,1.0),(2.08,6.98,1.08),(2.14,6.98,1.1)],.008,SCHW)
+N('schneidebrett'); K(2.0,6.62,.92,2.28,6.82,.94,M('Holz',(.42,.25,.12)),0); N('obst'); rund(2.16,6.72,.94,1.0,.05,M('Obst',(.55,.24,.08)),.04)
+N('schale'); rund(2.5,6.80,.92,.99,1,M('Keramik',(.7,.68,.62)),profil=[(0,.05),(.5,.12),(1,.15)])
+N('obst')
+for i,(x,y,c) in enumerate(((2.46,6.77,(.55,.07,.04)),(2.55,6.80,(.25,.4,.06)),(2.5,6.86,(.65,.35,.04)),(2.5,6.80,(.55,.07,.04)))): rund(x,y,.965+(.04 if i==3 else 0),1.04+(.04 if i==3 else 0),1,M('Obst',c),profil=[(0,.012),(.2,.032),(.5,.04),(.8,.032),(1,.01)],n=12)
 pflanze(.62,6.95,.92,.32,.07,14); pflanze(1.2,7.2,1.30,.2,.045,12)
-deckenlampe(1.56,5.55,H,.19,42)
 # Speisekammer
 def regal(w,t,h=2.1,boeden=6,m=WEISS,voll='vorrat'):
     for x in(0,w-.02): K(x,0,0,x+.02,t,h,m,0)
@@ -167,81 +196,87 @@ def regal(w,t,h=2.1,boeden=6,m=WEISS,voll='vorrat'):
             else:
                 for u in(0,1): rund(x+.04,.1+u*.12,z,z+R(.1,.13),.037,M('Metall',random.choice([(.5,.08,.06),(.12,.26,.38),(.6,.58,.5)])))
                 x+=.09
-ort((3.8,4.46,4.16,5.7),'W',regal)
-deckenlampe(3.3,5.1,H,.13,18)
+N('speisregal'); ort((3.78,4.445,4.178,5.718),'W',lambda w,t:regal(w,t,2.28,7)); ort((2.885,5.32,3.775,5.718),'S',lambda w,t:regal(w,t,2.28,7))
+for a,b in(((3.775,5.27,.1),(3.775,5.27,2.25)),((3.775,4.47,.1),(3.775,4.47,2.25))): lichtband(a,b,(1,-.2 if a[1]<5 else .2,0),2.2)
+vouten('EG')
+lichtband((X0+.55,5.55,.085),(X0+.55,6.5,.085),(1,0,-.3),3); lichtband((1.0,Y1-.545,.085),(2.0,Y1-.545,.085),(0,-1,-.3),3); lichtband((X0+.2,5.53,1.43),(X0+.2,7.1,1.43),(-.3,0,-1),5)
 # Gaeste-WC
-ort((2.881,6.6,3.45,6.98),'E',wc_); ort((3.0,5.836,3.4,6.1),'N',lambda w,t:waschtisch(w,t,.85,False,.4)); ort((2.98,5.836,3.42,5.856),'N',lambda w,t:spiegel_(w,.75),1.15)
-K(3.62,Y1-.05,1.0,3.9,Y1-.03,1.02,CHROM,0); K(3.66,Y1-.055,.62,3.86,Y1-.025,1.02,M('Stoff',(.62,.26,.12)),0); rund(3.17,Y1-.06,.62,.72,.05,WEISSST); deckenlampe(3.6,6.45,H,.13,18)
+ort((2.881,6.6,3.45,6.98),'E',wc_); N('handwaschbecken'); ort((3.0,5.836,3.4,6.1),'N',lambda w,t:waschtisch(w,t,.85,False,.4)); N('spiegel'); ort((2.98,5.836,3.42,5.856),'N',lambda w,t:spiegel_(w,.75),1.15)
+N('handtuch'); K(3.62,Y1-.05,1.0,3.9,Y1-.03,1.02,CHROM,0); K(3.66,Y1-.055,.62,3.86,Y1-.025,1.02,M('Stoff',(.62,.26,.12)),0); N('papierhalter'); rund(3.17,Y1-.06,.62,.72,.05,WEISSST)
 # Essen
-ort((1.6,1.55,3.4,2.45),'S',lambda w,t:tisch(w,t,.75))
+N('esstisch'); ort((1.6,1.55,3.4,2.45),'S',lambda w,t:tisch(w,t,.75))
 for x in(1.7,2.29,2.88): ort((x,1.07,x+.42,1.49),'N',stuhl); ort((x,2.51,x+.42,2.93),'S',stuhl)
-for x in(2.05,2.95): haengeleuchte(x,2.0,1.45,H,.19,e=34)
-rund(2.5,2.0,.75,.79,1,M('Keramik',(.30,.36,.31)),profil=[(0,.07),(.6,.15),(1,.18)]); vase(2.92,2.08,.75,.24,(.75,.72,.66))
+for x in(2.05,2.95): haengeleuchte(x,2.0,1.45,H,.19,e=18)
+N('schale'); rund(2.5,2.0,.75,.79,1,M('Keramik',(.30,.36,.31)),profil=[(0,.07),(.6,.15),(1,.18)]); vase(2.92,2.08,.75,.24,(.75,.72,.66))
+N('trockenblumen')
 for i in range(7): rohr([(2.92,2.08,.95),(2.92+.05*math.cos(i*.9),2.08+.05*math.sin(i*.9),1.12),(2.92+.14*math.cos(i*.9),2.08+.14*math.sin(i*.9),1.27+.03*(i%3))],.0025,GRUEN); rund(2.92+.14*math.cos(i*.9),2.08+.14*math.sin(i*.9),1.25+.03*(i%3),1.31+.03*(i%3),1,M('Blatt',(.62,.52,.30)),profil=[(0,.004),(.4,.02),(1,.003)],n=8)
-vorhang(.85,1.28,Y0+.1,.02,2.38,LEINEN,7); vorhang(3.72,4.15,Y0+.1,.02,2.38,LEINEN,7); rohr([(.75,Y0+.1,2.39),(4.25,Y0+.1,2.39)],.011,RAHMEN)
+vorhang(.85,1.28,Y0+.1,.02,2.38,LEINEN,7); vorhang(3.72,4.15,Y0+.1,.02,2.38,LEINEN,7); N('vorhang'); rohr([(.75,Y0+.1,2.39),(4.25,Y0+.1,2.39)],.011,RAHMEN)
 pflanze(.75,.85,0,1.35,.17,22); ort((X0,2.05,X0+.02,2.75),'E',lambda w,t:bild(w,.95,KUNST),1.2); ort((X0,2.9,X0+.02,3.6),'E',lambda w,t:bild(w,.95,KUNST2),1.2)
 # Wohnen
-teppich(6.4,1.4,8.0,3.7,(.62,.57,.49),(.30,.36,.31))
-SOFA=M('Stoff',(.47,.40,.315)); SOFAH=M('Stoff',(.52,.45,.36))
-# Big Sofa 306 x 134 cm, davor zwei Hocker 120 x 120 cm: zusammen eine Liegeflaeche
-def bigsofa(x0,y0,x1,y1):
-    for x in(x0+.06,x1-.14):
-        for y in(y0+.08,y1-.16): K(x,y,0,x+.08,y+.08,.07,SCHW,0)
-    polster(x0,y0,.06,x1,y1,.26,SOFA,.04,.1)
-    polster(x0,y0,.10,x0+.26,y1,.70,SOFA,.08,.12)
-    for a,b in((y0,y0+.27),(y1-.27,y1)): polster(x0,a,.10,x1-.03,b,.58,SOFA,.08,.14)
-    m=(y0+y1)/2
-    for a,b in((y0+.26,m-.004),(m+.004,y1-.26)): polster(x0+.2,a,.24,x1+.01,b,.44,SOFAH,.06,.16)
-    n=4; q=(y1-y0-.54)/n
-    for i in range(n): kissen(x0+.40,y0+.27+(i+.5)*q,.42,q-.02,.46,.22,SOFA,-.20,pi/2)
-    for y,c,w,b in((y0+.50,(.50,.24,.13),pi/2+.25,.5),(y0+1.02,(.62,.57,.49),pi/2-.1,.44),(y1-1.05,(.30,.36,.31),pi/2+.12,.5),(y1-.52,(.50,.24,.13),pi/2-.3,.46)): kissen(x0+.68,y,.44,b,b-.04,.15,M('Stoff',c),-.36,w)
-def grosserhocker(x0,y0,x1,y1):
-    for x in(x0+.08,x1-.14):
-        for y in(y0+.08,y1-.14): K(x,y,0,x+.06,y+.06,.06,SCHW,0)
-    polster(x0,y0,.05,x1,y1,.27,SOFA,.04,.1); polster(x0-.005,y0+.005,.25,x1+.005,y1-.005,.43,SOFAH,.06,.18)
-bigsofa(4.69,1.19,6.03,4.25); grosserhocker(6.05,1.5,7.25,2.7); grosserhocker(6.05,2.72,7.25,3.92)
-polster(6.62,2.78,.425,7.0,3.86,.455,M('Stoff',(.30,.36,.31)),.01,.3)                                  # Decke
-K(6.3,1.75,.43,6.85,2.15,.45,HOLZ,0); vase(6.45,1.93,.45,.14,(.08,.09,.09)); K(6.58,1.83,.45,6.78,2.07,.475,M('Papier',(.62,.26,.12)),0)
-rund(7.585,3.685,.50,.53,.225,RAHMEN)                                                                  # Tabletttisch
-for i in range(3): rohr([(7.585+.19*math.cos(i*2.1),3.685+.19*math.sin(i*2.1),0),(7.585+.19*math.cos(i*2.1),3.685+.19*math.sin(i*2.1),.51)],.008,RAHMEN)
-rund(7.55,3.7,.53,.62,.035,KERAMIK)
-ort((8.72,1.5,X1,3.2),'W',lambda w,t:kommode(w,t,.45,3)); K(X1-.075,1.51,.66,X1-.03,3.19,1.62,SCHW,0); K(X1-.03,2.1,.95,X1,2.6,1.3,SCHW,0); K(X1-.078,1.522,.675,X1-.074,3.178,1.608,M('Glanz',(.012,.013,.016)),0)
+teppich(5.35,1.45,7.65,3.05,(.62,.57,.49),(.30,.36,.31))
+# Sofa JAETTEBO in der Ecke am Raumteiler: links lange Liege 95 x 160, rechts ein einzelner Sitz mit Armlehne, zusammen 190 breit
+SOFA=M('Stoff',(.150,.156,.166)); SOFAH=M('Stoff',(.178,.184,.194)); GLEICH.update({('Stoff',(.150,.156,.166)):'sofa',('Stoff',(.178,.184,.194)):'sofa',('Stoff',(.78,.77,.74)):'bettwaesche'})
+def jaettebo(x0,y0,y1):
+    """Ruecken an der Wand x0, Liege bei y1, Sitz bei y0"""
+    m=y1-.95; xl,xs=x0+1.60,x0+.95; al=y0+.23
+    for x in(x0+.08,xs-.16): K(x,y0+.06,0,x+.05,y0+.11,.05,SCHW,0)
+    for x in(x0+.08,xl-.14): K(x,y1-.12,0,x+.05,y1-.07,.05,SCHW,0)
+    K(xl-.14,m+.07,0,xl-.09,m+.12,.05,SCHW,0)
+    polster(x0,m+.004,.045,xl,y1,.27,SOFA,.03,.10); polster(x0,y0,.045,xs,m-.004,.27,SOFA,.03,.10)            # Kaesten
+    polster(x0+.20,m+.006,.262,xl+.012,y1-.004,.465,SOFAH,.065,.14); polster(x0+.20,al+.004,.262,xs+.012,m-.006,.465,SOFAH,.065,.16)   # dicke Sitzkissen
+    polster(x0+.03,y0-.004,.20,xs-.02,al,.585,SOFA,.06,.18)                                                      # Armlehne
+    for a,b in((y0+.01,m-.005),(m+.005,y1-.003)): polster(x0,a,.20,x0+.21,b,.715,SOFA,.05,.12)               # Ruecken
+    for a,b in((al+.01,m-.015),(m+.015,y1-.02)): kissen(x0+.335,(a+b)/2,.45,b-a,.40,.24,SOFAH,-.20,pi/2)      # Rueckenkissen
+    for y,c,w,q,x in((y1-.27,(.50,.24,.13),pi/2-.28,.46,.55),(y1-.66,(.55,.50,.42),pi/2+.10,.42,.57),(m-.42,(.30,.36,.31),pi/2+.25,.42,.56)): kissen(x0+x,y,.465,q,q-.03,.15,M('Stoff',c),-.32,w)
+N('sofa'); jaettebo(4.70,2.33,4.23)
+N('decke'); loft([[(5.80+u,y,z+.004*math.sin(y*30+u*9)) for y,z in((3.262,.33),(3.268,.44),(3.31,.474),(3.6,.476),(3.95,.474),(4.14,.472))]+[(5.80+u,y,z+.012+.004*math.sin(y*30+u*9)) for y,z in((4.14,.474),(3.95,.476),(3.6,.478),(3.30,.478),(3.256,.45),(3.25,.33))] for u in(0,.12,.25,.38)],M('Stoff',(.62,.57,.48)),0)
+N('beistelltisch'); rund(6.28,2.62,.50,.53,.225,RAHMEN)
+for i in range(3): rohr([(6.28+.19*math.cos(i*2.1),2.62+.19*math.sin(i*2.1),0),(6.28+.19*math.cos(i*2.1),2.62+.19*math.sin(i*2.1),.51)],.008,RAHMEN)
+N('tasse'); rund(6.22,2.68,.53,.62,.035,KERAMIK); N('buch'); K(6.27,2.5,.53,6.42,2.68,.553,M('Papier',(.62,.26,.12)),0)
+N('tvmoebel'); ort((8.72,1.5,X1,3.2),'W',lambda w,t:kommode(w,t,.45,3)); N('tv75'); K(X1-.075,1.51,.66,X1-.03,3.19,1.62,SCHW,0); N('tvhalter'); K(X1-.03,2.1,.95,X1,2.6,1.3,SCHW,0); N('tv75'); K(X1-.078,1.522,.675,X1-.074,3.178,1.608,M('Glanz',(.012,.013,.016)),0)
 pflanze(8.93,1.15,0,1.1,.15,20)
 for i,(x,z,w_) in enumerate(((6.12,1.35,.5),(6.7,1.35,.5),(7.28,1.35,.5))): ort((x,4.245,x+w_,4.265),'S',lambda w,t,i=i:bild(w,.7,[KUNST,KUNST2,KUNST][i]),z)
-K(7.2,.2,.0,8.8,.82,.40,WEISS,0); K(7.2,.2,.40,8.8,.84,.43,HOLZ,0); polster(7.23,.23,.43,8.77,.80,.51,LEINEN,.03,.1); kissen(7.42,.52,.51,.42,.42,.13,M('Stoff',(.50,.24,.13)),-.25,pi/2+.2); kissen(8.58,.52,.51,.42,.42,.13,M('Stoff',(.30,.36,.31)),-.25,-pi/2)
+N('sitzfenster'); K(7.2,.2,.0,8.8,.82,.40,WEISS,0); K(7.2,.2,.40,8.8,.84,.43,HOLZ,0); polster(7.23,.23,.43,8.77,.80,.51,LEINEN,.03,.1); kissen(7.42,.52,.51,.42,.42,.13,M('Stoff',(.50,.24,.13)),-.25,pi/2+.2); kissen(8.58,.52,.51,.42,.42,.13,M('Stoff',(.30,.36,.31)),-.25,-pi/2)
 for i in(0,1,2): K(7.2+i*.533+.004,.822,.02,7.2+(i+1)*.533-.004,.838,.39,WEISS,0)
-vorhang(4.72,4.98,Y0+.1,.02,2.38,LEINEN,4); vorhang(6.43,6.72,Y0+.1,.02,2.38,LEINEN,4); rohr([(4.68,Y0+.1,2.39),(6.75,Y0+.1,2.39)],.011,RAHMEN)
-rund(7.98,4.05,0,.02,.14,RAHMEN); rohr([(7.98,4.05,.02),(7.98,4.05,1.45)],.011,RAHMEN); rund(7.98,4.05,1.38,1.68,.19,led((1,.80,.55),2.2),.14); punkt((7.98,4.05,1.76),2,16); punkt((7.98,4.05,1.3),2,16)
-haengeleuchte(6.5,2.4,1.95,H,.24,M('Lack',(.75,.72,.66)),50)
+vorhang(4.72,4.98,Y0+.1,.02,2.38,LEINEN,4); vorhang(6.43,6.72,Y0+.1,.02,2.38,LEINEN,4); N('vorhang'); rohr([(4.68,Y0+.1,2.39),(6.75,Y0+.1,2.39)],.011,RAHMEN)
+N('stehlampe'); rund(6.55,4.05,0,.02,.14,RAHMEN); rohr([(6.55,4.05,.02),(6.55,4.05,1.45)],.011,RAHMEN); rund(6.55,4.05,1.38,1.68,.16,led((1,.80,.55),2.2),.12); punkt((6.55,4.05,1.76),2,8); punkt((6.55,4.05,1.3),2,8)
+haengeleuchte(6.4,2.35,1.95,H,.24,M('Lack',(.75,.72,.66)),18)
+for a,b,r in(((X1-.05,1.53,.68),(X1-.05,3.17,.68),(.4,0,-1)),((X1-.05,1.53,1.60),(X1-.05,3.17,1.60),(.4,0,1)),((X1-.05,1.53,.68),(X1-.05,1.53,1.6),(.4,-1,0)),((X1-.05,3.17,.68),(X1-.05,3.17,1.6),(.4,1,0))): lichtband(a,b,r,5,sicht=False)
+lichtband((8.76,1.53,.045),(8.76,3.17,.045),(-1,0,-.3),3)
 # Diele und Treppe
 def garderobe(w,t):
     schrank(w,t,2.0,3)
 ort((4.32,6.715,5.8,Y1),'S',garderobe)
-dx=(ST['x1']-ST['x0'])/14; dh=OK/15; y0,y1=ST['y0'],ST['y1']
+N('treppe'); dx=(ST['x1']-ST['x0'])/14; dh=OK/15; y0,y1=ST['y0'],ST['y1']
 for i in range(14):
     xa,xb,zt=ST['x1']-(i+1)*dx,ST['x1']-i*dx,(i+1)*dh; K(xa-.0,y0+.001,zt-.04,xb+.025,y1+.02,zt,HOLZ,0); viereck((xb,y0,zt-dh),(xb,y1,zt-dh),(xb,y1,zt-.04),(xb,y0,zt-.04),WEISS,(xb+5,y0,zt))
-viereck((ST['x0'],y0,14*dh),(ST['x0'],y1,14*dh),(ST['x0'],y1,OK),(ST['x0'],y0,OK),WEISS,(20,y0,OK))
+for i in range(14): xb,zt=ST['x1']-i*dx,(i+1)*dh; lichtband((xb+.012,y0+.03,zt-.043),(xb+.012,y1-.03,zt-.043),(.45,0,-1),1.6)
+N('treppe'); viereck((ST['x0'],y0,14*dh),(ST['x0'],y1,14*dh),(ST['x0'],y1,OK),(ST['x0'],y0,OK),WEISS,(20,y0,OK))
 w_=Polygon([(ST['x0'],0),(ST['x1'],0)]+[p for i in range(14) for p in((ST['x1']-i*dx,(i+1)*dh-.04),(ST['x1']-(i+1)*dx,(i+1)*dh-.04))]).buffer(0)&box(0,0,99,H)
 flach([[(x,y1,z) for x,z in t] for t in dreiecke(w_)],WEISS,(6,20,1)); viereck((ST['x0'],y0,0),(ST['x0'],y1,0),(ST['x0'],y1,H),(ST['x0'],y0,H),WEISS,(-9,5,1))
+N('treppenstauraum')
 for a,b,c,d in((4.72,.04,4.73,1.72),(5.52,.04,5.53,1.72),(4.72,1.71,5.53,1.72)): K(a,y1,b,c,y1+.004,d,RAHMEN,0)
 K(5.42,y1,.95,5.45,y1+.03,1.05,CHROM,0)
+N('farbe')
 for a,b,n_ in(((ST['x0'],y0),(ST['x1'],y0),(6,20,2.7)),((ST['x0'],y1),(ST['x1'],y1),(6,-20,2.7)),((ST['x1'],y0),(ST['x1'],y1),(-9,5,2.7)),((ST['x0'],y0),(ST['x0'],y1),(20,5,2.7))): viereck((*a,H),(*b,H),(*b,OK),(*a,OK),DECKE,n_)
+N('gelaender')
 for i in range(14):
     for u in(.25,.75):
         x=ST['x1']-(i+u)*dx; z=(i+1)*dh; zo=z+.92+(u-.5)*dh
         if zo<H+.4: rohr([(x,y1-.02,z),(x,y1-.02,zo)],.008,RAHMEN)
 rohr([(ST['x1']+.06,y1-.02,.98),(ST['x0']+.0,y1-.02,.98+OK*(ST['x1']+.06-ST['x0'])/(ST['x1']-ST['x0'])-.02)],.022,HOLZ); K(ST['x1']+.03,y1-.05,0,ST['x1']+.09,y1+.01,1.02,HOLZ,0)
-teppich(6.05,6.35,7.05,6.95,(.10,.10,.11)); ort((7.72,Y1-.3,8.48,Y1),'S',lambda w,t:kommode(w,t,.5,2,WEISS,HOLZ)); polster(7.74,Y1-.29,.5,8.46,Y1-.02,.56,GRAUST,.025,.12)
-ort((X1-.02,5.75,X1,6.35),'W',lambda w,t:spiegel_(w,1.6),.35); schuh(8.88,5.3,0,(.55,.38,.22),1,1.5); schuh(8.88,5.2,0,(.55,.38,.22),1,1.5)
-pflanze(8.85,6.8,0,1.2,.15,20); deckenlampe(5.6,6.05,H,.17,40); deckenlampe(8.1,6.05,H,.17,40)
+N('fussmatte'); K(6.05,6.35,0,7.05,6.95,.012,M('Stoff',(.10,.10,.11)),0); N('schuhbank'); ort((7.72,Y1-.3,8.48,Y1),'S',lambda w,t:kommode(w,t,.5,2,WEISS,HOLZ)); polster(7.74,Y1-.29,.5,8.46,Y1-.02,.56,GRAUST,.025,.12)
+N('spiegel'); ort((X1-.02,5.75,X1,6.35),'W',lambda w,t:spiegel_(w,1.6),.35); schuh(8.88,5.3,0,(.55,.38,.22),1,1.5); schuh(8.88,5.2,0,(.55,.38,.22),1,1.5)
+pflanze(8.85,6.8,0,1.2,.15,20)
 ort((4.295,5.02,4.315,5.62),'E',lambda w,t:bild(w,.85,KUNST2),1.25)
 # Garage, Boden 10 cm tiefer
-gx,gy=k['GX']+k['GW'],k['GY0']+k['GW']; gr=box(gx,gy,0,T-k['GW']); GW_=M('Wand',(.62,.62,.60)); gz=-.1; gh=k['GH']-.1
+N('garage'); gx,gy=k['GX']+k['GW'],k['GY0']+k['GW']; gr=box(gx,gy,0,T-k['GW']); GW_=M('Wand',(.62,.62,.60)); gz=-.1; gh=k['GH']-.1
 waag(gr,gz,BETON,True); waag(gr,gh,GW_,False); mi=(-1.6,4,1)
 flach([[(0,y,z) for y,z in t] for t in dreiecke(box(gy,gz,T-k['GW'],gh)-box(4.55,0,5.43,2.05))],GW_,mi); viereck((gx,gy,gz),(gx,T-k['GW'],gz),(gx,T-k['GW'],gh),(gx,gy,gh),GW_,mi)
 for y in(gy,T-k['GW']): viereck((gx,y,gz),(0,y,gz),(0,y,gh),(gx,y,gh),GW_,mi)
+N('garagentor')
 for i in range(5): K(k['GX']+.4,T-k['GW']-.03,gz+.02+i*.43,k['GX']+2.9,T-k['GW']-.002,gz+i*.43+.44,M('Lack',(.45,.46,.47)),0)
-K(k['GX']+.6,gy+.002,gz,k['GX']+1.5,gy+.03,2.0,RAHMEN,0); K(k['GX']+1.38,gy+.03,.95,k['GX']+1.48,gy+.06,.97,CHROM,0); K(-.38,4.6,-.1,-.01,5.38,-.045,BETON,0)
+N('nebentuer'); K(k['GX']+.6,gy+.002,gz,k['GX']+1.5,gy+.03,2.0,RAHMEN,0); K(k['GX']+1.38,gy+.03,.95,k['GX']+1.48,gy+.06,.97,CHROM,0); K(-.38,4.6,-.1,-.01,5.38,-.045,BETON,0)
 def auto(x,y,L,b,c):
     kontur=[(0,.30,.52,.86),(.03,.24,.62,.92),(.10,.2,.70,.97),(.24,.18,.80,1),(.3,.18,.84,1),(.5,.18,.88,1),(.72,.18,.90,1),(.88,.2,.90,.98),(.96,.24,.86,.94),(1,.32,.74,.88)]; m=M('Glanz',c)
     f=lambda v,e:math.copysign(abs(v)**e,v); ri=[[(x+b/2*w_*f(math.cos(a),.35),y+L*t,(u+o)/2+(o-u)/2*f(math.sin(a),.45)) for a in[2*pi*i/28 for i in range(28)]] for t,u,o,w_ in kontur]; loft(ri,m,0)
@@ -256,16 +291,18 @@ def auto(x,y,L,b,c):
         K(x+sx*b*.36-.14,y+L-.05,.58,x+sx*b*.36+.14,y+L+.012,.68,M('Lack',(.8,.82,.85)),0); K(x+sx*b*.36-.12,y-.012,.5,x+sx*b*.36+.12,y+.04,.62,M('Lack',(.5,.03,.02)),0); xs=sorted((x+sx*(b/2-.05),x+sx*(b/2+.11))); polster(xs[0],y+L*.33,.86,xs[1],y+L*.36,.97,SCHW,.03,.5)
 def auto_(y): auto(-1.95,y,4.1,1.7,(.28,.045,.035))
 auto_(1.85)
-ort((-1.35,gy,-.05,gy+.4),'N',lambda w,t:regal(w,t,2.0,5,M('Metall',(.35,.36,.37))),gz); leuchte((-1.7,4.2,gh-.04),14,60,.9,(1,.95,.88)); K(-2.4,4.1,gh-.05,-1.0,4.25,gh-.001,led((1,.97,.92),9),0)
+N('metallregal'); ort((-1.35,gy,-.05,gy+.4),'N',lambda w,t:regal(w,t,2.0,5,M('Metall',(.35,.36,.37))),gz); leuchte((-1.7,4.2,gh-.04),14,60,.9,(1,.95,.88)); N('garagenlicht'); K(-2.4,4.1,gh-.05,-1.0,4.25,gh-.001,led((1,.97,.92),9),0)
 bpy.context.view_layer.update(); EGN={o.name for o,_ in ALLE}
 # ================= Dachgeschoss
 for (g,n),p in RAEUME.items():
-    if g=='DG': raum(g,p,{'ank':GREIGE,'bad':BADFL}.get(n,WANDM),FLIESE if n in('bad','technik') else EICHE,{'schlaf':{('y',X0):LEHM}}.get(n,{}))
+    if g=='DG': raum(g,p,{'ank':GREIGE,'bad':BETONFL}.get(n,WANDM),DUNKELFL if n=='bad' else FLIESE if n=='technik' else EICHE,{'schlaf':{('y',X0):LEHM},'bad':{('y',X0):ANTHR,('y',3.5):ANTHR}}.get(n,{}))
 for o in OEFF['DG']: laibung(o,'DG')
 for f,w_,a,b,z0,z1,art in OPEN:
+    N('fenster')
     if f=='DG': fenster(f,w_,a,b,z0,z1,art)
 for q_ in WALLS:
-    if q_[0]=='DG': [tuer(q_,d,'DG') for d in q_[5]]
+    if q_[0]=='DG': [(N('innentuer' if d[3] else 'schiebetuer'),tuer(q_,d,'DG')) for d in q_[5]]
+N('dachfenster')
 for w_,a,b in DF:
     ya,yb=DFY if w_=='S' else (T-DFY[1],T-DFY[0]); mi=((a+b)/2,(ya+yb)/2,unter((ya+yb)/2)+.1); e=.30
     for x in(a,b): viereck((x,ya,unter(ya)),(x,yb,unter(yb)),(x,yb,unter(yb)+e),(x,ya,unter(ya)+e),WEISS,mi)
@@ -275,19 +312,22 @@ for w_,a,b in DF:
     for c in((a,a+.055,ya,yb),(b-.055,b,ya,yb),(a+.055,b-.055,ya,ya+.05),(a+.055,b-.055,yb-.05,yb)): pl(*c,WEISS)
 s0=neu()
 # Gelaender am Treppenloch
-GE=7.0                                                       # dort beginnt die Wand des Hauswirtschaftsraums
+N('gelaender'); GE=7.0                                                       # dort beginnt die Wand des Hauswirtschaftsraums
 for i in range(int((GE-ST['x0'])/.11)+1): x=ST['x0']+i*.11; K(x-.006,y1+.02,0,x+.006,y1+.032,.95,RAHMEN,0)
 K(ST['x0']-.03,y1+.004,.95,GE,y1+.048,.99,HOLZ,0); K(ST['x0']-.04,y1,0,ST['x0']+.02,y1+.05,1.0,HOLZ,0)
+DZ=OK; vouten('DG')
+for a,b,r in(((X0+.1,1.36,.075),(X0+2.0,1.36,.075),(0,-1,-.3)),((X0+.1,3.04,.075),(X0+2.0,3.04,.075),(0,1,-.3)),((X0+2.02,1.4,.075),(X0+2.02,3.0,.075),(1,0,-.3))): lichtband(a,b,r,3)
+DZ=0
 # Schlafzimmer
 ort((X0+.0,1.3,X0+2.08,3.1),'E',lambda w,t:bett(w,t,M('Stoff',(.60,.56,.49)))); teppich(1.5,.95,2.95,3.45,(.70,.67,.61))
-for a in(.86,3.12): ort((X0,a,X0+.38,a+.42),'E',lambda w,t:kommode(w,t,.46,1,WEISS,HOLZ,2)); y=a+.21; rund(X0+.17,y,.46,.62,.05,M('Keramik',(.62,.58,.50)),.03); rund(X0+.17,y,.62,.80,.11,led((1,.78,.52),2.6),.075); punkt((X0+.17,y,OK+.86),2,9); punkt((X0+.17,y,OK+.58),1,5)
-K(X0+.3,.95,.46,X0+.37,1.1,.485,M('Papier',(.62,.26,.12)),0)
+for a in(.86,3.12): N('nachttisch'); ort((X0,a,X0+.38,a+.42),'E',lambda w,t:kommode(w,t,.46,1,WEISS,HOLZ,2)); y=a+.21; N('tischlampe'); rund(X0+.17,y,.46,.62,.05,M('Keramik',(.62,.58,.50)),.03); rund(X0+.17,y,.62,.80,.11,led((1,.78,.52),2.6),.075); punkt((X0+.17,y,OK+.86),2,9); punkt((X0+.17,y,OK+.58),1,5)
+N('buch'); K(X0+.3,.95,.46,X0+.37,1.1,.485,M('Papier',(.62,.26,.12)),0)
 for a,b in((1.18,1.5),(3.0,3.32)): n=len(ALLE); vorhang(a,b,0,.02,2.32,LEINEN,5); bpy.context.view_layer.update(); [setattr(o,'matrix_world',Matrix.Translation((X0+.07,0,0))@Matrix(((0,-1,0,0),(1,0,0,0),(0,0,1,0),(0,0,0,1)))@o.matrix_world) for o,_ in ALLE[n:]]
-rohr([(X0+.07,1.12,2.33),(X0+.07,3.38,2.33)],.011,RAHMEN)
+N('vorhang'); rohr([(X0+.07,1.12,2.33),(X0+.07,3.38,2.33)],.011,RAHMEN)
 pflanze(3.4,.75,0,1.05,.15,20); ort((3.70,.6,3.72,1.1),'W',lambda w,t:bild(w,.6,KUNST),1.2)
-K(3.68,2.88,1.3,3.72,3.06,1.56,SCHW,0); K(3.645,2.36,1.15,3.68,3.32,1.71,SCHW,0); K(3.642,2.372,1.165,3.646,3.308,1.698,M('Glanz',(.012,.013,.016)),0)      # Fernseher 43 Zoll
+N('tvhalter'); K(3.68,2.88,1.3,3.72,3.06,1.56,SCHW,0); N('tv43'); K(3.645,2.36,1.15,3.68,3.32,1.71,SCHW,0); K(3.642,2.372,1.165,3.646,3.308,1.698,M('Glanz',(.012,.013,.016)),0)      # Fernseher 43 Zoll
 ort((.7,4.245,1.9,4.265),'S',lambda w,t:bild(w,.75,KUNST2),1.25)
-ort((.7,3.93,2.0,4.265),'S',lambda w,t:kommode(w,t,.78,3,WEISS,HOLZ,2,.1)); vase(.95,4.1,.78,.22,(.62,.26,.12))
+N('kommode'); ort((.7,3.93,2.0,4.265),'S',lambda w,t:kommode(w,t,.78,3,WEISS,HOLZ,2,.1)); vase(.95,4.1,.78,.22,(.62,.26,.12))
 # Ankleide: Teppich, Spiegel und Schrank kommen aus ankleide_bild.py
 # Technik
 def speicher(w,t,h=1.8):
@@ -295,43 +335,96 @@ def speicher(w,t,h=1.8):
     for z in(.35,1.0,1.5): rohr([(c,t/2-w/2+.02,z),(c,-.03,z),(c,-.03,1.98),(c,t+.0,1.98)],.012,CHROM)
 def innen_wp(w,t,h=1.9): K(0,.0,.03,w,t,h,WEISS,0); K(.002,-.004,h-.42,w-.002,0,h-.04,M('Glanz',(.02,.022,.025)),0); K(w/2-.08,-.008,h-.3,w/2+.08,-.004,h-.18,led((.5,.8,1),1.2),0); K(.002,-.003,.05,w-.002,0,h-.44,WEISS,0)
 ort((8.50,4.46,X1-.01,5.07),'W',speicher); ort((8.48,5.09,X1,5.74),'W',innen_wp)
-for a in(7.14,7.76): ort((a,6.48,a+.6,Y1),'S',waschmaschine)
-K(7.118,6.45,.86,8.38,Y1-.001,.89,HOLZ,0); kiste(7.2,6.62,.89,7.6,6.95,1.13,(.62,.56,.46)); stapel(7.95,6.8,.89,.3,.3,[(.7,.68,.62),(.3,.36,.31),(.62,.26,.12)])
+for a in(7.14,7.76): N('waschmaschine' if a<7.5 else 'trockner'); ort((a,6.48,a+.6,Y1),'S',waschmaschine)
+N('arbeitsplatte'); K(7.118,6.45,.86,8.38,Y1-.001,.89,HOLZ,0); kiste(7.2,6.62,.89,7.6,6.95,1.13,(.62,.56,.46)); stapel(7.95,6.8,.89,.3,.3,[(.7,.68,.62),(.3,.36,.31),(.62,.26,.12)])
 # Bastelzimmer, wird spaeter Kinderzimmer: nur Werkbank, Stuhl, Regal
 def werkbank(w,t,h=.85):
     K(0,0,h-.03,w,t,h,HOLZ,0); K(.05,.05,.16,w-.05,t-.05,.18,HOLZ,0)
     for x in(.03,w-.1):
         for y in(.03,t-.1): K(x,y,0,x+.07,y+.07,h-.03,HOLZ,0)
     for y in(.045,t-.065): K(.1,y,h-.13,w-.1,y+.02,h-.03,HOLZ,0)
-    K(.12,.12,.18,.52,.44,.42,M('Lack',(.40,.09,.05)),0); K(.28,.26,.42,.36,.3,.45,SCHW,0); K(.7,.14,.18,1.05,.42,.36,M('Holz',(.42,.25,.12)),0)
-    K(w-.2,-.02,h,w-.08,.16,h+.05,M('Metall',(.10,.20,.30)),0); K(w-.19,-.06,h+.03,w-.09,-.03,h+.12,M('Metall',(.10,.20,.30)),0); K(w-.19,.0,h+.03,w-.09,.05,h+.12,M('Metall',(.10,.20,.30)),0); rohr([(w-.14,-.1,h+.06),(w-.14,.12,h+.06)],.01,CHROM); rohr([(w-.21,-.1,h+.06),(w-.07,-.1,h+.06)],.006,CHROM)
-    K(.55,.2,h,.95,.42,h+.012,M('Papier',(.70,.66,.58)),0); K(.62,.26,h+.012,.64,.44,h+.02,M('Holzklotz',(.65,.45,.08)),0); rund(.22,.42,h,h+.11,.045,M('Metall',(.5,.5,.5)))
+    N('werkzeug'); K(.12,.12,.18,.52,.44,.42,M('Lack',(.40,.09,.05)),0); K(.28,.26,.42,.36,.3,.45,SCHW,0); K(.7,.14,.18,1.05,.42,.36,M('Holz',(.42,.25,.12)),0)
+    N('schraubstock'); K(w-.2,-.02,h,w-.08,.16,h+.05,M('Metall',(.10,.20,.30)),0); K(w-.19,-.06,h+.03,w-.09,-.03,h+.12,M('Metall',(.10,.20,.30)),0); K(w-.19,.0,h+.03,w-.09,.05,h+.12,M('Metall',(.10,.20,.30)),0); rohr([(w-.14,-.1,h+.06),(w-.14,.12,h+.06)],.01,CHROM); rohr([(w-.21,-.1,h+.06),(w-.07,-.1,h+.06)],.006,CHROM)
+    N('werkzeug'); K(.55,.2,h,.95,.42,h+.012,M('Papier',(.70,.66,.58)),0); K(.62,.26,h+.012,.64,.44,h+.02,M('Holzklotz',(.65,.45,.08)),0); rund(.22,.42,h,h+.11,.045,M('Metall',(.5,.5,.5)))
     for i,c in enumerate(((.62,.15,.08),(.10,.30,.45),(.65,.45,.08),(.20,.38,.15))): rohr([(.20+.013*i,.42,h+.02),(.17+.03*i,.41+.01*(i%2),h+.2)],.004,M('Holzklotz',c))
-ort((X1-.58,1.45,X1,3.04),'W',werkbank); ort((7.95,2.03,8.37,2.45),'E',stuhl)
-ort((5.20,2.866,6.42,3.15),'N',lambda w,t:regal(w,t,1.4,4,M('Metall',(.55,.56,.57))))
-# Bad
-def wanne(x0,y0,x1,y1,h=.58):
-    f=lambda v,e=.82:math.copysign(abs(v)**e,v); q=[2*pi*i/44 for i in range(44)]; E_=lambda s,u,z:[((x0+x1)/2+(x1-x0)/2*s*f(math.cos(a)),(y0+y1)/2+(y1-y0)/2*u*f(math.sin(a)),z) for a in q]
-    loft([E_(.74,.66,.0),E_(.78,.71,.03),E_(.84,.79,.16),E_(.91,.89,.34),E_(.98,.97,h-.03),E_(1,1,h-.01),E_(.99,.98,h),E_(.95,.90,h),E_(.93,.87,h-.03),E_(.86,.78,.3),E_(.78,.66,.16),E_(.5,.4,.13)],KERAMIK,0)
-wanne(.53,6.12,2.23,6.92)
-rohr([(1.38,7.03,0),(1.38,7.03,.98),(1.38,7.0,1.02),(1.38,6.80,1.02),(1.38,6.78,.99)],.016,SCHW); rund(1.38,7.03,0,.015,.05,SCHW); K(1.31,7.0,.80,1.45,7.05,.84,SCHW,0)     # Standarmatur
-rohr([(1.46,7.02,.82),(1.52,7.02,.55),(1.56,7.02,.60),(1.55,7.01,.98)],.007,SCHW); rohr([(1.55,7.01,.93),(1.55,6.97,1.10)],.014,SCHW)
-K(.86,6.09,.582,1.04,6.95,.602,HOLZ,0); rund(.95,6.35,.602,.70,.035,M('Ton',(.50,.24,.13))); K(.88,6.6,.602,1.02,6.8,.63,M('Papier',(.75,.72,.65)),0)
-teppich(1.0,5.5,1.9,6.0,(.30,.36,.31)); rund(2.24,5.98,0,.42,.16,HOLZ); stapel(2.12,5.88,.42,.24,.22,[(.7,.68,.62),(.3,.36,.31)])
-K(X0,4.441,0,1.565,5.39,.04,KERAMIK,0); K(1.55,4.45,.04,1.558,5.38,2.0,GLAS,0); K(1.546,4.45,2.0,1.562,5.39,2.02,CHROM,0)
-rohr([(.75,4.46,.95),(.75,4.49,1.0),(.75,4.49,2.12),(.75,4.78,2.14)],.010,CHROM); rund(.75,4.78,2.10,2.125,.12,CHROM); K(.62,4.45,1.05,.88,4.5,1.08,CHROM,0)
-ort((1.85,4.441,2.80,4.92),'N',lambda w,t:waschtisch(w,t,.85,True,.55)); ort((1.925,4.441,2.725,4.58),'N',lambda w,t:(K(0,.02,0,w,t,.7,WEISS,0),spiegel_(w,.7,WEISS,True)),1.2); punkt((2.32,4.75,OK+2.0),2,18,(1,.88,.72))
-rund(2.0,4.6,.85,.98,.03,M('Keramik',(.30,.36,.31))); rund(2.68,4.62,.85,.95,.035,WEISSST)
-ort((2.45,6.56,2.83,Y1),'S',wc_)
-teppich(1.15,5.62,2.15,6.2,(.62,.60,.55)); 
-for z in[.5+i*.12 for i in range(11)]: rohr([(3.465,4.95,z),(3.465,5.4,z)],.009,WEISS)
-for y in(4.95,5.4): rohr([(3.47,y,.45),(3.47,y,1.75)],.013,WEISS)
-K(3.44,5.0,1.0,3.49,5.33,1.46,M('Stoff',(.50,.24,.13)),0); pflanze(3.2,4.68,0,.85,.13,16); pflanze(3.25,6.85,0,.6,.11,12)
+N('werkbank'); ort((X1-.58,1.45,X1,3.04),'W',werkbank); ort((7.95,2.03,8.37,2.45),'E',stuhl)
+N('metallregal'); ort((5.20,2.866,6.42,3.15),'N',lambda w,t:regal(w,t,1.4,4,M('Metall',(.55,.56,.57))))
+# Bad: dunkle Fliesen in Betonoptik, blaues Licht aus der Deckenfuge, Dusche, Wanne und WC je in einer eigenen Nische
+def wanne(x0,y0,x1,y1,h=.56):
+    """eingebaut: gefliester Sockel, ringsum an der Wand, Rand aus Acryl"""
+    N('wandfliese'); K(x0,y0+.02,.08,x1,y0+.035,h-.03,BETONFL,0); K(x0,y0+.09,0,x1,y1,.08,SCHW,0); N('wanne')
+    xe=x0+1.70; K(xe,y0+.0,h-.03,x1,y1,h+.002,M('Lack',(.10,.105,.11)),0)
+    cx,cy,a,b=(x0+xe)/2,(y0+y1)/2,(xe-x0)/2,(y1-y0)/2; f=lambda v,e:math.copysign(abs(v)**e,v); q=[2*pi*i/56 for i in range(56)]
+    E_=lambda s,u,z,e:[(cx+s*f(math.cos(t),e),cy+u*f(math.sin(t),e),z) for t in q]
+    loft([E_(a-.05,b-.05,.10,.12),E_(a-.05,b-.05,h-.032,.12),E_(a-.002,b-.002,h-.028,.10),E_(a-.002,b-.002,h,.10),E_(a-.012,b-.012,h+.008,.11),E_(a-.07,b-.07,h+.006,.22),E_(a-.085,b-.08,h-.02,.24),E_(a-.13,b-.10,.32,.28),E_(a-.21,b-.14,.17,.34),E_(a-.38,b-.25,.13,.5)],KERAMIK,0)
+wanne(X0,6.36,2.2,Y1)
+N('wandfliese'); K(X0+.001,6.36,0,X0+.012,Y1,1.6,BETONFL,0)
+N('wannenarmatur'); K(1.03,Y1-.07,.74,1.27,Y1-.02,.785,CHROM,0); rohr([(1.15,Y1-.045,.75),(1.15,Y1-.12,.735),(1.15,Y1-.2,.72),(1.15,Y1-.21,.69)],.014,CHROM)
+for x in(1.06,1.24): rohr([(x,Y1-.03,.765),(x,Y1,.765)],.016,CHROM)
+rohr([(1.45,Y1-.02,1.12),(1.45,Y1-.06,1.12)],.014,CHROM); rohr([(1.45,Y1-.07,.98),(1.45,Y1-.06,1.18)],.013,CHROM); rohr([(1.25,Y1-.05,.76),(1.34,Y1-.05,.62),(1.45,Y1-.06,.72),(1.45,Y1-.07,.98)],.007,CHROM)
+N('wannenbrett'); K(.62,6.37,.57,.80,7.1,.588,HOLZ,0); N('kerze'); rund(.71,6.55,.588,.68,.035,M('Keramik',(.03,.03,.032))); N('buch'); K(.64,6.8,.588,.78,7.0,.615,M('Papier',(.75,.72,.65)),0)
+pflanze(2.13,6.98,.562,.3,.05,12); N('kerze'); rund(2.13,6.62,.562,.66,.035,M('Keramik',(.03,.03,.032)))
+# Dusche: Vorwand mit beleuchteter Nische, abgehaengte Decke mit Lichtfuge, grosse flache Kopfbrause
+DX,DY,DG_=2.05,5.40,X0+.12; N('wandfliese'); K(X0+.001,M1+.001,0,DG_,DY,1.08,BETONFL,0); K(X0+.001,M1+.001,1.42,DG_,DY,2.499,BETONFL,0); K(X0+.001,M1+.001,1.08,X0+.014,DY,1.42,BETONFL,0)
+K(X0,DY,0,DG_+.001,DY+.006,2.499,BETONFL,0)
+N('duschdecke'); K(DG_+.06,M1+.06,2.405,DX-.06,DY-.05,2.43,M('Lack',(.13,.135,.14)),0)
+N('duschgel'); K(X0+.035,4.72,1.081,X0+.075,4.79,1.25,M('Lack',(.80,.82,.80)),0); K(X0+.045,4.735,1.25,X0+.065,4.775,1.275,M('Lack',(.05,.20,.42)),0); K(X0+.04,4.84,1.081,X0+.072,4.89,1.235,M('Glanz',(.45,.03,.03)),0)
+N('kopfbrause'); K(1.02,M1+.20,2.25,1.29,M1+.76,2.268,CHROM,0); K(1.03,M1+.21,2.246,1.28,M1+.75,2.25,M('Schwarz',(.10,.105,.11)),0)
+for y in(M1+.36,M1+.60): rohr([(1.155,y,2.268),(1.155,y,2.41)],.014,CHROM)
+for i in range(6):
+    for j in range(13): K(1.055+i*.04-.003,M1+.235+j*.04-.003,2.2445,1.055+i*.04+.003,M1+.235+j*.04+.003,2.246,SCHW,0)
+N('duschthermostat'); K(1.28,M1+.001,1.02,1.86,M1+.05,1.10,M('Glanz',(.03,.032,.036)),0); K(1.27,M1+.001,1.10,1.87,M1+.10,1.106,CHROM,0)
+for x in(1.62,1.78): loft([[(x+.026*math.cos(2*pi*i/18),y,1.06+.026*math.sin(2*pi*i/18)) for i in range(18)] for y in(M1+.05,M1+.095)],CHROM,0)
+rohr([(1.33,M1+.075,1.04),(1.33,M1+.075,1.30)],.012,CHROM); loft([[(1.33+r*math.cos(2*pi*i/22),M1+.075+y,1.35+r*math.sin(2*pi*i/22)+y*.3) for i in range(22)] for r,y in((.030,-.02),(.058,0),(.058,.014),(.05,.016))],CHROM,0); rohr([(1.33,M1+.075,1.04),(1.34,M1+.08,.60),(1.40,M1+.07,.50),(1.46,M1+.06,.70),(1.46,M1+.04,1.02)],.007,CHROM)
+N('duschrinne'); K(DG_+.10,M1+.04,.0005,DX-.10,M1+.10,.003,M('Metall',(.40,.41,.42)),0)
+N('duschwand'); GG=glas_grau; K(DG_+.02,DY-.03,.01,1.32,DY-.022,2.06,GG,0)
+for a_ in((DG_,DY-.036,0,DG_+.02,DY-.016,2.08),(1.31,DY-.036,0,1.33,DY-.016,2.08),(DG_,DY-.036,2.06,1.33,DY-.016,2.08),(DG_,DY-.036,0,1.33,DY-.016,.012)): K(*a_,SCHW,0)
+rohr([(1.32,DY-.026,2.07),(DX,DY-.026,2.07)],.009,SCHW)
+# Waschplatz
+def waschplatz(w,t):
+    N('badwaschtisch'); W_=M('Glanz',(.80,.80,.79)); K(0,.02,.30,w,t,.76,W_,0)
+    for j in(0,1): K(.003,0,.303+j*.230,w-.003,.018,.520+j*.226,W_,0); K(.003,.004,.522+j*.226,w-.003,.016,.531+j*.226,SCHW,0)
+    q=lambda x0,y0,x1,y1,z:[(x0,y0,z),(x1,y0,z),(x1,y1,z),(x0,y1,z)]                                          # breites eckiges Becken aus einem Guss
+    v=q(0,-.005,w,t,.76)+q(0,-.005,w,t,.80)+q(.22,.055,w-.22,t-.12,.80)+q(.24,.075,w-.24,t-.14,.695); fl=[(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(4,5,9,8),(5,6,10,9),(6,7,11,10),(7,4,8,11),(8,9,13,12),(9,10,14,13),(10,11,15,14),(11,8,12,15),(12,13,14,15)]
+    for i,(a,b,c,d) in enumerate(fl): viereck(v[a],v[b],v[c],v[d],KERAMIK,(w/2,-3 if i==0 else t/2,.72 if i>=8 and i<12 else (.4 if i<4 and i else 9)))
+    rund(w/2,t/2-.03,.696,.699,.024,CHROM)
+    N('waschtischarmatur'); y=t
+    for x in(w/2,w/2-.13): loft([[(x+.032*math.cos(2*pi*i/20),e,1.0+.032*math.sin(2*pi*i/20)) for i in range(20)] for e in(y,y-.014)],CHROM,0)
+    rohr([(w/2,y,1.0),(w/2,y-.17,1.0),(w/2,y-.20,.985),(w/2,y-.205,.955)],.012,CHROM); loft([[(w/2-.13+.02*math.cos(2*pi*i/16),e,1.0+.02*math.sin(2*pi*i/16)) for i in range(16)] for e in(y-.014,y-.05)],CHROM,0); rohr([(w/2-.13,y-.042,1.0),(w/2-.13,y-.05,.90)],.005,CHROM)
+    N('becher'); K(w-.20,t-.12,.80,w-.13,t-.05,.90,M('Keramik',(.03,.032,.034)),0); rohr([(w-.17,t-.08,.89),(w-.15,t-.075,.97)],.004,M('Lack',(.1,.3,.6)))
+ort((2.20,4.441,3.40,4.92),'N',waschplatz)
+bpy.context.view_layer.update(); stapel(2.40,4.60,.801,.24,.20,[(.62,.63,.64),(.45,.46,.48)])
+def lichtspiegel(w,t):
+    N('badspiegel'); K(.02,.03,.02,w-.02,t,.68,M('Lack',(.75,.76,.77)),0); K(.026,.002,.026,w-.026,.03,.674,SPIEGEL,0)
+    L_=led((.95,.98,1),9)
+    for a_ in((0,0,0,w,.031,.026),(0,0,.674,w,.031,.70),(0,0,.026,.026,.031,.674),(w-.026,0,.026,w,.031,.674)): K(*a_,L_,0)
+ort((2.20,4.441,3.40,4.50),'N',lichtspiegel,1.20)
+DZ=OK
+for a_,b_,r_ in(((2.21,4.51,1.205),(3.39,4.51,1.205),(0,.55,-1)),((2.21,4.515,1.895),(3.39,4.515,1.895),(0,1,.1)),((2.205,4.515,1.21),(2.205,4.515,1.89),(-.2,1,0)),((3.395,4.515,1.21),(3.395,4.515,1.89),(.2,1,0))): lichtband(a_,b_,r_,6.5,.45,sicht=False,breit=.03,c=WEISSL)
+lichtband((X0+.05,M1+.03,1.415),(X0+.05,DY-.03,1.415),(0,0,-1),4.5,.35,breit=.02,c=WEISSL)                           # Nische
+for a_,b_ in(((DG_+.03,M1+.05,2.45),(DG_+.03,DY-.05,2.45)),((DX-.03,M1+.05,2.45),(DX-.03,DY-.05,2.45)),((DG_+.08,M1+.03,2.45),(DX-.08,M1+.03,2.45))): lichtband(a_,b_,(0,0,-1),13,0,breit=.04,c=BLAUL)
+lichtband((X0,6.40,.075),(2.17,6.40,.075),(0,-1,-.35),4,0,c=BLAUL); lichtband((2.22,4.87,.295),(3.38,4.87,.295),(0,.5,-1),3,.1,c=BLAUL)
+lichtband((2.36,Y1-.10,1.165),(3.46,Y1-.10,1.165),(0,-.35,1),5,0,sicht=False,breit=.03,c=BLAUL)
+DZ=0
+# WC-Nische: dunkle Vorwand ueber die ganze Breite, oben Ablage
+N('wandfliese'); K(2.32,Y1-.15,0,3.499,Y1-.001,1.14,BETONFL,0); K(2.32,Y1-.16,1.14,3.499,Y1-.001,1.155,M('Lack',(.06,.062,.066)),0)
+wcn=len(ALLE); ort((2.72,6.56,3.10,Y1),'S',wc_); 
+for o,_ in ALLE[wcn:wcn+3]: bpy.data.objects.remove(o)
+del ALLE[wcn:wcn+3]
+N('druckplatte'); K(2.79,Y1-.158,.90,3.03,Y1-.15,1.06,M('Lack',(.80,.81,.82)),0); K(2.80,Y1-.161,.91,2.905,Y1-.158,1.05,WEISS,0); K(2.912,Y1-.161,.91,3.02,Y1-.158,1.05,WEISS,0)
+stapel(2.60,Y1-.075,1.156,.26,.13,[(.05,.052,.056),(.30,.31,.32)]); N('duftstaebchen'); rund(3.28,Y1-.075,1.156,1.24,.03,M('Keramik',(.03,.03,.032)),.022); [rohr([(3.28,Y1-.075,1.23),(3.28+.02*i,Y1-.075+.01*i,1.42)],.0018,M('Holzklotz',(.35,.24,.14))) for i in(-1,0,1,2)]
+N('papierhalter'); rohr([(3.499,6.62,.72),(3.42,6.62,.72)],.007,CHROM); loft([[(e,6.62+.052*math.cos(2*pi*i/20),.72+.052*math.sin(2*pi*i/20)) for i in range(20)] for e in(3.375,3.475)],WEISSST,0); rohr([(3.47,6.62,.72),(3.36,6.62,.72)],.007,CHROM)
+N('buerste'); rund(2.44,6.92,0,.34,.045,M('Metall',(.10,.105,.11)))
+N('badheizkoerper')
+for z in[.5+i*.10 for i in range(13)]: rohr([(3.465,4.99,z),(3.465,5.47,z)],.011,SCHW)
+for y in(4.99,5.47): rohr([(3.47,y,.45),(3.47,y,1.75)],.014,SCHW)
+N('handtuch'); K(3.435,5.04,.92,3.49,5.42,1.42,M('Stoff',(.42,.43,.45)),0)
+teppich(1.1,5.68,2.1,6.22,(.20,.21,.22)); N('hocker'); rund(.62,5.75,0,.42,.16,HOLZ); stapel(.62,5.75,.42,.24,.22,[(.42,.43,.45),(.05,.052,.056)])
 # Flur mit Arbeitsplatz
-ort((5.35,6.5,6.95,Y1),'S',lambda w,t:tisch(w,t,.74)); buerostuhl(6.1,6.25,.25+pi); K(5.87,6.72,.74,6.25,6.94,.755,M('Metall',(.4,.41,.42)),0); K(5.87,6.94,.755,6.25,6.952,1.0,M('Glanz',(.02,.022,.026)),0); buecher(6.55,6.85,6.85,.74,.22); rund(5.55,6.9,.74,.76,.07,RAHMEN); rohr([(5.55,6.9,.76),(5.53,6.9,1.05),(5.65,6.8,1.16)],.007,RAHMEN); rund(5.67,6.79,1.09,1.17,.07,RAHMEN,.02); punkt((5.67,6.78,OK+1.06),1,7)
-ort((3.64,Y1-.29,4.86,Y1),'S',lambda w,t:regal(w,t,.74,3,WEISS,'buch')); pflanze(4.6,6.98,.74,.42,.08,14); vase(3.85,6.98,.74,.2,(.62,.26,.12))
+N('schreibtisch'); ort((5.35,6.5,6.95,Y1),'S',lambda w,t:tisch(w,t,.74)); buerostuhl(6.1,6.25,.25+pi); N('laptop'); K(5.87,6.72,.74,6.25,6.94,.755,M('Metall',(.4,.41,.42)),0); K(5.87,6.94,.755,6.25,6.952,1.0,M('Glanz',(.02,.022,.026)),0); buecher(6.55,6.85,6.85,.74,.22); N('tischlampe'); rund(5.55,6.9,.74,.76,.07,RAHMEN); rohr([(5.55,6.9,.76),(5.53,6.9,1.05),(5.65,6.8,1.16)],.007,RAHMEN); rund(5.67,6.79,1.09,1.17,.07,RAHMEN,.02); punkt((5.67,6.78,OK+1.06),1,7)
+N('buecherregal'); ort((3.64,Y1-.29,4.86,Y1),'S',lambda w,t:regal(w,t,.74,3,WEISS,'buch')); pflanze(4.6,6.98,.74,.42,.08,14); vase(3.85,6.98,.74,.2,(.62,.26,.12))
 teppich(3.95,5.7,6.7,6.22,(.50,.24,.13),(.70,.64,.54)); pflanze(5.1,6.88,0,.95,.13,18)
 ort((5.0,4.44,5.7,4.46),'N',lambda w,t:bild(w,.9,KUNST),1.15); ort((6.0,4.44,6.7,4.46),'N',lambda w,t:bild(w,.9,KUNST2),1.15)
 DZ=OK
-for x,y,r_,e in((1.9,3.1,.2,40),(4.37,3.55,.13,16),(5.75,3.55,.15,20),(7.85,2.6,.2,40),(2.0,5.65,.18,38),(4.05,5.75,.17,28),(5.9,5.85,.17,28),(8.4,5.9,.15,28),(5.05,1.85,.13,14)): deckenlampe(x,y,H,r_,e)
+for x,y,r_,e in((8.4,5.9,.15,28),(5.05,1.85,.13,14)): deckenlampe(x,y,H,r_,e)
 geschoss('DG',s0)

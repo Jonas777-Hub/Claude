@@ -4,8 +4,8 @@ import base64, json, math, os
 import numpy as np
 from mathutils import Vector
 from shapely.geometry import Point
-# Klassen in raum.js: 0 matt, 1 Leuchte, 2 glaenzend, 3 Eichenboden, 4 Fliese, 5 Holz an Moebeln
-KLASSE={'led':1,'PAX dunkelgrau':2,'Stahl schwarz':2,'Buegel':2,'Schwarz':2,'Metall':2,'Messing':2,'Flakon':2,'Leder':2,'Glanz':2,'Glas_':2,'Keramik':2,'Front':2,'Eiche':3,'Fliese':4,'Holz':5}
+# Klassen in raum.js: 0 matt, 1 Leuchte, 2 glaenzend, 3 Eichenboden, 4 Fliese, 5 Holz an Moebeln, 6 grosse Fliese in Betonoptik, 7 Stoff, 8 Wandputz
+KLASSE={'led':1,'PAX dunkelgrau':2,'Stahl schwarz':2,'Buegel':2,'Schwarz':2,'Metall':2,'Messing':2,'Flakon':2,'Leder':2,'Glanz':2,'Glas_':2,'Keramik':2,'Front':2,'Eiche':3,'Fliese':4,'Holz':5,'Marmor':6,'Stoff':7,'Wand':8}
 MAX=dict(an=6,abend=5)
 DICHTE={'Stoff':.8,'Leder':.75,'Eiche':1.2,'Wand':1.0,'Lack':.8,'Beton':.6,'led':.3,'Blatt':.5,'Schwarz':.6,'Metall':.5,'Papier':.4}
 def karten(o,k):
@@ -44,6 +44,7 @@ def packen(R,N,d):
         z=max(z,h); pos[i]=(x,y,w,h); x+=w
     return pos
 def netz(bpy,F,liste,N,name,ziel,extra):
+    dn=sorted({o.get('ding','') for o,_ in liste}); extra=dict(extra,dinge=dn)
     R=[]; zu=[]
     for o,k in liste:
         f=DICHTE.get(F[o.data.materials[0].name][0],1)
@@ -57,6 +58,7 @@ def netz(bpy,F,liste,N,name,ziel,extra):
     for o,k in liste:
         if not o.data.uv_layers: o.data.uv_layers.new(name='licht')
         a=o.data.attributes.new('klasse','INT','FACE'); a.data.foreach_set('value',[KLASSE.get(F[o.data.materials[0].name][0],0)]*len(o.data.polygons))
+        a=o.data.attributes.new('ding','INT','FACE'); a.data.foreach_set('value',[dn.index(o.get('ding',''))]*len(o.data.polygons))
     for (o,uv,dreh),(x,y,w,h) in zip(zu,pos):
         d_=o.data.uv_layers[0].data
         for l,(u,v) in uv.items():
@@ -67,6 +69,7 @@ def netz(bpy,F,liste,N,name,ziel,extra):
     ob=liste[0][0]; bpy.context.view_layer.objects.active=ob; bpy.ops.object.join(); me=ob.data; me.transform(ob.matrix_world.copy()); ob.matrix_world.identity(); me.calc_loop_triangles(); bpy.context.view_layer.update()
     nl=len(me.loops); G=lambda s,a,n,t='f':(lambda z:(s.foreach_get(a,z),z)[1])(np.zeros(n,t))
     vi=G(me.loops,'vertex_index',nl,'i'); P=G(me.vertices,'co',len(me.vertices)*3).reshape(-1,3)[vi]; uv=G(me.uv_layers[0].data,'uv',nl*2).reshape(-1,2); T=G(me.loop_triangles,'loops',len(me.loop_triangles)*3,'i')
+    dv=G(me.attributes['ding'].data,'value',len(me.polygons),'i')[G(me.loop_triangles,'polygon_index',len(me.loop_triangles),'i')]; gz=np.flatnonzero(np.r_[True,dv[1:]!=dv[:-1]]); extra['ding']=[int(v) for q in zip(np.diff(np.r_[gz,len(dv)]),dv[gz]) for v in q]
     np_=len(me.polygons); mi=G(me.polygons,'material_index',np_,'i'); kl=G(me.attributes['klasse'].data,'value',np_,'i'); pl=np.repeat(np.arange(np_),G(me.polygons,'loop_total',np_,'i')); farb=np.array([[*F[m.name][1],1] for m in me.materials])[mi][pl]; nr=G(me.corner_normals,'vector',nl*3).reshape(-1,3)
     lo_,gr=P.min(0),np.ptp(P,axis=0); S=np.column_stack([np.round((P-lo_)/gr*65535),kl[pl]]).astype('<u2'); U=np.round(uv*65535).astype('<u2'); C=np.round(np.clip(farb,0,1)**(1/2.2)*255).astype('u1'); Q=np.column_stack([np.round(nr*127),np.zeros(nl)]).astype('i1')
     e,inv=np.unique(np.column_stack([S.view('<u4'),U.view('<u4'),C.view('<u4'),Q.view('<u4')]),axis=0,return_inverse=True); T=inv.reshape(-1)[T].astype('<u4'); b=e[:,:2].tobytes()+e[:,2:3].tobytes()+e[:,3:4].tobytes()+e[:,4:5].tobytes()+T.tobytes()
@@ -77,21 +80,21 @@ def schreiben(bpy,sc,F,ZONE,N,SA,ziel,modus,nur,RAEUME,OK):
     for name,liste in ZONE.items():
         art=lambda o:F[o.data.materials[0].name][0]
         def kasten(o): c=np.array([o.matrix_world@v.co for v in o.data.vertices]); return [round(float(v),4) for v in (*c.min(0),*c.max(0))]
-        gl=[kasten(o) for o,_ in liste if art(o)=='Glas']; sp=[]
+        gl=[kasten(o)+[o.get('ding',''),int(F[o.data.materials[0].name][1][0]<.5)] for o,_ in liste if art(o)=='Glas']; sp=[]
         for o,_ in liste:
             if art(o)!='Spiegel': continue
             q=kasten(o); ax=0 if q[3]-q[0]<q[4]-q[1] else 1; g='DG' if q[2]>OK else 'EG'; m=[(q[0]+q[3])/2,(q[1]+q[4])/2]
             for s in(-1,1):
                 p=list(m); p[ax]+=s*.3; r=next((n for (gg,n),pp in RAEUME.items() if gg==g and pp.contains(Point(p))),None)
                 hinten=list(m); hinten[ax]-=s*.3
-                if r and not RAEUME[g,r].contains(Point(hinten)): sp.append(q+[ax,s,r])
+                if r and not RAEUME[g,r].contains(Point(hinten)): sp.append(q+[ax,s,r,o.get('ding','')])
         obs[name]=netz(bpy,F,[a for a in liste if art(a[0]) not in('Glas','Spiegel')],N,name,ziel,dict(glas=gl,spiegel=sp))
-    r=sc.render; r.engine='CYCLES'; cy=sc.cycles; cy.device='CPU'; cy.samples=SA; cy.max_bounces=7; cy.diffuse_bounces=6; cy.sample_clamp_indirect=3; cy.use_denoising=False; cy.use_adaptive_sampling=False
+    r=sc.render; r.engine='CYCLES'; cy=sc.cycles; cy.device='CPU'; cy.samples=SA; cy.max_bounces=7; cy.diffuse_bounces=6; cy.sample_clamp_indirect=.8; cy.use_denoising=False; cy.use_adaptive_sampling=False
     for name in nur:
         ob=obs[name]
         for o in bpy.context.view_layer.objects: o.select_set(o==ob)
         bpy.context.view_layer.objects.active=ob
-        for art in('an','abend'):
+        for art in(('abend',) if os.environ.get('NURABEND') else ('an','abend')):
             img=bpy.data.images.new('L',N,N,float_buffer=True,is_data=True); modus(art=='abend')
             for m in ob.data.materials:
                 t=m.node_tree; q=t.nodes.get('ziel') or t.nodes.new('ShaderNodeTexImage'); q.name='ziel'; q.image=img; t.nodes.active=q; q.select=True
