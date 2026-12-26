@@ -134,7 +134,7 @@ PAX2=[  # zweiter Vorschlag: linke Wand fuer sie (PAX), rechte Seite fuer ihn (s
  ('NISSEDAL Spiegel schwarz, 65 × 150 cm',1,49.99,I+'nissedal-spiegel-schwarz-70320319/'),
 ]
 REGAL=round(149+54.99+10*4.99,2)
-PAXSUMME=round(sum(n*p for _,n,p,_ in PAX),2)
+PAXSUMME=round(sum(n*p for _,n,p,_ in PAX2),2)
 EINR={
  ('Wohnen','Ecksofa mit Liege links und zwei Plätzen rechts'):(899,'VIMLE, Hallarp grau, 252 cm breit, Liege 164 cm tief',[('IKEA, VIMLE',899,I+'vimle-3er-sofa-mit-recamiere-hallarp-grau-s59399130/','252 × 164 cm'),('IKEA, VIMLE mit Nackenkissen',1099,I+'vimle-3er-sofa-mit-recamiere-mit-nackenkissen-lejde-grau-schwarz-s39434399/','grau und schwarz'),('ROLLER, mit Bettkasten',899.99,'https://www.roller.de/ecksofas-l-form/ecksofa-grau-mit-liegefunktion-und-staukasten/1342000100/','277 × 175 cm, noch größer')]),
  ('Wohnen','Beistelltisch'):(12.99,'GLADOM Tabletttisch, schwarz',[('IKEA',12.99,'https://www.ikea.com/de/en/p/gladom-tray-table-black-50411990/','zuletzt für 9,99 €')]),
@@ -145,7 +145,7 @@ EINR={
  ('Essen','Stühle'):(39.99,'TEODORES weiß',[('IKEA',39.99,I+'teodores-stuhl-weiss-90350937/','je Stück')]),
  ('Schlafzimmer','Doppelbett mit Lattenrost'):(269,'MALM hoch, weiß, mit 2 Lattenrosten LURÖY',[('IKEA, Bett',219,I+'malm-bettgestell-hoch-weiss-s29931600/',''),('IKEA, Lattenrost 90 × 200',25,I+'luroey-federholzrahmen-90160211/','je Stück')]),
  ('Schlafzimmer','Matratzen'):(149,'ÅBYGDA Schaum, 90 × 200 cm',[('IKEA',149,I+'abygda-schaummatratze-mittelfest-weiss-50481493/',''),('IKEA, VESTERÖY Federkern',179,I+'vesteroey-taschenfederkernmatratze-mittelfest-hellblau-40450500/','zuletzt für 139 €')]),
- ('Ankleide','Kleiderschrank'):(PAXSUMME,'Schwarzer Schrank für zwei mit Vitrine und Licht, 250 cm, Teile siehe Blatt Kleiderschrank',[('IKEA, alle Teile',PAXSUMME,PAX[0][3],'')]),
+ ('Ankleide','Kleiderschrank'):(PAXSUMME,'Schwarze Schränke auf beiden Seiten mit Parfümregal, Spiegel und Licht, davon 100 € geschätzt, Teile siehe Blatt Kleiderschrank',[('IKEA, OBI und andere, alle Teile',PAXSUMME,PAX[0][3],'')]),
  ('Ankleide','Niedriges Regal unter der Schräge'):(REGAL,'2 KALLAX schwarzbraun, 189 × 147 × 39 cm, 20 Fächer, mit 10 Boxen DRÖNA',[('IKEA, 147 × 147 cm',149,I+'kallax-regal-schwarzbraun-10275862/','zuletzt für 119 €'),('IKEA, 42 × 147 cm',54.99,I+'kallax-regal-schwarzbraun-40275846/','zuletzt für 44,99 €'),('IKEA, Box DRÖNA',4.99,I+'droena-fach-schwarz-30219281/','je Stück, zuletzt für 2,99 €')]),
  ('Flur mit Arbeitsplatz','Schreibtisch'):(44.99,'LAGKAPTEN / ADILS, 140 × 60 cm',[('IKEA',44.99,'https://www.ikea.com/de/de/cat/schreibtischsysteme-47423/','')]),
  ('Bad','Waschtisch mit Schubladen, weiß'):(419,'Somero, 120 × 57 cm, mit Becken',[('Hornbach, Somero',419,H+'shop/Badmoebel-Set-Somero-hochglanz-weiss-120x57-cm/10041440/artikel.html',''),('OBI, Posseik Fellini',545.71,'https://www.obi.de/p/3215399/posseik-badmoebel-fellini-120-softclose-mit-grifflosen-schubladen-weiss-hochglanz',''),('Hornbach, Fackelmann B.Clever',769,H+'p/badmoebel-set-fackelmann-b-clever-120-cm-mit-waschtisch-weiss/6196670/','Normalpreis, zurzeit 469 €')]),
@@ -212,5 +212,5 @@ def einr(L):
         e=list(e)+[[]]; v=EINR.get((e[0],e[1]))
         if v: e[4]=v[0]; e[5]=max(e[5],v[0]); e[2]=v[1]; e[7]=v[2]; n+=1
         e.append(herkunft(e[2],e[7])); A.append(e)
-    assert n==len(EINR),n
+    assert n==len(EINR)-2,n   # Regal und grosser Spiegel stecken im Kleiderschrank, stehen nur fuers Antippen drin
     return A

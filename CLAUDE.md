@@ -12,7 +12,7 @@ Hütte mit Sauna und Whirlpool zählen zum Budget (`material.py`).
 Ideen in Klammern (Anbau, Pool): `hausplan/spaeter.py`, zählen nie in die Summe. Bauplatz ca. 600 m², Form 24 × 25 m angenommen.
 LED-Bänder: `licht.py`. Antippen im Rundgang zeigt Preis und Shops: `dinge.py`, Namen kommen aus `N('…')` in den Blender-Dateien und `N_('…')` in `garten.js`. Neue Dinge immer mit bis zu 3 echten Angeboten eintragen.
 Geplant wird das Grundhaus ohne Pool, der Pool ist nur einblendbar. Kein Kältebecken.
-Kleiderschrank: Vorschlag A und B (`SCHRANK=2` bei ankleide_bild.py und haus_innen.py, Bereich `ank2`). Der Nutzer entscheidet noch.
+Kleiderschrank: gewählt ist der neue (früher Vorschlag B, `SCHRANK=2` bei ankleide_bild.py und haus_innen.py, Bereich `ank2`). Er ist Standard im Rundgang und Rundflug und zählt in den Listen (`PAX2`). Der alte (A, Bereich `ank`) bleibt nur zum Vergleich.
 Farblicht im Bad: eigene Lichtkarte `licht_dg_farbe.jpg`, die Farbe rechnet `raum.js` dazu.
 Weg, Zaun, Tor: Lage in `spaeter.py`. Außenlicht: `AUSSEN` in `licht.py`.
 Rundflug: Wegpunkte in `flug.js`, nach Änderungen am Grundriss oder an Möbeln prüfen, dass der Weg frei ist.

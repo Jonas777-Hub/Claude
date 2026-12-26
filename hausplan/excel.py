@@ -63,10 +63,10 @@ def schreiben(R,budget,M):
     mb.freeze_panes='C6'; mb.auto_filter.ref=f'A5:K{a1}'; mb.page_setup.orientation='landscape'; mb.page_setup.paperSize=9; mb.page_setup.fitToWidth=1; mb.page_setup.fitToHeight=0; mb.sheet_properties.pageSetUpPr.fitToPage=True; mb.print_title_rows='5:5'
     for k,b in zip('ABCDEF',[48,15,15,15,10,20]): u.column_dimensions[k].width=b
     u.page_setup.fitToWidth=1; u.page_setup.fitToHeight=1; u.sheet_properties.pageSetUpPr.fitToPage=True
-    ks['A1']='Kleiderschrank in der Ankleide'; ks['A1'].font=A(bold=True,size=16); ks['A2']='Für zwei Personen, dunkelgrau, 250 cm breit, 236 cm hoch, dazu Vitrine 73 cm breit. Preise vom 25.12.2026 mit Licht, ohne Kisten, Regal gegenüber und Lieferung. Spots und Treiber vor dem Kauf bei IKEA auf Zusammenpassen prüfen.'; ks['A2'].font=A(color='555555')
+    ks['A1']='Kleiderschrank in der Ankleide'; ks['A1'].font=A(bold=True,size=16); ks['A2']='Links 250 cm für sie, rechts 259 cm für ihn unter der Schräge. Preise vom 25. und 26.12.2026 mit Licht, ohne Kisten, Deko und Lieferung. Spots und Treiber vor dem Kauf bei IKEA auf Zusammenpassen prüfen.'; ks['A2'].font=A(color='555555')
     import vergleich; kopf(ks,4,['Teil','Anzahl','Preis je Stück','Zusammen','Link'])
     z=3
-    for titel,teile in (('Vorschlag A: gemischt, 3 m Kleiderstange, Schubladen und offene Böden',vergleich.PAX),('Vorschlag B: links ihr Schrank, rechts seiner, 4,8 m Kleiderstange, Regal und Spiegel sind drin',vergleich.PAX2)):
+    for titel,teile in (('Gewählt: links ihr Schrank, rechts seiner, 4,8 m Kleiderstange, Regal und Spiegel sind drin',vergleich.PAX2),('Zum Vergleich, zählt nicht mit: der alte Vorschlag, 3 m Kleiderstange',vergleich.PAX)):
      if z>3: z+=3; kopf(ks,z,['Teil','Anzahl','Preis je Stück','Zusammen','Link'])
      else: z=4
      ks.cell(z-1,1,titel).font=A(bold=True); a=z+1
