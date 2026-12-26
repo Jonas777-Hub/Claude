@@ -125,11 +125,12 @@ PAX2=[  # zweiter Vorschlag: linke Wand fuer sie (PAX), rechte Seite fuer ihn (s
  ('Links: '+PAX[8][0],1,10,PAX[8][3]),
  ('Links: '+PAX[10][0],*PAX[10][1:]),
  ('Links: '+PAX[11][0],*PAX[11][1:]),
- ('Rechts mit Eckregal: Platte schwarz 200 × 60 × 1,6 cm, zum Selberbauen (OBI)',13,20.79,'https://www.obi.de/regalboeden-moebelbauplatten/regalboden-esche-schwarz-holznachbildung-200-cm-x-60-cm-x-1-6-cm/p/6232664'),
+ ('Rechts mit Eckregal und Parfümregal: Platte schwarz 200 × 60 × 1,6 cm, zum Selberbauen (OBI)',13,20.79,'https://www.obi.de/regalboeden-moebelbauplatten/regalboden-esche-schwarz-holznachbildung-200-cm-x-60-cm-x-1-6-cm/p/6232664'),
  ('Rechts: '+PAX[5][0],4,45,PAX[5][3]),
  ('Rechts: Kleiderstange schwarz, 150 cm, zum Kürzen (Kaufland)',2,24.61,'https://www.kaufland.de/product/487658078/'),
- ('Rechts: LED-Band 5 m (PlusLED)',1,21.3,'https://plusled.at/cob-led-streifen-24v-5m-5mm-3000k-1000lm-m-10w-m-ip20-8769/'),
- ('Rechts: Netzteil, Schrauben und Kantenband, geschätzt',1,60,''),
+ ('Rechts: LED-Band 5 m (PlusLED)',2,21.3,'https://plusled.at/cob-led-streifen-24v-5m-5mm-3000k-1000lm-m-10w-m-ip20-8769/'),
+ ('Rechts: Lamellenpaneel 240 × 60 cm, schwarz gestrichen (OBI)',2,59.99,'https://www.obi.de/p/9184268/econ-akustikpaneel-eiche-240-cm-x-60-cm-x-1-8-cm-mdf-schwarz'),
+ ('Rechts: Netzteil, Wandhalter, Schrauben, Kantenband, schwarzer Lack, geschätzt',1,130,''),
  ('NISSEDAL Spiegel schwarz, 65 × 150 cm',1,49.99,I+'nissedal-spiegel-schwarz-70320319/'),
 ]
 REGAL=round(149+54.99+10*4.99,2)

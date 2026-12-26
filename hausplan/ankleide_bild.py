@@ -211,8 +211,8 @@ def schraegschrank(x0,x1,niedrig=None,boeden=(),stangen=(),laden=0,licht=()):   
         for s in[(a,z,b,z+q),(a,z+.150-q,b,z+.150),(a,z+q,a+q,z+.150-q),(b-q,z+q,b,z+.150-q)]: K(s[0],c,s[1],s[2],e,s[3],M,.001)
         K(a+q,c+.006,z+q,b-q,c+.010,z+.150-q,GLAS,0); K(a,ya+.05,z,b,c,z+.012,M,0)
         for k in range(6): stapel(a+.04+(b-a-.08)*(k+.5)/6,yb-.17,z+.013,(b-a-.1)/6-.012,.24,random.sample([dgrau,grau,weiss,blau,schw,oliv],2))
-def lamellen(a0,a1,z0,z1,wand):                              # Holzlamellen auf schwarzem Filz; wand 'O' = Ostwand, 'S' = Suedwand
-    H_=mat('Holz',(.40,.235,.12),.45,bump=(60,.12)); n=max(1,round((a1-a0)/.042)); s=(a1-a0)/n
+def lamellen(a0,a1,z0,z1,wand):                              # schwarze Lamellen auf schwarzem Filz; wand 'O' = Ostwand, 'S' = Suedwand
+    H_=mat('Schwarz',(.030,.029,.028),.38,bump=(60,.12)); n=max(1,round((a1-a0)/.042)); s=(a1-a0)/n
     zk=lambda q:min(z1,KN+(q-Y0)*TAN-.02) if wand=='O' else z1
     if wand=='S': K(a0,Y0+.012,z0,a1,Y0+.020,z1,DUNKEL,0)
     else: obj('filz',[(x,y,z) for x in(X1-.010,X1-.001) for y,z in((a0,z0),(a1,z0),(a1,zk(a1)),(a0,zk(a0)))],[(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],DUNKEL)
@@ -224,6 +224,11 @@ def bord(x0,y0,x1,y1,z,seite):                                 # schwebendes Bor
     K(x0,y0,z-.024,x1,y1,z,STAHL,.002); L_=led((1,.78,.55),34)
     if seite=='S': K(x0+.02,y0+.004,z-.030,x1-.02,y0+.016,z-.0245,L_,0); K(x0,y1-.003,z+.010,x1,y1,z+.014,GOLD,0)
     else: K(x1-.016,y0+.02,z-.030,x1-.004,y1-.02,z-.0245,L_,0)
+def schale(x,y,z,a,b,h,m,rand=True):                          # flache Schale oder Tablett (a, b = halbe Breite, Tiefe), Goldrand
+    P=lambda k,d,zz:[(x+(a*k-d)*math.copysign(abs(math.cos(w))**.8,math.cos(w)),y+(b*k-d)*math.copysign(abs(math.sin(w))**.8,math.sin(w)),z+zz) for w in[2*pi*i/32 for i in range(32)]]
+    loft([P(.72,0,0),P(.86,0,h*.3),P(1,0,h),P(1,.004,h),P(.86,.005,h*.3+.005),P(.70,.005,.006)],m,0)
+    if rand: q=P(1,.002,h); rohr(q+[q[0]],.0022,GOLD)
+def ring_(x,y,z,c=None): q=[(x+.010*math.cos(w),y+.010*math.sin(w),z) for w in[2*pi*i/16 for i in range(17)]]; rohr(q,.0018,c or GOLD)
 def duft(x,y,z,c,b,h,art=0):                                   # Parfuemflaschen: eckig, rund oder hoch, mit Kappe
     m=mat('Flakon',c,.06,p={'Transmission Weight':.55}); kp=GOLD if art!=1 else SCHWARZ
     if art==1: loft([[(x+b*k*math.cos(2*pi*j/20),y+b*k*math.sin(2*pi*j/20),z+u*h) for j in range(20)] for u,k in((0,.86),(.05,1),(.7,1),(.86,.8),(1,.35))],m,0)
@@ -296,17 +301,22 @@ if nr>=2 and ZWEI:                                             # rechte Seite: s
     reihe(P2+.05,P3-.05,.66,1.66,[(.70,schw,.055,.54),(.70,dgrau,.05,.54),(.71,blau,.05,.54),(.70,grau,.05,.54),(.70,beige,.055,.54),(.71,oliv,.05,.54),(.70,schw,.05,.54),(.70,rost,.045,.5)])
     for z,ff in((.066,[[blau,blau,hblau],[dgrau,schw,schw]]),(.321,[[beige,sand,creme],[grau,dgrau,grau]]),(.581,[[oliv,dgrau,oliv],[weiss,creme,weiss]])):
         for i,f in enumerate(ff): stapel(P2+.21+i*.37,.74,z,.31,.36,f)
-    for i,c in enumerate(((.02,.02,.03),(.9,.9,.88),(.03,.08,.18))): uhr(P1+.13+i*.12,.78,1.001,c,-1)
     BRI=[((.02,.02,.02),(.01,.01,.012)),((.20,.09,.03),(.09,.045,.02)),((.03,.03,.05),(.02,.04,.09))]
-    for i in range(3): brille(P1+.52+i*.16,.84+.03*(i%2),1.001,*BRI[i],-1)
+    SM=mat('Schwarz',(.022,.022,.024),.25)                     # Schalen auf der Ablage: Uhren einzeln, Brillen auf dem Tablett, Kleinkram
+    for i,c in enumerate(((.02,.02,.03),(.9,.9,.88),(.03,.08,.18))): xx=P1+.10+i*.135; schale(xx,.80,1.0005,.062,.062,.030,SM); uhr(xx,.80,1.008,c,-1)
+    schale(P1+.74,.79,1.0005,.215,.115,.022,SM)
+    for i in range(3): brille(P1+.605+i*.135,.835,1.007,*BRI[i],-1)
+    schale(P1+.17,.635,1.0005,.075,.060,.024,SM)
+    for i in range(4): ring_(P1+.14+i*.022,.625+.014*(i%2),1.012,None if i%2 else METALL)
+    schale(P1+.37,.65,1.0005,.055,.055,.045,GOLD,False); K(P1+.345,.635,1.012,P1+.40,.655,1.022,SCHWARZ,.003)
     for x,f in((P1+.18,[weiss,weiss]),(P1+.50,[schw,dgrau]),(P1+.82,[grau,blau])): stapel(x,.74,.801,.27,.34,f)
     lamellen(P1+.001,P2-.001,1.0,1.578,'S')                  # Parfuemregal ueber der Ablage
     for z in(1.215,1.42): bord(P1+.05,Y0+.038,P2-.05,Y0+.20 if z<1.3 else Y0+.18,z,'S')
     FL=[((.80,.45,.20),.026,.085,0),((.05,.05,.06),.024,.105,2),((.55,.65,.75),.028,.075,1),((.75,.32,.36),.022,.095,0),((.86,.80,.62),.026,.080,1),((.10,.20,.16),.024,.100,0),((.45,.25,.12),.022,.115,2),((.70,.72,.74),.027,.080,0)]
     for i,(c,b,h,a_) in enumerate(FL): duft(P1+.13+i*.105,Y0+.12+.02*(i%2),1.215,c,b,h,a_)
     for i,k in enumerate((3,6,0,2,5)): c,b,h,a_=FL[k]; duft(P1+.15+i*.085,Y0+.11,1.42,c,b,h*.9,a_)
-    K(P1+.66,Y0+.08,1.42,P1+.86,Y0+.16,1.435,GOLD,.002)
-    for i in range(3): uhr(P1+.70+i*.06,Y0+.13,1.436,((.9,.9,.88),(.02,.02,.03),(.03,.08,.18))[i],-1) if i!=1 else None
+    schale(P1+.77,Y0+.11,1.42,.115,.060,.022,SM)
+    for i in(0,1): uhr(P1+.72+i*.10,Y0+.11,1.428,((.9,.9,.88),(.03,.08,.18))[i],-1)
     if ECK=='1': wandregal(X1-.002,Y0+.612,1.50)
     else:                                                      # Vorschlag 2: schwebende Borde vor Lamellen, kein Kasten
         lamellen(Y0+.614,1.50,0,1.98,'O')
@@ -320,7 +330,7 @@ if nr>=2 and ZWEI:                                             # rechte Seite: s
     else:
         for z,c in((.053,schw),(.361,weiss),(.681,rost),(1.021,beige)):
             for s in(-1,1): schuh(X1-.165,1.235+s*.085,z,c,1,-pi/2)
-        tasche(X1-.15,1.16,1.361,.13,.17,.20,(.03,.03,.03),.07); stapel(X1-.15,1.36,1.361,.17,.2,[dgrau,grau,sand])
+        schale(X1-.15,1.12,1.361,.085,.085,.035,SM); ring_(X1-.17,1.10,1.375); ring_(X1-.13,1.13,1.375,METALL); K(X1-.17,1.13,1.370,X1-.12,1.15,1.382,mat('Leder',(.30,.13,.05),.4),.003); stapel(X1-.15,1.36,1.361,.17,.2,[dgrau,grau,sand])
         kiste(X1-.265,1.06,1.681,X1-.04,1.41,1.85,(.20,.18,.16),None)
 elif nr>=2:
     for k,(x,y,z,f) in enumerate(kallax(3.87)+kallax(5.35,1)):
