@@ -17,9 +17,9 @@ def liste(h):
     dach=2*(h.T/2+h.UEB)/cos*(h.B+.6); k=(h.H_EG-h.KNIE)/h.TAN; bi=h.X1-h.X0
     gk=(iy-2*k)*bi+2*k/cos*bi; decke=F-st
     innen_aw=2*(bi+iy)*h.H_EG-oa('EG')+2*giebel+2*bi*h.KNIE-oa('DG'); putz=innen_aw+2*(i17+i11)
-    roh={r[1]:(r[4]-r[2])*(r[5]-r[3])-(st if r[1].startswith(('Diele','Flur')) else 0) for r in h.ROOMS}
-    fl=sum(v for n,v in roh.items() if n in('Küche','Speisekammer','Gäste-WC','Diele','Bad','Technik, Waschmaschine')); ges=sum(roh.values()); bel=ges-fl
-    tueren=sum(len(q[5]) for q in h.WALLS); gl=h.T-h.GY0; gb=-h.GX; gf=gl*gb; gw=(gl+2*gb)*(h.GH+.1)-2.5*2.2-.9*2.1
+    roh={r[1]:sum((c_-a_)*(d_-b_) for a_,b_,c_,d_ in h.rechtecke(r))-(st if r[1].startswith('Diele') else st*(r[4]-h.ST['x0'])/(h.ST['x1']-h.ST['x0']) if r[1].startswith('Flur') else 0) for r in h.ROOMS}
+    fl=sum(v for n,v in roh.items() if n in('Küche','Speisekammer','Gäste-WC','Diele','Bad','Hauswirtschaft, Technik')); ges=sum(roh.values()); bel=ges-fl
+    tueren=sum(d[3]!=0 for q in h.WALLS for d in q[5]); schiebe=sum(d[3]==0 for q in h.WALLS for d in q[5]); gl=h.T-h.GY0; gb=-h.GX; gf=gl*gb; gw=(gl+2*gb)*(h.GH+.1)-2.5*2.2-.9*2.1
     beton=F*.25*1.03; fass=U*h.H_EG+2*(h.T*(h.KNIE+.35)+(h.T/2)**2*h.TAN)+2*h.B*1.6-oa('EG')-oa('DG')
     R=[]
     def a(g,p,m,e,mat,lo,s=False,t=''): R.append([g,p,int(c(m-1e-6)) if e in('Stück','m²','m','kg','Sack') else round(m,1),e,mat,lo,s,t])
@@ -28,7 +28,7 @@ def liste(h):
     a(g,'Fundamenterder',U+12,'m',6,8); a(g,'Mehrsparten-Hauseinführung',1,'Stück',650,300); a(g,'Regenwasser-Versickerung',1,'pauschal',1800,1800,t='hängt vom Boden ab')
     g='Bodenplatte'; a(g,'Dämmplatten XPS 12 cm',F*1.05,'m²',28,8); a(g,'Folie',F*1.15,'m²',1.5,1.5); a(g,'Beton C25/30, 25 cm',beton,'m³',231,60,t='Listenpreis'); a(g,'Betonstahl, Matten und Stäbe',F*22,'kg',1.7,1,t='endgültig nach Statik'); a(g,'Randschalung',U,'m',12,18); a(g,'Abdichtung Bitumenbahn',F*1.1,'m²',10,12)
     g='Mauerwerk'; a(g,'Porenbeton 36,5 cm, Außenwände',aw*1.05,'m²',75,45,t='5 % Verschnitt'); a(g,'Kalksandstein oder Porenbeton 17,5 cm',i17*1.05,'m²',35,38); a(g,'Porenbeton 11,5 cm',i11*1.05,'m²',24,34); a(g,'Dünnbettmörtel 25 kg',(aw*4.4+i17*2.2+i11*1.5)/25,'Sack',14,0); a(g,'Kimmschicht und Sperrbahn',ring*2+20,'m',8,8)
-    a(g,'Stürze über Fenstern und Türen',len(h.OPEN)+tueren,'Stück',95,40); a(g,'Träger über der Küchenöffnung',1,'Stück',450,450,t='Größe nach Statik'); a(g,'Ringanker mit Beton und Stahl',U,'m',25,30)
+    a(g,'Stürze über Fenstern und Türen',len(h.OPEN)+tueren+schiebe,'Stück',95,40); a(g,'Träger über der Küchenöffnung',1,'Stück',450,450,t='Größe nach Statik'); a(g,'Ringanker mit Beton und Stahl',U,'m',25,30)
     a(g,'Lieferung der Baustoffe',1,'pauschal',1200,0,t='Shoppreise gelten meist ohne Lieferung')
     g='Decke und Treppe'; a(g,'Fertigteil-Deckenplatten',decke,'m²',62,45); a(g,'Beton C25/30 auf die Decke',decke*.14,'m³',231,60); a(g,'Betonstahl Decke',decke*14,'kg',1.7,1); a(g,f'Holztreppe, {h.ST["n"]} Steigungen mit Geländer',1,'Stück',4500,1500)
     g='Dach'; a(g,'Konstruktionsholz (Sparren, Pfetten)',dach*.05,'m³',650,900); a(g,'Unterdeckbahn',dach*1.1,'m²',4,5); a(g,'Dachlatten und Konterlatten',dach*4.2,'m',1.6,1.6); a(g,'Betondachsteine',dach*1.05,'m²',24,28); a(g,'Firststeine mit Lüftungsband',h.B+.6,'m',35,25); a(g,'Ortgang',4*(h.T/2+h.UEB)/cos,'m',25,20); a(g,'Dachrinne',2*(h.B+.6),'m',22,25); a(g,'Fallrohre',9,'m',20,20); a(g,'Dachfenster 78 × 118 cm mit Eindeckrahmen',len(h.DFENSTER),'Stück',650,400); a(g,'Vordach am Eingang',1,'Stück',900,400); a(g,'Gerüst',U*6.8,'m²',0,11)
@@ -40,7 +40,7 @@ def liste(h):
         elif o[6]=='schiebe': a(g,f'Hebe-Schiebetür {m}, {ort}',1,'Stück',3900,900)
         elif o[6]=='haustuer': a(g,f'Haustür {m}',1,'Stück',2600,500)
         else: a(g,'Brandschutztür zur Garage',1,'Stück',750,250)
-    a(g,'Fensterbänke innen und außen',sum(o[6]=='fenster' for o in h.OPEN),'Stück',90,60); a(g,'Innentüren mit Zarge',tueren,'Stück',260,130,True)
+    a(g,'Fensterbänke innen und außen',sum(o[6]=='fenster' for o in h.OPEN),'Stück',90,60); a(g,'Innentüren mit Zarge',tueren,'Stück',260,130,True); a(g,'Schiebetür in der Wand, Schlafzimmer zur Ankleide',schiebe,'Stück',500,300,True)
     g='Außenputz'; a(g,'Putz mit Gewebe und Farbe',fass,'m²',14,46); a(g,'Holzverkleidung am Eingang',4,'m²',90,60,True)
     g='Dämmung und Trockenbau'; a(g,'Dämmung zwischen und unter den Sparren',gk*1.1,'m²',26,20,True); a(g,'Dampfbremse mit Klebeband',gk*1.15,'m²',4,8,True,'muss dicht sein, prüfen lassen'); a(g,'Gipsplatten mit Lattung',gk*1.1,'m²',17,38,True)
     g='Innenputz und Estrich'; a(g,'Innenputz',putz,'m²',7,21); a(g,'Bodendämmung mit Trittschall',ges*1.05,'m²',16,8); a(g,'Fußbodenheizung',ges,'m²',28,22); a(g,'Zementestrich',ges,'m²',8,19)

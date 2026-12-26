@@ -25,26 +25,29 @@ OPEN = [
  ('EG','N',6.00,7.10,0,2.20,'haustuer'), ('EG','N',7.70,8.50,.90,2.20,'fenster'),
  ('EG','W',4.55,5.43,0,2.10,'tuer'),
  ('DG','W',1.55,2.95,.90,2.20,'fenster'), ('DG','W',5.40,6.20,.90,2.20,'fenster'),
- ('DG','E',1.55,2.95,.90,2.20,'fenster'), ('DG','E',5.40,6.20,.90,2.20,'fenster')]
-# Innenwaende: Geschoss, x0,y0,x1,y1, Tueren (von, bis, Anschlag am Ende?, Seite des Aufschlags)
+ ('DG','E',1.55,2.95,.90,2.20,'fenster'), ('DG','E',5.80,6.40,.90,2.00,'fenster')]
+# Innenwaende: Geschoss, x0,y0,x1,y1, Tueren (von, bis, Anschlag am Ende?, Seite des Aufschlags, 0 = Schiebetuer, laeuft Richtung Ende in die Wand)
 WALLS = [  # am Ende optional Durchbrueche ohne Tuer: von, bis, unten, oben
  ('EG',X0,M0,X1,M1,[(8.28,9.04,1,-1)],[(.50,2.70,0,2.25)]),   # tragend, Kuechenoeffnung mit Unterzug
  ('EG',2.765,M1,2.765+IW,Y1,[(4.60,5.36,0,-1)]), ('EG',4.18,M1,4.18+IW,Y1,[(5.90,6.66,0,1)]),
  ('EG',2.88,5.72,4.18,5.72+IW,[]),                            # Speisekammer / Gaeste-WC
  ('EG',4.55,2.25,4.55+IW,M0,[],[(2.75,3.85,1.10,2.05)]),      # Raumteiler mit Durchblick
- ('DG',X0,M0,X1,M1,[(2.86,3.67,0,-1),(3.87,4.58,0,-1),(8.28,9.04,1,-1)]),
- ('DG',2.70,M1,2.70+IW,Y1,[(5.55,6.31,1,-1)]),
- ('DG',3.72,Y0,3.72+IW,M0,[(1.24,2.00,1,-1)]), ('DG',6.435,Y0,6.435+IW,M0,[]),
- ('DG',3.835,2.75,6.435,2.75+IW,[])]                          # Ankleide / Technik
+ ('DG',X0,M0,X1,M1,[],[(3.87,4.58,0,2.05)]),                  # offener Durchgang in den Vorraum
+ ('DG',3.50,M1,3.50+IW,Y1,[(5.60,6.36,0,-1)]),                 # Bad / Flur
+ ('DG',3.72,Y0,3.72+IW,M0,[(1.24,2.00,1,0),(3.42,4.18,1,-1)]), ('DG',6.435,Y0,6.435+IW,2.75+IW,[]),
+ ('DG',3.835,2.75,6.435,2.75+IW,[]),                          # Ankleide / Bastelzimmer
+ ('DG',4.90,2.75+IW,4.90+IW,M0,[(3.20,3.96,1,1)]),             # Vorraum / Bastelzimmer
+ ('DG',7.0,M1+.95,7.0+IW,Y1,[(5.57,6.33,0,-1)]), ('DG',7.0+IW,M1+.95,8.235+IW,M1+.95+IW,[]), ('DG',8.235,M1,8.235+IW,M1+.95,[])]  # Hauswirtschaft
 DFENSTER = [('S',1.6,2.4),('S',4.75,5.5),('S',7.2,8.0),('N',1.0,1.8),('N',5.8,6.6)]
 DFY = (.60, 1.55)
 ROOMS = [  # Geschoss, Name, x0,y0,x1,y1, Beschriftung x,y
  ('EG','Küche',X0,M1,2.765,Y1,1.56,5.95), ('EG','Speisekammer',2.88,M1,4.18,5.72,3.36,5.1), ('EG','Essen',X0,Y0,4.55,M0,2.5,3.45),
  ('EG','Wohnen',4.55,Y0,X1,M0,7.0,1.75), ('EG','Gäste-WC',2.88,5.835,4.18,Y1,3.8,6.4), ('EG','Diele',4.295,M1,X1,Y1,5.4,6.1),
- ('DG','Schlafzimmer',X0,Y0,3.72,M0,1.6,3.65), ('DG','Ankleide',3.835,Y0,6.435,2.75,5.1,1.92),
- ('DG','Technik, Waschmaschine',3.835,2.865,6.435,M0,5.4,3.95), ('DG','Kinder-/Gästezimmer',6.55,Y0,X1,M0,7.95,3.2),
- ('DG','Bad',X0,M1,2.70,Y1,1.7,5.65), ('DG','Flur mit Arbeitsplatz',2.815,M1,X1,Y1,5.05,6.05)]
-SHORT = {'Technik, Waschmaschine':'Technik', 'Gäste-WC':'WC', 'Speisekammer':'Speis', 'Hauswirtschaft, Technik':'Technik','Flur mit Arbeitsplatz':'Flur'}
+ ('DG','Schlafzimmer',X0,Y0,3.72,M0,1.75,3.6), ('DG','Ankleide',3.835,Y0,6.435,2.75,5.1,1.92),
+ ('DG','Bastelzimmer, später Kinderzimmer',6.55,Y0,X1,M0,7.9,2.9,[(5.015,2.865,6.55,M0)]),
+ ('DG','Bad',X0,M1,3.50,Y1,2.3,5.85), ('DG','Hauswirtschaft, Technik',7.115,5.505,X1,Y1,8.25,6.15,[(8.35,M1,X1,5.505)]),
+ ('DG','Flur mit Arbeitsplatz',3.615,M1,7.0,Y1,4.5,6.35), ('DG','Vorraum',3.835,2.865,4.90,M0,4.37,3.25)]
+SHORT = {'Bastelzimmer, später Kinderzimmer':'Bastelzimmer', 'Gäste-WC':'WC', 'Speisekammer':'Speis', 'Hauswirtschaft, Technik':'Technik','Flur mit Arbeitsplatz':'Flur'}
 # Moebel: Geschoss, Art, x0,y0,x1,y1, Hoehe
 MOEB = [
  ('EG','kueche',X0,5.5,X0+.6,Y1,.92),('EG','kueche',X0+.6,Y1-.6,2.165,Y1,.92),('EG','kueche',2.165,5.45,2.765,Y1,.92),
@@ -53,19 +56,22 @@ MOEB = [
  ('EG','schrank',6.0,3.93,7.9,M0-.02,.9),('EG','schrank',3.8,M1+.02,4.16,5.7,2.1),
  ('EG','sanitaer',2.9,6.6,3.45,6.98,.42),('EG','sanitaer',3.0,5.85,3.4,6.1,.85),('EG','schrank',4.32,6.7,5.8,Y1-.02,2.0),
  ('EG','technik',4.62,M1+.02,5.5,5.36,1.6),
- ('DG','bett',X0+.03,1.3,X0+2.08,3.1,.5),('DG','schrank',3.86,2.155,4.86,2.735,2.36),('DG','schrank',4.862,2.155,5.862,2.735,2.36),('DG','schrank',5.864,2.155,6.364,2.735,2.36),('DG','schrank',6.0,.62,6.42,1.35,1.75),('DG','schrank',3.87,Y0+.01,5.34,Y0+.4,1.47),('DG','schrank',5.35,Y0+.01,5.77,Y0+.4,1.47),
- ('DG','technik',5.75,2.89,6.4,3.54,1.9),('DG','technik',5.1,2.89,5.7,3.5,1.8),('DG','technik',4.45,2.89,5.05,3.5,.85),
- ('DG','bett',6.57,.55,7.47,2.55,.45),('DG','tisch',8.5,1.6,X1-.02,2.9,.74),('DG','schrank',6.57,3.62,7.75,M0-.02,2.1),
- ('DG','wanne',X0+.02,6.35,2.1,Y1-.02,.55),('DG','dusche',X0,M1,1.3,M1+.95,.05),
- ('DG','sanitaer',1.45,M1+.02,2.4,M1+.48,.85),('DG','sanitaer',2.25,6.55,2.63,Y1-.02,.42),
- ('DG','tisch',7.5,6.5,X1-.02,Y1-.02,.74)]
+ ('DG','tv',3.66,2.36,3.72,3.33,.6),('DG','bett',X0+.03,1.3,X0+2.08,3.1,.5),('DG','schrank',3.86,2.155,4.86,2.735,2.36),('DG','schrank',4.862,2.155,5.862,2.735,2.36),('DG','schrank',5.864,2.155,6.364,2.735,2.36),('DG','schrank',6.0,.62,6.42,1.35,1.75),('DG','schrank',3.87,Y0+.01,5.34,Y0+.4,1.47),('DG','schrank',5.35,Y0+.01,5.77,Y0+.4,1.47),
+ ('DG','technik',8.50,4.46,9.12,5.07,1.8),('DG','technik',8.48,5.09,X1-.01,5.74,1.9),('DG','technik',7.14,6.48,7.74,Y1-.02,.85),('DG','technik',7.76,6.48,8.36,Y1-.02,.85),
+ ('DG','tisch',X1-.72,1.45,X1-.02,3.04,.85),('DG','stuhl',7.75,2.0,8.17,2.42,.45),('DG','schrank',5.20,2.88,6.42,3.15,1.4),
+ ('DG','wanne',X0+.02,6.35,2.085,Y1-.02,.55),('DG','dusche',X0,M1,1.565,M1+.95,.05),
+ ('DG','sanitaer',1.85,M1+.02,2.80,M1+.48,.85),('DG','sanitaer',2.45,6.55,2.83,Y1-.02,.42),
+ ('DG','tisch',5.35,6.5,6.95,Y1-.02,.74),('DG','schrank',3.64,Y1-.29,4.86,Y1-.02,.74)]
 
 BUDGET = 400000
+def rechtecke(r): return [tuple(r[2:6]),*(r[8] if len(r)>8 else [])]
 def flaeche(r):
-    g,n,x0,y0,x1,y1=r[:6]; a=(x1-x0)*(y1-y0)
-    if g=='DG' and not n.startswith('Technik'):                                        # WoFlV: 1 bis 2 m Hoehe zaehlt halb
-        a-=(x1-x0)*((2-KNIE)/TAN)/2
-    if n.startswith(('Diele','Flur')): a-=(ST['x1']-ST['x0'])*(ST['y1']-ST['y0'])
+    g,n=r[:2]; a=0
+    for x0,y0,x1,y1 in rechtecke(r):
+        a+=(x1-x0)*(y1-y0); q=(2-KNIE)/TAN
+        if g=='DG': a-=(x1-x0)*(max(0,Y0+q-y0)+max(0,y1-(Y1-q)))/2                       # WoFlV: 1 bis 2 m Hoehe zaehlt halb
+    if n.startswith('Diele'): a-=(ST['x1']-ST['x0'])*(ST['y1']-ST['y0'])
+    if n.startswith('Flur'): a-=(r[4]-ST['x0'])*(ST['y1']-ST['y0'])
     return round(a-(.115*(M0-2.25) if n=='Wohnen' else 0),1)
 WFL = round(sum(flaeche(r) for r in ROOMS),1)
 
@@ -114,6 +120,8 @@ def grundriss(g):
         if q[0]!=g: continue
         for a,b,ende,seite in q[5]:
             r=b-a; c=b if ende else a
+            if seite==0:                                        # Schiebetuer in der Wand: Blatt halb offen, Tasche gestrichelt
+                m=(q[1]+q[3])/2; s.rect('TUER',m-.02,a+r*.45,m+.02,b+r*.45); s.rect('HILFS',m-.035,b,m+.035,b+r+.04); continue
             if q[3]-q[1]>q[4]-q[2]:
                 y=q[4] if seite>0 else q[2]; s.line('TUER',c,y,c,y+seite*r)
                 s.arc('TUER',c,y,r,seite*90,180 if ende and seite>0 else (-180 if ende else 0))
@@ -136,7 +144,7 @@ def grundriss(g):
     ym=(ST['y0']+ST['y1'])/2; s.line('TREPPE',ST['x1']-.1,ym,ST['x0']+.1,ym); s.poly('TREPPE',[(ST['x0']+.35,ym+.12),(ST['x0']+.1,ym),(ST['x0']+.35,ym-.12)],False)
     for r in ROOMS:
         if r[0]==g:
-            nm=SHORT.get(r[1],r[1]); nm='Kind / Gast' if nm.startswith('Kinder') else nm
+            nm=SHORT.get(r[1],r[1])
             s.text(r[6],r[7],nm,.17); s.text(r[6],r[7]-.24,de(flaeche(r),1)+' m²',.15)
     if g=='EG':
         s.text(8.0,.9,'Sitzfenster',.11); s.dim([Y0,2.25,M0],4.35,True); s.text(5.75,5.47,'Hausanschluss unter der Treppe',.1)

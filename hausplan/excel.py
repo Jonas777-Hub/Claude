@@ -72,7 +72,7 @@ def schreiben(R,budget,M):
         c.hyperlink=l
     ks.cell(z+1,1,'Summe').font=A(bold=True); c=ks.cell(z+1,4,f'=SUM(D5:D{z})'); c.font=A(bold=True); c.number_format=EUR2
     for k,b in zip('ABCDE',[46,10,16,14,80]): ks.column_dimensions[k].width=b
-    pv['A1']='Preisvergleich'; pv['A1'].font=A(bold=True,size=16); pv['A2']='Gefunden am 25.12.2026 über die Websuche, mit MwSt., meist ohne Versand. Posten, die hier fehlen, sind geschätzt. Angezeigt wird der Shoppreis, gerechnet wird mit der Spalte daneben. Vor dem Kauf Link öffnen und Preis prüfen.'; pv['A2'].font=A(color='555555')
+    pv['A1']='Preisvergleich'; pv['A1'].font=A(bold=True,size=16); pv['A2']='Gefunden am 25. und 26.12.2026 über die Websuche, mit MwSt., meist ohne Versand. Posten, die hier fehlen, sind geschätzt. Angezeigt wird der Shoppreis, gerechnet wird mit der Spalte daneben. Vor dem Kauf Link öffnen und Preis prüfen.'; pv['A2'].font=A(color='555555')
     kopf(pv,4,['Posten','Produkt','Shop','Preis im Shop','Hinweis','In der Liste gerechnet mit','Link']); z=5; schon=set()
     for ps,pr,re_,o in [(r[1],r[7],r[4],r[8]) for r in R if r[8]]+[(f'{r[0]}: {r[1]}',r[2],r[4],r[7]) for r in M if r[7]]:
         if ps.startswith('Fenster '):

@@ -1,4 +1,4 @@
-"""Gefundene Shoppreise (Websuche 25.12.2026, inkl. MwSt., meist ohne Versand). Aktionen zaehlen nicht, gerechnet wird mit dem Normalpreis.
+"""Gefundene Shoppreise (Websuche 25. und 26.12.2026, inkl. MwSt., meist ohne Versand). Aktionen zaehlen nicht, gerechnet wird mit dem Normalpreis.
 Schluessel: Position -> (Rechenpreis, Produkt, [(Shop, Preis, Link, Hinweis)])"""
 I='https://www.ikea.com/de/de/p/'; H='https://www.hornbach.de/'
 MATERIAL={
@@ -44,6 +44,7 @@ MATERIAL.update({
  'WC mit Spülkasten':(354.9,'Geberit Duofix mit Grohe-WC, spülrandlos',[('HSI-Expert',354.9,'https://www.hsi-expert.de/Geberit-Duofix-Vorwandelement-mit-Grohe-WC-spuelrandlos-Komplett-Set','')]),
  'Waschbecken mit Armatur':(165,'Duravit DuraStyle Basic 60 cm, dazu 100 € für Armatur und Abfluss geschätzt',[('Hornbach',64.95,H+'c/bad-sanitaer/badkeramik/waschbecken/S481/','nur Becken')]),
  'Dusche mit Glaswand und Armatur':(783,'Glaswand 90 cm und hansgrohe Vernis mit Thermostat, dazu 350 € für Ablauf und Abdichtung geschätzt',[('Ozean Sanitär, Glas',133.99,'https://ozeansanitaer.de/products/walk-in-duschwand-h200cm-dusche-90',''),('Hornbach, Duschsäule',299,H+'c/bad-sanitaer/badarmaturen/duscharmaturen/S3585/f/Marke=hansgrohe','')]),
+ 'Schiebetür in der Wand, Schlafzimmer zur Ankleide':(493.95,'Einbaukasten Eclisse UNICO EF und weißes Türblatt Pertura 73,5 cm. Ob Kasten und Blatt zusammenpassen, im Laden bestätigen lassen',[('trockenbauspezialist.de, Kasten',344.95,'https://www.trockenbauspezialist.de/Eclisse-UNICO-EF-Schiebetuerelement-fuer-Trockenbau','ab'),('Hornbach, Türblatt',149,H+'p/schiebetuerblatt-pertura-weisslack-typ-42-00-73-5x198-5-cm-fuer-system-eclisse-syntesis-inkl-griffmuschel/10364444/','')]),
  'Badewanne mit Armatur':(459.89,'Hoesch 170 × 75 cm mit Träger und Ablauf, hansgrohe Logis',[('heizman24, Wanne',363.9,'https://www.heizman24.de/bad/badewannen/rechteck-badewannen/5840/rechteck-badewanne-aus-acryl-170x75-cm-made-by-hoesch-inkl.-traeger-u.-ablauf-multiplex',''),('eBay, Armatur',95.99,'https://www.ebay.de/p/513016941','')]),
  'Zählerschrank mit Sicherungen':(1698.36,'Komplett bestückt und verdrahtet, 2 Zähler',[('zaehlerschrank24.de',1698.36,'https://www.zaehlerschrank24.de/zaehlerschrank-einfamilienhaus-2-ehz-zahler-verteiler-komplett-bestuckt-und-verdrahtet.html',''),('eBay, für Wärmepumpe',1399,'https://www.ebay.de/itm/323879356273','')]),
  'Leerrohr 25 mm':(.79,'100-m-Ring',[('zaehlerschrank24.de',.79,'https://www.zaehlerschrank24.de/leerrohr-flexibel-dn25-espm-m25.html','je m'),('KabelScheune',1.07,'https://www.kabelscheune.de/Leerrohr-Wellrohr-flexibel/Wellrohr-Leerrohr-flexibel-320-N-schwarz-M25-100-m.html','je m')]),
@@ -95,13 +96,11 @@ EINR={
  ('Schlafzimmer','Matratzen'):(149,'ÅBYGDA Schaum, 90 × 200 cm',[('IKEA',149,I+'abygda-schaummatratze-mittelfest-weiss-50481493/',''),('IKEA, VESTERÖY Federkern',179,I+'vesteroey-taschenfederkernmatratze-mittelfest-hellblau-40450500/','zuletzt für 139 €')]),
  ('Ankleide','Kleiderschrank'):(PAXSUMME,'Schwarzer Schrank für zwei mit Vitrine und Licht, 250 cm, Teile siehe Blatt Kleiderschrank',[('IKEA, alle Teile',PAXSUMME,PAX[0][3],'')]),
  ('Ankleide','Niedriges Regal unter der Schräge'):(REGAL,'2 KALLAX schwarzbraun, 189 × 147 × 39 cm, 20 Fächer, mit 10 Boxen DRÖNA',[('IKEA, 147 × 147 cm',149,I+'kallax-regal-schwarzbraun-10275862/','zuletzt für 119 €'),('IKEA, 42 × 147 cm',54.99,I+'kallax-regal-schwarzbraun-40275846/','zuletzt für 44,99 €'),('IKEA, Box DRÖNA',4.99,I+'droena-fach-schwarz-30219281/','je Stück, zuletzt für 2,99 €')]),
- ('Kinder-/Gästezimmer','Kleiderschrank'):(119,'KLEPPSTAD, 117 × 55 × 176 cm',[('IKEA',119,I+'kleppstad-kleiderschrank-mit-3-tueren-weiss-00441758/','zuletzt für 99,99 €'),('IKEA, BRIMNES',149,I+'brimnes-kleiderschrank-3-tuerig-schwarz-60407577/','zuletzt für 129 €')]),
- ('Kinder-/Gästezimmer','Schreibtisch'):(39.99,'LAGKAPTEN / ADILS, 120 × 60 cm',[('IKEA',39.99,I+'lagkapten-adils-schreibtisch-weiss-anthrazit-weiss-s49508403/','')]),
  ('Flur mit Arbeitsplatz','Schreibtisch'):(44.99,'LAGKAPTEN / ADILS, 140 × 60 cm',[('IKEA',44.99,'https://www.ikea.com/de/de/cat/schreibtischsysteme-47423/','')]),
  ('Bad','Waschtisch-Unterschrank'):(169,'HAVBÄCK mit Schubladen, 80 × 48 cm',[('IKEA',169,I+'havbaeck-waschbeckenschrank-mit-schubladen-weiss-40535024/',''),('IKEA, ÄNGSJÖN',209,I+'aengsjoen-waschbeckenschrank-mit-schubladen-eichenachbildung-70535089/','')]),
  ('Bad','Spiegelschrank mit Licht'):(89.99,'ENHET, 80 cm, ohne Licht',[('IKEA',89.99,I+'enhet-spiegelschrank-mit-tueren-weiss-80623047/',''),('IKEA, FAXÄLVEN mit Licht',289,I+'faxaelven-spiegelschrank-mit-beleuchtung-braun-eichenachbildung-s69516708/','')]),
- ('Technik, Waschmaschine','Waschmaschine'):(319.99,'8 kg',[('Kaufland',319.99,'https://www.kaufland.de/c/waschmaschinen/8-kg/~34101/ref-2991=8/','günstigstes Modell'),('expert, Bauknecht',499,'https://www.expert.de/shop/unsere-produkte/haushalt-kuche/waschen-trocknen-bugeln-nahen/waschmaschinen?kapazitaet-in-kg=8%3A8&s=waschmaschine-8-kg','')]),
- ('Technik, Waschmaschine','Wärmepumpentrockner'):(461.53,'Beko DS843F3G0, 8 kg',[('Joybuy, Comfee',267,'https://preis-king.com/comfee-waermepumpentrockner-8kg/','Aktion mit Gutschein'),('MediaMarkt',309,'https://www.mediamarkt.de/de/list/waermepumpentrockner-8-kg','evtl. abgelaufen'),('eBay, Beko',461.53,'https://www.ebay.de/p/7041368781','')]),
+ ('Hauswirtschaft, Technik','Waschmaschine'):(319.99,'8 kg',[('Kaufland',319.99,'https://www.kaufland.de/c/waschmaschinen/8-kg/~34101/ref-2991=8/','günstigstes Modell'),('expert, Bauknecht',499,'https://www.expert.de/shop/unsere-produkte/haushalt-kuche/waschen-trocknen-bugeln-nahen/waschmaschinen?kapazitaet-in-kg=8%3A8&s=waschmaschine-8-kg','')]),
+ ('Hauswirtschaft, Technik','Wärmepumpentrockner'):(461.53,'Beko DS843F3G0, 8 kg',[('Joybuy, Comfee',267,'https://preis-king.com/comfee-waermepumpentrockner-8kg/','Aktion mit Gutschein'),('MediaMarkt',309,'https://www.mediamarkt.de/de/list/waermepumpentrockner-8-kg','evtl. abgelaufen'),('eBay, Beko',461.53,'https://www.ebay.de/p/7041368781','')]),
 }
 IC='https://www.ikea.com/de/de/cat/'
 SCHLAF=('SÄFFEROT, VILDKORN, ÄNGSLILJA, dazu 10 € für das Laken geschätzt',[('IKEA, Decke',19.99,I+'saefferot-decke-warm-80565716/',''),('IKEA, Kissen',12.99,I+'vildkorn-kissen-niedrig-60460598/',''),('IKEA, Bettwäsche',17.99,I+'aengslilja-bettwaesche-set-2-teilig-dunkelblau-50636621/','')])
@@ -119,17 +118,20 @@ EINR.update({
  ('Diele','Schuhschrank, schmal'):(35,'TRONES, 2 Stück',[('IKEA',35,I+'trones-aufbewahrung-weiss-00397307/','')]),
  ('Diele','Spiegel'):(29.99,'NISSEDAL schwarz, 40 × 150 cm',[('IKEA',29.99,I+'nissedal-spiegel-schwarz-30320321/','')]),
  ('Diele','Fußmatte'):(8.99,'TRAMPA, 60 × 90 cm',[('IKEA',8.99,I+'trampa-fussmatte-natur-20052187/','')]),
- ('Schlafzimmer','Decken, Kissen, Bettwäsche'):(60.97,*SCHLAF),('Kinder-/Gästezimmer','Decke, Kissen, Bettwäsche'):(60.97,*SCHLAF),
+ ('Schlafzimmer','Decken, Kissen, Bettwäsche'):(60.97,*SCHLAF),
  ('Schlafzimmer','Nachttische'):(14,'KNARREVIK schwarz',[('IKEA',14,I+'knarrevik-ablagetisch-schwarz-20569977/','')]),
- ('Schlafzimmer','Rollo oder Vorhang'):(39.99,*ROLLO),('Kinder-/Gästezimmer','Rollo oder Vorhang'):(39.99,*ROLLO),
+ ('Schlafzimmer','Rollo oder Vorhang'):(39.99,*ROLLO),
  ('Ankleide','Spiegel, groß'):(49.99,'NISSEDAL schwarz, 65 × 150 cm',[('IKEA',49.99,I+'nissedal-spiegel-schwarz-70320319/','')]),
- ('Kinder-/Gästezimmer','Bett mit Lattenrost und Matratze'):(273,'MALM 90 × 200 mit LURÖY und ÅBYGDA',[('IKEA, Bett',124,I+'malm-bettgestell-hoch-weiss-luroey-s19009562/',''),('IKEA, Matratze',149,I+'abygda-schaummatratze-mittelfest-weiss-50481493/','')]),
- ('Kinder-/Gästezimmer','Stuhl'):(39.99,'TEODORES weiß',[('IKEA',39.99,I+'teodores-stuhl-weiss-90350937/','')]),
+ ('Schlafzimmer','Fernseher'):(315.88,'Hisense 43A6S, 43 Zoll, 4K',[('MediaMarkt',315.88,'https://www.mediamarkt.de/de/product/_hisense-43a6s-2026-uhd-smart-tv-flat-43-zoll-108-cm-uhd-4k-smart-tv-176032675.html',''),('billiger.de Preisvergleich',225.99,'https://www.billiger.de/products/5642408420-hisense-43a6s-43-uhd-4k-smart-tv','derzeit besonders günstig')]),
+ ('Schlafzimmer','Wandhalter für den Fernseher'):(29.95,'Schwaiger Motion 3, schwenkbar, 32 bis 75 Zoll',[('Hornbach',29.95,H+'p/schwaiger-tv-wandhalter-32-75-zoll-190-cm-diagonal-motion-3/12064113/','')]),
+ ('Bastelzimmer','Werkbank'):(75,'Massivholz, 159 × 58 × 85 cm',[('Hornbach',75,H+'p/werkbank-massivholz-159-cm-200-kg/10211618/','')]),
+ ('Bastelzimmer','Regal für Werkzeug und Material'):(26,'2 × HYLLIS, je 60 × 27 × 140 cm',[('IKEA',13,I+'hyllis-regal-drinnen-draussen-00278578/','je Stück')]),
+ ('Bastelzimmer','Stuhl'):(39.99,'TEODORES weiß',[('IKEA',39.99,I+'teodores-stuhl-weiss-90350937/','')]),
  ('Bad','Handtücher, Badematte, Halter'):(47,'4 × VÅGSJÖN, Matte ALSTERN, dazu 15 € für Halter geschätzt',[('IKEA, Badetuch',5.99,I+'vagsjoen-badetuch-dunkelgrau-20609134/','je Stück'),('IKEA, Matte',7.99,IC+'badzubehoer-10555/','')]),
  ('Bad','Sichtschutz am Fenster'):(13.95,'d-c-fix Milchglasfolie, 90 × 150 cm',[('Hornbach',13.95,H+'p/d-c-fix-glasdekorfolie-statisch-haftend-milky-90x150-cm/8878222/','')]),
  ('Flur mit Arbeitsplatz','Bürostuhl'):(79.99,'KULLABERG schwarz',[('IKEA',79.99,I+'kullaberg-drehstuhl-schwarz-90325518/','')]),
  ('Flur mit Arbeitsplatz','Regal'):(20,'2 × HYLLIS, je 60 × 27 × 74 cm',[('IKEA',10,I+'hyllis-regal-drinnen-draussen-00278578/','je Stück, Größe wählen')]),
- ('Technik, Waschmaschine','Verbindungsrahmen und Wäschekorb'):(42,'kör4u mit Ausziehplatte, dazu 10 € für den Korb geschätzt',[('KK Dichtungstechnik',31.99,'https://kk-dichtungstechnik.de/koer4u-Zwischenbaurahmen-fuer-Waschmaschine-und-Trockner-mit-Ausziehplatte-inkl-Zurrgurt-weiss','')]),
+ ('Hauswirtschaft, Technik','Arbeitsplatte über den Geräten und Wäschekorb'):(49.99,'LAGKAPTEN Tischplatte 140 × 60 cm zum Zusägen, dazu 10 € für den Korb geschätzt',[('IKEA Österreich',39.99,'https://www.ikea.com/at/en/p/lagkapten-table-top-white-40460815/','')]),
  ('Dachfenster','Verdunkelung innen'):(95.71,'Velux DKL MK06',[('testbericht.de Preisvergleich',95.71,'https://www.testbericht.de/produkte/velux-verdunkelungsrollo-manuell-dkl-mk06','')]),
  ('Terrasse und Garage','Gartentisch mit 4 Stühlen'):(109.99,'TÄRNÖ, Tisch und 4 Stühle',[('IKEA',109.99,IC+'gartenmoebel-sets-21967/f/4-personen-gartenmoebel-sets-f-seats--49518/','')]),
  ('Terrasse und Garage','Garagenregal'):(22.99,'Schwerlastregal, 180 × 90 × 40 cm',[('toom',22.99,'https://toom.de/p/schwerlastregal-180-x-90-x-40-cm-5-boeden-a-175-kg/7450706','')]),

@@ -89,7 +89,7 @@ DECKE=M('Wand',(.80,.79,.77)); WANDM=M('Wand',HELL); GREIGE=M('Wand',(.50,.47,.4
 RAEUME={}
 for g in('EG','DG'):
     p=haus-unary_union([box(*q[1:5]) for q in WALLS if q[0]==g])
-    for r in p.geoms: RAEUME[g,next(n for gg,n,x,y in[('EG','kueche',1.5,6),('EG','speis',3.3,5),('EG','essen',2.5,3.4),('EG','wc',3.5,6.4),('EG','diele',6.5,6.5),('DG','schlaf',2,3.5),('DG','ank',5,1.5),('DG','technik',5,3.5),('DG','kind',8,3),('DG','bad',1.7,5.6),('DG','flur',4,6)] if gg==g and r.contains(shapely.Point(x,y)))]=r
+    for r in p.geoms: RAEUME[g,next(n for gg,n,x,y in[('EG','kueche',1.5,6),('EG','speis',3.3,5),('EG','essen',2.5,3.4),('EG','wc',3.5,6.4),('EG','diele',6.5,6.5),('DG','schlaf',2,3.5),('DG','ank',5,1.5),('DG','technik',8.7,6),('DG','bastel',8,3),('DG','vor',4.3,3.5),('DG','bad',1.7,5.6),('DG','flur',4,6)] if gg==g and r.contains(shapely.Point(x,y)))]=r
 def neu(): return len(ALLE)
 def geschoss(g,start):
     """Moebel im DG werden mit z=0 gebaut und danach angehoben"""
@@ -150,7 +150,7 @@ def himmel(p,ziel,b,h,e):
     l=bpy.data.lights.new('h','AREA'); l.shape='RECTANGLE'; l.size=b; l.size_y=h; l.color=(.80,.90,1); o=bpy.data.objects.new('h',l); o.location=p; o.rotation_euler=(Vector(ziel)-Vector(p)).to_track_quat('-Z','Y').to_euler(); sc.collection.objects.link(o); LICHT.append((o,e*b*h,0))
 for f,w_,a,b,z0,z1,art in OPEN:
     if art in('tuer',): continue
-    z=OK if f=='DG' else 0; m_=((a+b)/2,z+(z0+z1)/2); q=.5 if art=='haustuer' else 1; e_=42*q
+    z=OK if f=='DG' else 0; m_=((a+b)/2,z+(z0+z1)/2); q=1; e_=42*q
     P,Z={'S':((m_[0],-.02,m_[1]),(m_[0],3,m_[1]-.6)),'N':((m_[0],T+.02,m_[1]),(m_[0],T-3,m_[1]-.6)),'W':((-.02,m_[0],m_[1]),(3,m_[0],m_[1]-.6)),'E':((B+.02,m_[0],m_[1]),(B-3,m_[0],m_[1]-.6))}[w_]; himmel(P,Z,(b-a)*(.3 if q<1 else 1),z1-z0,e_)
 for w_,a,b in DF:
     y=sum(DFY)/2; y=y if w_=='S' else T-y; himmel(((a+b)/2,y,unter(y)+.5),((a+b)/2,y+(.5 if w_=='S' else -.5),OK),b-a,.95,60)
