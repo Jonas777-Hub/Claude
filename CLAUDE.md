@@ -7,3 +7,4 @@
 
 Hausplan: `hausplan/haus.py` erzeugt daten.js, hausplan.dxf, hausplan.pdf und materialliste.xlsx. Shoppreise stehen in `hausplan/vergleich.py`.
 Rundgang: `haus_innen.py` + `haus_moebel.py` (Blender) schreiben haus_*.json und licht_*.jpg, `raum.js` zeigt sie. Nach Änderungen am Grundriss neu rechnen.
+Garten und Haus von außen: `garten.js` (Deko dort ist nur Vorschlag, nicht in den Kosten).
