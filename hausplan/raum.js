@@ -140,7 +140,7 @@ let alt=0,altr=0,zh=0,takt=0;const bild=t=>{if(!offen)return;requestAnimationFra
  // unterwegs in Laufrichtung schauen, am Ziel auf das Motiv
  let zb=null;if(folgen&&weg.length){let l=0,x=P.x,y=P.y,zi=weg[0];for(const w of weg){const d=Math.hypot(w[0]-x,w[1]-y);if(l+d>=.9){const f=(.9-l)/d;zi=[x+(w[0]-x)*f,y+(w[1]-y)*f];l=9;break}l+=d;x=w[0];y=w[1];zi=w}if(l===9)zb=[naechst(Math.atan2(-(zi[0]-P.x),zi[1]-P.y)),P.e===2?(ST.x1-zi[0]>ST.x1-P.x?.12:-.32):-.08];else if(blick)zb=[naechst(blick[0]),blick[1]]}else if(blick&&!weg.length)zb=[naechst(blick[0]),blick[1]];
  if(zb){const q=ruhig?1:1-Math.exp(-4.2*dt);P.yaw+=(zb[0]-P.yaw)*q;P.pitch+=(zb[1]-P.pitch)*q;if(!weg.length&&Math.abs(zb[0]-P.yaw)<.002&&Math.abs(zb[1]-P.pitch)<.002){blick=null;folgen=false}}
- zh+=(hoehe()-zh)*(1-Math.exp(-14*dt));setzen();malBild();if(takt++%4===0){karte();knoepfe()}};
+ zh+=(hoehe()-zh)*(1-Math.exp(-14*dt));{const hell=abend&&P.e===1&&P.x<3.5&&P.y>4.44?1.75:1;ren.toneMappingExposure+=(hell-ren.toneMappingExposure)*Math.min(1,dt*1.5)}setzen();malBild();if(takt++%4===0){karte();knoepfe()}};
 const zu=()=>{offen=false;flugEnde();karteWeg();el.hidden=true;document.documentElement.style.overflow='';if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});$('betreten').focus()};$('raus').onclick=zu;
 $('licht').onclick=async()=>{await bereit;abend=!abend;$('licht').setAttribute('aria-pressed',abend);await beleuchten()};
 addEventListener('resize',()=>offen&&mass());
