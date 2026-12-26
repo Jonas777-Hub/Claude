@@ -112,15 +112,17 @@ PAX=[  # Teil, Anzahl, Preis, Link
  ('TRÅDFRI Treiber 30 W, schaltet das Licht',2,25,I+'tradfri-treiber-fuer-kabellose-steuerung-smart-grau-60342656/'),
  ('FÖRNIMMA Anschlusskabel 3,5 m',2,5.99,I+'foernimma-anschlusskabel-50446881/'),
 ]
-PAX2=[  # zweiter Vorschlag: fast alles haengt
+PAX2=[  # zweiter Vorschlag: Mix
  *PAX[:3],
- ('KOMPLEMENT Boden 100 × 58 cm',4,15,PAX[3][3]),
+ ('KOMPLEMENT Boden 100 × 58 cm',5,15,PAX[3][3]),
+ ('KOMPLEMENT Ausziehboden mit Einsatz für Uhren und Schmuck, 100 cm',1,95,I+'komplement-ausziehboden-mit-einsatz-dunkelgrau-hellgrau-s09437035/'),
+ (PAX[5][0],4,45,PAX[5][3]),
  ('KOMPLEMENT Glasboden 50 × 58 cm',3,15,PAX[4][3]),
- ('KOMPLEMENT Kleiderstange 100 cm',4,10,PAX[6][3]),
+ ('KOMPLEMENT Kleiderstange 100 cm',2,10,PAX[6][3]),
  ('KOMPLEMENT Kleiderstange 50 cm',1,5,I+'komplement-kleiderstange-dunkelgrau-40256942/'),
  ('Kleiderstange schwarz, 150 cm, unter der Schräge (Kaufland)',1,24.61,'https://www.kaufland.de/product/487658078/'),
  ('LED-Band hinter dieser Stange, 1,5 m (PlusLED)',1,6.39,'https://plusled.at/cob-led-streifen-24v-5m-5mm-3000k-1000lm-m-10w-m-ip20-8769/'),
- (PAX[7][0],4,17,PAX[7][3]),
+ (PAX[7][0],5,17,PAX[7][3]),
  (PAX[8][0],1,10,PAX[8][3]),
  *PAX[9:],
 ]

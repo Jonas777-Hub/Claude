@@ -66,7 +66,7 @@ def schreiben(R,budget,M):
     ks['A1']='Kleiderschrank in der Ankleide'; ks['A1'].font=A(bold=True,size=16); ks['A2']='Für zwei Personen, dunkelgrau, 250 cm breit, 236 cm hoch, dazu Vitrine 73 cm breit. Preise vom 25.12.2026 mit Licht, ohne Kisten, Regal gegenüber und Lieferung. Spots und Treiber vor dem Kauf bei IKEA auf Zusammenpassen prüfen.'; ks['A2'].font=A(color='555555')
     import vergleich; kopf(ks,4,['Teil','Anzahl','Preis je Stück','Zusammen','Link'])
     z=3
-    for titel,teile in (('Vorschlag A: gemischt, 3 m Kleiderstange, Schubladen und offene Böden',vergleich.PAX),('Vorschlag B: fast alles hängt, 6 m Kleiderstange',vergleich.PAX2)):
+    for titel,teile in (('Vorschlag A: gemischt, 3 m Kleiderstange, Schubladen und offene Böden',vergleich.PAX),('Vorschlag B: der Mix, 4 m Kleiderstange, 4 Schubladen, Fächer und Schmuckablage',vergleich.PAX2)):
      if z>3: z+=3; kopf(ks,z,['Teil','Anzahl','Preis je Stück','Zusammen','Link'])
      else: z=4
      ks.cell(z-1,1,titel).font=A(bold=True); a=z+1
