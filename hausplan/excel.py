@@ -64,19 +64,19 @@ def schreiben(R,budget,M):
     for k,b in zip('ABCDEF',[48,15,15,15,10,20]): u.column_dimensions[k].width=b
     u.page_setup.fitToWidth=1; u.page_setup.fitToHeight=1; u.sheet_properties.pageSetUpPr.fitToPage=True
     ks['A1']='Kleiderschrank in der Ankleide'; ks['A1'].font=A(bold=True,size=16); ks['A2']='Links 250 cm für sie, rechts 259 cm für ihn unter der Schräge. Preise vom 25. und 26.12.2026 mit Licht, ohne Kisten, Deko und Lieferung. Spots und Treiber vor dem Kauf bei IKEA auf Zusammenpassen prüfen.'; ks['A2'].font=A(color='555555')
-    import vergleich; kopf(ks,4,['Teil','Anzahl','Preis je Stück','Zusammen','Link'])
+    import vergleich,schrank; kopf(ks,4,['Teil','Anzahl','Preis je Stück','Zusammen','Link','Artikelnummer'])
     z=3
     for titel,teile in (('Gewählt: links ihr Schrank, rechts seiner, 4,8 m Kleiderstange, Regal und Spiegel sind drin',vergleich.PAX2),('Zum Vergleich, zählt nicht mit: der alte Vorschlag, 3 m Kleiderstange',vergleich.PAX)):
-     if z>3: z+=3; kopf(ks,z,['Teil','Anzahl','Preis je Stück','Zusammen','Link'])
+     if z>3: z+=3; kopf(ks,z,['Teil','Anzahl','Preis je Stück','Zusammen','Link','Artikelnummer'])
      else: z=4
      ks.cell(z-1,1,titel).font=A(bold=True); a=z+1
      for z,(t,k,p,l) in enumerate(teile,a):
-         for sp,v in enumerate([t,k,p,f'=B{z}*C{z}',l],1):
+         for sp,v in enumerate([t,k,p,f'=B{z}*C{z}',l,schrank.artikel(l)],1):
             c=ks.cell(z,sp,v); c.border=L; c.font=A(color='0563C1' if sp==5 else '000000',underline='single' if sp==5 else None)
             if sp in(3,4): c.number_format=EUR2
          c.hyperlink=l or None
      z+=1; ks.cell(z,1,'Summe').font=A(bold=True); c=ks.cell(z,4,f'=SUM(D{a}:D{z-1})'); c.font=A(bold=True); c.number_format=EUR2
-    for k,b in zip('ABCDE',[46,10,16,14,80]): ks.column_dimensions[k].width=b
+    for k,b in zip('ABCDEF',[62,10,16,14,80,16]): ks.column_dimensions[k].width=b
     import spaeter
     spb['A1']='(Ideen für später)'; spb['A1'].font=A(bold=True,size=16); spb['A2']='Steht alles in Klammern: im Plan eingezeichnet, aber nicht im Hauspreis und nicht von der Reserve abgezogen.'; spb['A2'].font=A(color='555555')
     kopf(spb,4,['Idee','Was','Kosten zusammen','Produkt','Shop oder Quelle','Preis dort','Hinweis','Link']); z=5; G=[]

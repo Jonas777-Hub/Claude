@@ -2,7 +2,7 @@
 Koordinaten in Metern: x nach Osten, y nach Norden, z nach oben, 0 = Fertigfussboden EG.
 Aufruf: python haus.py   (braucht ezdxf, reportlab, shapely)"""
 import json, math, os, sys
-import material, einrichtung, spaeter, licht, dinge
+import material, einrichtung, spaeter, licht, dinge, schrank
 from shapely.geometry import box, Polygon
 from shapely.ops import unary_union
 
@@ -345,8 +345,8 @@ def pdf():
     c.save()
 def web():
     k=dict(B=B,T=T,AW=AW,X0=X0,X1=X1,Y0=Y0,Y1=Y1,H=H_EG,OK=OKDG,KNIE=KNIE,TAN=TAN,DACH=DACH,UEB=UEB,GEL=GEL,GX=GX,GY0=GY0,GH=GH,GW=GW,ST=ST,PLOT=PLOT,FIRST=FIRST)
-    d=dict(k=k,open=OPEN,walls=WALLS,df=DFENSTER,dfy=DFY,ter=TER,ued=UED,sp=spaeter.LAGE,voute=licht.VOUTE,pax2=einrichtung.vergleich.PAX2,spaeter=spaeter.LISTE,moeb=MOEB,wfl=WFL,rooms=[[r[0],r[1],flaeche(r)] for r in ROOMS],kosten=kosten(),material=material.liste(sys.modules[__name__]),einr=einrichtung.LISTE,pax=einrichtung.vergleich.PAX,dinge=dinge.liste(),
+    d=dict(k=k,open=OPEN,walls=WALLS,df=DFENSTER,dfy=DFY,ter=TER,ued=UED,sp=spaeter.LAGE,voute=licht.VOUTE,pax2=[[*x,schrank.shop(x[3]),schrank.artikel(x[3])] for x in einrichtung.vergleich.PAX2],spaeter=spaeter.LISTE,moeb=MOEB,wfl=WFL,rooms=[[r[0],r[1],flaeche(r)] for r in ROOMS],kosten=kosten(),material=material.liste(sys.modules[__name__]),einr=einrichtung.LISTE,pax=einrichtung.vergleich.PAX,dinge=dinge.liste(),
       blaetter=[dict(id=s.id,name=s.name,mst=s.mst,p=s.p) for s in BLAETTER])
     open('daten.js','w').write('window.HAUS='+json.dumps(d,ensure_ascii=False,separators=(',',':'))+';\n')
 if __name__=='__main__':
-    os.chdir(os.path.dirname(os.path.abspath(__file__))); import excel; web(); excel.schreiben(material.liste(sys.modules[__name__]),BUDGET,einrichtung.LISTE); dxf(); pdf(); print('Wohnfläche',WFL,[(r[1],flaeche(r)) for r in ROOMS]); print(kosten(),'First',FIRST)
+    os.chdir(os.path.dirname(os.path.abspath(__file__))); import excel; web(); excel.schreiben(material.liste(sys.modules[__name__]),BUDGET,einrichtung.LISTE); dxf(); pdf(); schrank.pdf(einrichtung.vergleich.PAX2); print('Wohnfläche',WFL,[(r[1],flaeche(r)) for r in ROOMS]); print(kosten(),'First',FIRST)

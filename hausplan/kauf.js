@@ -1,0 +1,3 @@
+// Kaufliste vom Kleiderschrank als Text in die Zwischenablage, sortiert nach Shop
+export const kaufText=()=>{const g={};for(const[n,k,,,s,a]of HAUS.pax2)(g[s]??=[]).push(`${k} × ${a?a+' ':''}${n.replace(/^(Links|Rechts): /,'')}`);return Object.entries(g).map(([s,l])=>s+'\n'+l.join('\n')).join('\n\n')};
+export const kopieren=async b=>{const t=kaufText();let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;top:0;opacity:0';b.after(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove()}b.textContent=ok?'Kopiert':'Kopieren geht hier nicht'};

@@ -7,6 +7,7 @@ import {RenderPass} from './lib/post/RenderPass.js';
 import {UnrealBloomPass} from './lib/post/UnrealBloomPass.js';
 import {OutputPass} from './lib/post/OutputPass.js';
 import {route} from './flug.js';
+import {kopieren} from './kauf.js';
 import {aussen,ohneLampen,farbMap,farbWert,inWeg,sperren,plan,BODEN,TERR,PODEST,SP,spSperren} from './garten.js';
 const $=i=>document.getElementById(i),el=$('gang'),V=(x,y,z)=>new THREE.Vector3(x,z,-y),{k:H,walls,open,moeb}=HAUS,ST=H.ST,OK=H.OK;
 let bereit,offen=false,abend=false;
@@ -130,11 +131,14 @@ const GEHEN=new Set(['boden','bodenfliese','rasen','terrasse','pflaster','trittp
 const punkt=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMaterial({color:0x35d6dd,depthTest:false,transparent:true,opacity:.95,toneMapped:false}));punkt.renderOrder=9;punkt.visible=false;sc.add(punkt);
 const treffer=c=>{const l=[];sc.traverseVisible(o=>{if(o.isMesh&&o.userData.ding)l.push(o)});for(const h of c.intersectObjects(l,false)){const ding=h.object.userData.ding(h.faceIndex,h.object);if(ding&&HAUS.dinge[ding])return{ding,ort:h.point,weit:h.distance,oben:!!h.face&&h.face.normal.y>.7}}return null};
 const karteWeg=()=>{K.hidden=true;punkt.visible=false;hin=null;ka.hidden=false};
+// Kleiderschrank: ganze Kaufliste, angetippte Seite zuerst
+const schrankListe=(rest,z,rechts)=>{for(const s of rechts?['Rechts: ','Links: ']:['Links: ','Rechts: ']){const l=HAUS.pax2.filter(p=>p[0].startsWith(s));rest.append(z('h4','',(s==='Links: '?'Ihr Schrank links, ':'Sein Schrank rechts, ')+eur(l.reduce((a,p)=>a+p[1]*p[2],0))));for(const[n,k,pr,li,sh,ar]of l){const a=z(li?'a':'div','zeile');if(li){a.href=li;a.target='_blank';a.rel='noopener'}const t=z('span','',`${k} × ${n.slice(s.length)}`);if(li)t.append(z('small','',sh+(ar?', Art. '+ar:'')));a.append(t,z('b','',eur(k*pr)));rest.append(a)}}
+ const c=z('button','geh','Liste mit Artikelnummern kopieren');c.onclick=()=>kopieren(c);rest.append(c)};
 const karteZu=(t,klein)=>{const[name,hinweis,l]=HAUS.dinge[t.ding],z=(n,k,tx)=>{const o=document.createElement(n);if(k)o.className=k;if(tx)o.textContent=tx;return o};hin=null;K.replaceChildren();K.hidden=false;K.scrollTop=0;punkt.position.copy(t.ort);punkt.scale.setScalar(Math.max(.006,t.weit*.007));punkt.visible=true;ka.hidden=innerWidth<700;
- const kopf=z('div','kopf'),x=z('button','','×');x.setAttribute('aria-label','Preis schließen');x.onclick=karteWeg;kopf.append(z('b','',name),x);const rest=z('div');K.append(kopf);if(l.length)K.append(z('p','gross2',eur(l[0][1])+(l[0][3]&&/^je |Stück|ab$/.test(l[0][3])?' '+l[0][3]:'')));
- if(hinweis)rest.append(z('p','',hinweis));for(const[sh,pr,li,ein]of l){const a=z('a');a.href=li;a.target='_blank';a.rel='noopener';const s=z('span','',sh);if(ein)s.append(z('small','',ein));a.append(s,z('b','',eur(pr)));rest.append(a)}
- if(l.length)rest.append(z('small','',(l.length<3?`Nur ${l.length===1?'ein Angebot':'zwei Angebote'} mit echtem Preis gefunden. `:'')+'Preise vom 25. und 26.12.2026, ohne Versand'));if(!klein&&!flug){const g=z('button','geh','Hingehen');g.onclick=()=>{const h=hin;karteWeg();h?.()};rest.append(g)}
- if(klein){rest.hidden=true;const m=z('button','geh','Shops zeigen');const u=setTimeout(()=>{if(m.isConnected)karteWeg()},5000);m.onclick=()=>{clearTimeout(u);rest.hidden=false;m.remove()};if(l.length)K.append(m)}K.append(rest)};
+ const kopf=z('div','kopf'),x=z('button','','×');x.setAttribute('aria-label','Preis schließen');x.onclick=karteWeg;kopf.append(z('b','',name),x);const rest=z('div');K.append(kopf);if(l.length)K.append(z('p','gross2',t.ding==='kueche'?'8.300 €, geschätzt':eur(l[0][1])+(l[0][3]&&/^je |Stück|ab$/.test(l[0][3])?' '+l[0][3]:'')));
+ if(hinweis)rest.append(z('p','',hinweis));if(t.ding==='schrank')schrankListe(rest,z,-t.ort.z<1.4);else for(const[i,[sh,pr,li,ein]]of l.entries()){const v=t.ding==='kueche';if(i===+!v)rest.append(z('h4','',v?'Zum Vergleich':'Andere Angebote'));const a=z('a',i||v?'':'kauf');a.href=li;a.target='_blank';a.rel='noopener';const s=z('span','',sh);if(ein)s.append(z('small','',ein));a.append(s,z('b','',eur(pr)));rest.append(a)}
+ if(l.length)rest.append(z('small','','Preise vom 25. und 26.12.2026, ohne Versand'));if(!klein&&!flug){const g=z('button','geh','Hingehen');g.onclick=()=>{const h=hin;karteWeg();h?.()};rest.append(g)}
+ if(klein){rest.hidden=true;const m=z('button','geh','Zum Produkt');const u=setTimeout(()=>{if(m.isConnected)karteWeg()},5000);m.onclick=()=>{clearTimeout(u);rest.hidden=false;m.remove()};if(l.length)K.append(m)}K.append(rest)};
 // ---------- Rundflug
 let flug=null;const fk=()=>{const an=!!flug;el.classList.toggle('fliegt',an);$('flug').textContent=an?(flug.halt?'Weiter':'Anhalten'):'Rundflug';$('flug').setAttribute('aria-pressed',an&&!flug.halt);$('flugaus').hidden=!an;farbleiste();$('fbalken').hidden=!an},pause=()=>{flug.halt=!flug.halt;if(!flug.halt){flug.von=[P.x,P.y,P.yaw,P.pitch,zh];flug.weich=1;karteWeg()}fk()},flugEnde=()=>{if(flug){P.e=P.e===2?(hoehe()>OK/2?1:0):P.e;flug=null;merk.fill(0);if(!frei(P.e,P.x,P.y))springe(hier()[0]);fk()}};
 const flugStart=async(t=0)=>{await bereit;halt();karteWeg();if(!abend)await $('licht').onclick();if(mitSpaeter)ideen();const r=route();flug={...r,t,halt:false,weich:0};flugSchritt(0);zh=hoehe();fk()};
