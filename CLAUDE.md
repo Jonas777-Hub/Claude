@@ -16,3 +16,9 @@ Kleiderschrank: Vorschlag A und B (`SCHRANK=2` bei ankleide_bild.py und haus_inn
 Farblicht im Bad: eigene Lichtkarte `licht_dg_farbe.jpg`, die Farbe rechnet `raum.js` dazu.
 Weg, Zaun, Tor: Lage in `spaeter.py`. Außenlicht: `AUSSEN` in `licht.py`.
 Rundflug: Wegpunkte in `flug.js`, nach Änderungen am Grundriss oder an Möbeln prüfen, dass der Weg frei ist.
+
+# Schneller rechnen (mit dem Nutzer abgemacht)
+
+- Licht nur neu rechnen, wenn sich im Haus etwas ändert, und nur die betroffenen Bereiche. Garten, Hütte, Zaun, Außenlicht, Texte und Preise brauchen kein neues Licht.
+- Erst eine schnelle Vorschau zeigen (`haus_innen.py` mit 1100 8), Rückmeldung abwarten, dann einmal in voller Qualität (2048 56) rechnen.
+- Bei der nächsten größeren Änderung im Haus: Lichtkarten pro Raum statt pro Stockwerk einbauen.
