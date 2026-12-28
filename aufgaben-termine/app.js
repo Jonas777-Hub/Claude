@@ -157,7 +157,9 @@ function checkReminders() {
 
 // ---------- Ansichten ----------
 const views = { heute: viewHeute, kalender: viewKalender, aufgaben: viewAufgaben, familie: viewFamilie, einstellungen: viewEinstellungen };
+let dragging = null, renderLater = false;
 function render() {
+  if (dragging) { renderLater = true; return; }
   applyTheme();
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
   const [t, sub, html] = views[ui.tab]();
@@ -372,7 +374,7 @@ function taskDays(who) {
     insts = insts.filter((x) => !seen.has(x.task.id + '|' + x.period.key));
     insts.forEach((x) => seen.add(x.task.id + '|' + x.period.key));
     const isDone = (x) => (who === 'all' || x.task.assign.mode === 'any' ? x.allDone : x.status[who] === 'done');
-    const open = insts.filter((x) => !isDone(x)).sort((a, b) => a.daysLeft - b.daysLeft || (b.task.priority === 'high') - (a.task.priority === 'high'));
+    const open = insts.filter((x) => !isDone(x)).sort((a, b) => (a.task.order ?? 1e9) - (b.task.order ?? 1e9) || a.daysLeft - b.daysLeft || (b.task.priority === 'high') - (a.task.priority === 'high'));
     const done = insts.filter(isDone);
     const isOpen = ui.openDays.has(d);
     const name = i === 0 ? 'Heute' : i === 1 ? 'Morgen' : WD_LONG[weekday(d)];
@@ -403,7 +405,7 @@ function taskRow(inst, who, done, later) {
     }).join('');
   const when = done ? 'Erledigt' : later ? (t.freq.type === 'once' ? 'Fällig' : freqLabel(t.freq)) : inst.daysLeft < 0 ? `${-inst.daysLeft} T. überfällig` : inst.daysLeft === 0 ? (inst.length > 1 ? 'Letzter Tag' : 'Heute') : inst.daysLeft === 1 ? 'Noch 1 Tag' : `Noch ${inst.daysLeft} Tage`;
   const names = inst.members.map(member).filter(Boolean).map((m) => esc(m.name)).join(', ');
-  return `<div class="card row trow ${done ? 'alldone' : ''}" data-act="task-edit" data-id="${t.id}">
+  return `<div class="card row trow ${done ? 'alldone' : 'drag'}" data-act="task-edit" data-id="${t.id}">
     <div class="emoji">${esc(t.emoji || '📌')}</div>
     <div class="grow"><div class="title ellipsis">${t.priority === 'high' ? '❗ ' : ''}${esc(t.title)}</div>
       <div class="small ellipsis"><span class="${done ? 'muted' : 'tu' + u}">${when}</span><span class="muted">${names && S.members.length > 1 ? ' · ' + names : ''}</span></div></div>
@@ -999,6 +1001,57 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'set-theme') { S.settings.theme = e.target.value; save(); render(); }
 });
 $('#fab').addEventListener('click', openAdd);
+
+// ---------- Aufgaben verschieben: lange drücken, dann nach oben/unten ziehen ----------
+{
+  let timer = null, start = null, swallowClick = false;
+  const rows = (box) => [...box.querySelectorAll('.trow.drag')];
+  const cancel = () => { clearTimeout(timer); timer = null; start = null; };
+  document.addEventListener('pointerdown', (e) => {
+    const row = e.target.closest('.trow.drag');
+    if (!row || e.target.closest('.ck') || e.button > 0) return;
+    start = { x: e.clientX, y: e.clientY, row };
+    timer = setTimeout(() => {
+      timer = null;
+      const box = row.parentElement;
+      dragging = { row, box, startY: start.y, startTop: row.getBoundingClientRect().top };
+      row.classList.add('dragging'); box.classList.add('sorting');
+      navigator.vibrate?.(25);
+    }, 450);
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (timer && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) cancel();
+    if (!dragging) return;
+    e.preventDefault();
+    const { row, box } = dragging;
+    for (const o of rows(box)) {
+      if (o === row) continue;
+      const r = o.getBoundingClientRect(), mid = r.top + r.height / 2;
+      const rr = row.getBoundingClientRect();
+      if (e.clientY < mid && rr.top > r.top) { box.insertBefore(row, o); break; }
+      if (e.clientY > mid && rr.top < r.top) { box.insertBefore(row, o.nextSibling); break; }
+    }
+    row.style.transform = '';
+    const natural = row.getBoundingClientRect().top;
+    row.style.transform = `translateY(${e.clientY - dragging.startY - (natural - dragging.startTop)}px)`;
+  }, { passive: false });
+  // iOS: während des Ziehens nicht scrollen
+  document.addEventListener('touchmove', (e) => { if (dragging) e.preventDefault(); }, { passive: false });
+  const end = () => {
+    cancel();
+    if (!dragging) return;
+    const { row, box } = dragging;
+    row.classList.remove('dragging'); row.style.transform = ''; box.classList.remove('sorting');
+    swallowClick = true; setTimeout(() => { swallowClick = false; }, 400);
+    rows(box).forEach((r, i) => { const t = S.tasks.find((x) => x.id === r.dataset.id); if (t) t.order = i; });
+    dragging = null; renderLater = false;
+    save(); render();
+  };
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+  document.addEventListener('click', (e) => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); swallowClick = false; } }, true);
+  document.addEventListener('contextmenu', (e) => { if (e.target.closest('.trow.drag')) e.preventDefault(); });
+}
 
 // ---------- Start ----------
 {

@@ -93,6 +93,9 @@
     .trow .emoji { font-size: 24px; width: 34px; text-align: center; flex: none; }
     .trow.alldone { opacity: .55; } .trow.alldone .title { text-decoration: line-through; }
     .tu0 { color: var(--ok); } .tu1 { color: var(--warn); } .tu2 { color: #F97316; } .tu3 { color: var(--bad); font-weight: 600; }
+    .trow.drag { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    .trow.dragging { position: relative; z-index: 5; box-shadow: 0 10px 30px rgba(0,0,0,.35); transform-origin: center; outline: 2px solid var(--brand); }
+    .sorting .trow:not(.dragging) { transition: none; }
     .checks { display: flex; gap: 6px; flex: none; }
     .ck { width: 34px; height: 34px; border-radius: 50%; border: 2.5px solid var(--c, var(--brand)); background: transparent; color: var(--c, var(--brand)); font-weight: 700; font-size: 14px; display: grid; place-items: center; padding: 0; }
     .ck.big { width: 40px; height: 40px; font-size: 20px; }
