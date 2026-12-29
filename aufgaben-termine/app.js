@@ -345,7 +345,7 @@ function viewKalender() {
 function viewAufgaben() {
   const who = ui.taskWho;
   const seg = `<div class="seg">${[['tage', 'Nach Tagen'], ['alle', 'Alle Aufgaben']].map(([k, l]) => `<button class="${ui.taskMode === k ? 'on' : ''}" data-act="taskmode" data-id="${k}">${l}</button>`).join('')}</div>`;
-  if (ui.taskMode !== 'alle') return ['Aufgaben', 'Tippe auf einen Tag', `${whoChips(who, 'taskwho')}${seg}${taskDays(who)}`];
+  if (ui.taskMode !== 'alle') return ['Aufgaben', 'Diese Woche · tippe auf einen Tag', `${whoChips(who, 'taskwho')}${seg}${taskDays(who)}`];
   const list = S.tasks.filter((t) => who === 'all' || t.assign.ids.includes(who));
   const groups = {};
   for (const t of list) (groups[t.cat || 'sonstiges'] ||= []).push(t);
@@ -364,31 +364,48 @@ function viewAufgaben() {
 
 // Aufgaben nach Tagen: Heute (alles, was gerade offen ist) und die nächsten Tage (was dann fällig wird)
 function taskDays(who) {
+  // Immer die ganze Woche Montag bis Sonntag, damit man sieht, was schon gemacht wurde
   const t = today();
+  const mon = addDays(t, -weekday(t));
+  const key = (x) => x.task.id + '|' + x.period.key;
+  const isDone = (x) => (who === 'all' || x.task.assign.mode === 'any' ? x.allDone : x.status[who] === 'done');
+  const localDay = (iso) => { const z = new Date(iso); return `${z.getFullYear()}-${pad(z.getMonth() + 1)}-${pad(z.getDate())}`; };
+  const doneOn = (x) => S.done.filter((c) => c.taskId === x.task.id && c.period === x.period.key && (who === 'all' || x.task.assign.mode === 'any' || c.memberId === who))
+    .map((c) => localDay(c.at)).sort().pop();
+  const mine = (d) => instancesOn(S, d).filter((x) => who === 'all' || x.members.includes(who));
+  // Heute: alles, was gerade läuft. Was diese Woche schon an einem früheren Tag erledigt wurde, steht an dem Tag.
+  const byDay = {};
   const seen = new Set();
+  for (const x of mine(t)) {
+    seen.add(key(x));
+    const od = isDone(x) ? doneOn(x) : null;
+    const day = od && od >= mon && od < t ? od : t;
+    (byDay[day] ||= []).push(x);
+  }
   const out = [];
   for (let i = 0; i < 7; i++) {
-    const d = addDays(t, i);
-    let insts = instancesOn(S, d).filter((x) => who === 'all' || x.members.includes(who));
-    if (i > 0) insts = insts.filter((x) => x.period.deadline === d);
-    insts = insts.filter((x) => !seen.has(x.task.id + '|' + x.period.key));
-    insts.forEach((x) => seen.add(x.task.id + '|' + x.period.key));
-    const isDone = (x) => (who === 'all' || x.task.assign.mode === 'any' ? x.allDone : x.status[who] === 'done');
+    const d = addDays(mon, i);
+    const rel = diffDays(t, d);
+    let insts = byDay[d] || [];
+    if (d !== t) insts = [...insts, ...mine(d).filter((x) => x.period.deadline === d && !seen.has(key(x)))];
+    const kind = rel < 0 ? 'past' : rel === 0 ? 'today' : 'future';
     const open = insts.filter((x) => !isDone(x)).sort((a, b) => (a.task.order ?? 1e9) - (b.task.order ?? 1e9) || a.daysLeft - b.daysLeft || (b.task.priority === 'high') - (a.task.priority === 'high'));
-    const done = insts.filter(isDone);
+    const done = insts.filter(isDone).sort((a, b) => (a.task.order ?? 1e9) - (b.task.order ?? 1e9));
     const isOpen = ui.openDays.has(d);
-    const name = i === 0 ? 'Heute' : i === 1 ? 'Morgen' : WD_LONG[weekday(d)];
-    const badge = open.length ? `<span class="pill ${i === 0 ? 'u2' : 'u1'}">${open.length} offen</span>` : insts.length ? '<span class="pill u0">alles erledigt ✓</span>' : '<span class="small muted">frei</span>';
-    out.push(`<div class="daybox ${isOpen ? 'open' : ''}">
+    const name = rel === 0 ? 'Heute' : rel === 1 ? 'Morgen' : rel === -1 ? 'Gestern' : WD_LONG[weekday(d)];
+    const badge = open.length
+      ? (kind === 'past' ? `<span class="pill u3">${open.length} nicht gemacht</span>` : `<span class="pill ${kind === 'today' ? 'u2' : 'u1'}">${open.length} offen</span>`)
+      : insts.length ? `<span class="pill u0">${kind === 'past' ? `${done.length} erledigt ✓` : 'alles erledigt ✓'}</span>` : '<span class="small muted">frei</span>';
+    out.push(`<div class="daybox ${isOpen ? 'open' : ''} ${kind === 'today' ? 'today' : ''} ${kind === 'past' ? 'past' : ''}">
       <button class="dayhead" data-act="day" data-id="${d}"><span class="arrow">›</span><b>${name}</b><span class="small muted">${WD[weekday(d)]}, ${fmtDate(d)}</span><span class="grow"></span>${badge}</button>
-      ${isOpen ? `<div class="daybody">${[...open, ...done].map((x) => taskRow(x, who, isDone(x), i > 0)).join('') || '<div class="small muted" style="padding:6px 4px">Noch nichts für diesen Tag.</div>'}
-        <button class="addday" data-act="day-add" data-id="${d}">+ Aufgabe für ${i === 0 ? 'heute' : i === 1 ? 'morgen' : name} hinzufügen</button></div>` : ''}
+      ${isOpen ? `<div class="daybody">${[...open, ...done].map((x) => taskRow(x, who, isDone(x), kind)).join('') || '<div class="small muted" style="padding:6px 4px">Nichts für diesen Tag.</div>'}
+        ${kind === 'past' ? '' : `<button class="addday" data-act="day-add" data-id="${d}">+ Aufgabe für ${rel === 0 ? 'heute' : rel === 1 ? 'morgen' : name} hinzufügen</button>`}</div>` : ''}
     </div>`);
   }
   return `<div class="days">${out.join('')}</div>`;
 }
 
-function taskRow(inst, who, done, later) {
+function taskRow(inst, who, done, kind = 'today') {
   const t = inst.task;
   const u = urgency(inst);
   let ms = t.assign.mode === 'any' ? [] : inst.members.filter((m) => who === 'all' || m === who);
@@ -403,7 +420,7 @@ function taskRow(inst, who, done, later) {
       const st = inst.status[mid];
       return `<button class="ck ${st}" style="--c:${m.color}" aria-label="${esc(m.name)} abhaken" data-act="tick" data-task="${t.id}" data-period="${inst.period.key}" data-member="${mid}">${st === 'done' ? '✓' : st === 'pending' ? '⏳' : esc((m.avatar || m.name[0] || '?'))}</button>`;
     }).join('');
-  const when = done ? 'Erledigt' : later ? (t.freq.type === 'once' ? 'Fällig' : freqLabel(t.freq)) : inst.daysLeft < 0 ? `${-inst.daysLeft} T. überfällig` : inst.daysLeft === 0 ? (inst.length > 1 ? 'Letzter Tag' : 'Heute') : inst.daysLeft === 1 ? 'Noch 1 Tag' : `Noch ${inst.daysLeft} Tage`;
+  const when = done ? 'Erledigt' : kind === 'past' ? 'Nicht gemacht' : kind === 'future' ? (t.freq.type === 'once' ? 'Fällig' : freqLabel(t.freq)) : inst.daysLeft < 0 ? `${-inst.daysLeft} T. überfällig` : inst.daysLeft === 0 ? (inst.length > 1 ? 'Letzter Tag' : 'Heute') : inst.daysLeft === 1 ? 'Noch 1 Tag' : `Noch ${inst.daysLeft} Tage`;
   const names = inst.members.map(member).filter(Boolean).map((m) => esc(m.name)).join(', ');
   return `<div class="card row trow ${done ? 'alldone' : 'drag'}" data-act="task-edit" data-id="${t.id}">
     <div class="emoji">${esc(t.emoji || '📌')}</div>
